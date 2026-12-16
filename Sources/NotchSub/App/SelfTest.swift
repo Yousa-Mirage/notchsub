@@ -117,7 +117,7 @@ enum SelfTest {
         let log = RecordLog()
         let t0 = clock.now
         let elapsed: @Sendable () -> Double = { t0.duration(to: clock.now).seconds }
-        let events = StreamingTranscriber.Events(
+        let events = TranscriptionEvents(
             partial: { segment in
                 guard let segment else { return }
                 print(String(format: "%7.2f ~ ", elapsed()) + segment.text)

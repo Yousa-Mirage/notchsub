@@ -1,16 +1,6 @@
 import Foundation
 import WhisperKit
 
-/// A confirmed sentence. `start`/`end` are absolute times (seconds) counted from the creation of this `SampleBuffer`.
-struct TranscriptSegment: Sendable, Equatable {
-    var text: String
-    var language: String?
-    var start: TimeInterval
-    var end: TimeInterval
-    /// Flagged segments (suspected hallucination, low confidence, etc.) are not shown in the subtitles but are saved as usual.
-    var flags: SegmentFlags = []
-}
-
 /// Feeds continuously arriving audio to Whisper through a sliding window and splits the results
 /// into "partial" (may still change) and "final" (confirmed).
 ///
@@ -18,13 +8,10 @@ struct TranscriptSegment: Sendable, Equatable {
 /// - Audio accumulated since the last confirmed point is transcribed from the start on every round.
 /// - If there are multiple segments, all but the last are confirmed and their audio is dropped from the buffer.
 /// - If there is ≥0.6 s of trailing silence, or the window exceeds 20 s, everything is confirmed.
-final class StreamingTranscriber: @unchecked Sendable {
-    struct Events {
-        /// Partial result; `nil` means clear.
-        var partial: @Sendable (_ segment: TranscriptSegment?) -> Void
-        var confirmed: @Sendable (_ segment: TranscriptSegment) -> Void
-        var error: @Sendable (_ message: String) -> Void
-    }
+final class StreamingTranscriber: TranscriptionEngine, @unchecked Sendable {
+    typealias Events = TranscriptionEvents
+
+    var engineID: String { WhisperEngine.engineID }
 
     private let engine: WhisperEngine
     private let buffer: SampleBuffer

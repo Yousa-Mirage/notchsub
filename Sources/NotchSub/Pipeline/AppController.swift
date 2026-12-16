@@ -21,7 +21,7 @@ final class AppController {
     private let engine = WhisperEngine()
     private let capture = SystemAudioCapture()
     private let buffer = SampleBuffer()
-    private lazy var transcriber = StreamingTranscriber(engine: engine, buffer: buffer)
+    private lazy var transcriber: any TranscriptionEngine = StreamingTranscriber(engine: engine, buffer: buffer)
     private var transcriptionTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
     /// Current partial result (with timestamps); saved as the last sentence when listening stops.
@@ -118,7 +118,7 @@ final class AppController {
             originSeconds: Double(buffer.totalCount()) / SystemAudioCapture.targetSampleRate,
             sourceLanguage: settings.source.recognitionCode,
             targetLanguage: settings.target.code,
-            asrEngine: WhisperEngine.engineID,
+            asrEngine: transcriber.engineID,
             asrModel: settings.modelVariant,
             archiveAudio: settings.archiveAudio
         )
@@ -158,7 +158,7 @@ final class AppController {
         transcriptionTask?.cancel()
         let language = settings.source.recognitionCode
         let transcriber = transcriber
-        let events = StreamingTranscriber.Events(
+        let events = TranscriptionEvents(
             partial: { [weak self] segment in
                 Task { @MainActor in self?.updatePartial(segment) }
             },
