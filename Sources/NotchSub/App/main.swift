@@ -1,11 +1,14 @@
 import AppKit
 
 let arguments = CommandLine.arguments
-if let index = arguments.firstIndex(of: "--selftest"), index + 1 < arguments.count {
-    let variant = arguments.count > index + 2 ? arguments[index + 2] : ModelOption.default.variant
+if let index = arguments.firstIndex(of: "--selftest") {
+    guard let options = SelfTest.Options.parse(Array(arguments[(index + 1)...])) else {
+        print(SelfTest.Options.usage)
+        exit(2)
+    }
     let done = DispatchSemaphore(value: 0)
     Task.detached {
-        await SelfTest.run(path: arguments[index + 1], variant: variant)
+        await SelfTest.run(options)
         done.signal()
     }
     done.wait()

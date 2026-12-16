@@ -44,9 +44,9 @@ final class AppController {
         store.wantsListening = resume
         loadTask?.cancel()
         let engine = engine
-        loadTask = Task {
+        loadTask = Task { [weak self] in
             await engine.load(variant: variant) { state in
-                Task { @MainActor [weak self] in
+                Task { @MainActor in
                     guard let self else { return }
                     self.store.engineState = state
                     if state == .ready, self.store.wantsListening { self.startCapture() }
@@ -112,14 +112,14 @@ final class AppController {
         let language = settings.source == .auto ? nil : settings.source.code
         let transcriber = transcriber
         let events = StreamingTranscriber.Events(
-            partial: { text, language in
-                Task { @MainActor [weak self] in self?.updatePartial(text, language: language) }
+            partial: { [weak self] text, language in
+                Task { @MainActor in self?.updatePartial(text, language: language) }
             },
-            confirmed: { text, language in
-                Task { @MainActor [weak self] in self?.confirm(text, language: language) }
+            confirmed: { [weak self] segment in
+                Task { @MainActor in self?.confirm(segment.text, language: segment.language) }
             },
-            error: { message in
-                Task { @MainActor [weak self] in self?.store.errorMessage = message }
+            error: { [weak self] message in
+                Task { @MainActor in self?.store.errorMessage = message }
             }
         )
         transcriptionTask = Task.detached(priority: .userInitiated) {

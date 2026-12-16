@@ -1,35 +1,184 @@
 import Foundation
 import WhisperKit
 
-/// Geliştirme aracı: `NotchSub --selftest <ses dosyası>`
-/// Dosyayı gerçek zamanlı hızda akış motoruna verir ve olayları yazdırır (hoparlör kullanmaz).
+/// 开发工具：`NotchSub --selftest <音频文件> [选项]`
+///
+/// 按实时速度把音频文件送进流式转写，打印临时（~）和确认（✓）结果，最后输出延迟和推理统计。
+/// 不经过扬声器，也不需要录音权限。
 enum SelfTest {
-    static func run(path: String, variant: String) async {
-        let engine = WhisperEngine()
-        let start = Date()
-        await engine.load(variant: variant) { state in print("[engine]", state) }
-        print("[load] \(String(format: "%.1f", Date().timeIntervalSince(start))) sn")
+    struct Options {
+        var path: String
+        var variant = ModelOption.default.variant
+        /// Whisper 语言代码；`nil` 表示自动识别。
+        var language: String? = "en"
+        /// 送入速度倍数。1 为实时；大于 1 可以快速试跑，但延迟数字不再代表真实情况。
+        var speed: Double = 1
+        var outPath: String?
 
-        guard let samples = try? AudioProcessor.loadAudioAsFloatArray(fromPath: path) else {
-            print("Ses dosyası okunamadı"); return
+        static let usage = """
+        用法：NotchSub --selftest <音频文件> [选项]
+          --model <变体>      Whisper 模型变体，默认 \(ModelOption.default.variant)
+          --lang <代码|auto>  源语言，默认 en；auto 为自动识别
+          --speed <倍数>      送入速度，默认 1（实时）
+          --out <文件.tsv>    把每句结果写成 TSV
+        兼容旧写法：NotchSub --selftest <音频文件> <模型变体>
+        """
+
+        /// 解析 `--selftest` 之后的参数。
+        static func parse(_ args: [String]) -> Options? {
+            guard let path = args.first, !path.hasPrefix("--") else { return nil }
+            var options = Options(path: path)
+            var rest = args.dropFirst()
+            // 旧写法：第二个位置参数是模型变体。
+            if let first = rest.first, !first.hasPrefix("--") {
+                options.variant = first
+                rest = rest.dropFirst()
+            }
+            while let flag = rest.popFirst() {
+                guard let value = rest.popFirst() else { return nil }
+                switch flag {
+                case "--model": options.variant = value
+                case "--lang": options.language = value == "auto" ? nil : value
+                case "--speed":
+                    guard let speed = Double(value), speed > 0 else { return nil }
+                    options.speed = speed
+                case "--out": options.outPath = value
+                default: return nil
+                }
+            }
+            return options
         }
+    }
+
+    private struct Record {
+        var segment: TranscriptSegment
+        /// 从开始送入音频算起的确认时刻（秒）。
+        var confirmedAt: Double
+    }
+
+    private final class RecordLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var items: [Record] = []
+        func append(_ record: Record) { lock.withLock { items.append(record) } }
+        var records: [Record] { lock.withLock { items } }
+    }
+
+    static func run(_ options: Options) async {
+        let engine = WhisperEngine()
+        let clock = ContinuousClock()
+        let loadStart = clock.now
+        await engine.load(variant: options.variant) { state in print("[engine]", state) }
+        let loadSeconds = seconds(loadStart.duration(to: clock.now))
+        print(String(format: "[load] %.1f 秒", loadSeconds))
+        guard engine.loadedVariant != nil else {
+            print("模型加载失败")
+            return
+        }
+
+        guard let samples = try? AudioProcessor.loadAudioAsFloatArray(fromPath: options.path) else {
+            print("无法读取音频文件：\(options.path)")
+            return
+        }
+        let sampleRate = SystemAudioCapture.targetSampleRate
+        let audioSeconds = Double(samples.count) / sampleRate
+        let chunk = 1600 // 100 ms
+        let chunkSeconds = Double(chunk) / sampleRate
+        let speed = options.speed
+
         let buffer = SampleBuffer()
         let transcriber = StreamingTranscriber(engine: engine, buffer: buffer)
-        let t0 = Date()
-        let stamp = { String(format: "%5.2f", Date().timeIntervalSince(t0)) }
+        let log = RecordLog()
+        let t0 = clock.now
+        let elapsed: @Sendable () -> Double = { seconds(t0.duration(to: clock.now)) }
         let events = StreamingTranscriber.Events(
-            partial: { text, _ in if !text.isEmpty { print("\(stamp()) ~ \(text)") } },
-            confirmed: { text, lang in print("\(stamp()) ✓ [\(lang ?? "?")] \(text)") },
-            error: { print("hata:", $0) }
+            partial: { text, _ in
+                guard !text.isEmpty else { return }
+                print(String(format: "%7.2f ~ ", elapsed()) + text)
+            },
+            confirmed: { segment in
+                let now = elapsed()
+                log.append(Record(segment: segment, confirmedAt: now))
+                print(String(format: "%7.2f ✓ ", now) + "[\(segment.language ?? "?")] \(segment.text)")
+            },
+            error: { print("错误：", $0) }
         )
-        let task = Task.detached { await transcriber.run(language: "en", events: events) }
-        let chunk = 1600 // 100 ms
-        for offset in stride(from: 0, to: samples.count, by: chunk) {
-            buffer.append(Array(samples[offset ..< min(offset + chunk, samples.count)]))
-            try? await Task.sleep(for: .milliseconds(100))
+
+        engine.resetStats()
+        let language = options.language
+        let task = Task.detached { await transcriber.run(language: language, events: events) }
+
+        // 模拟实时采集：每段音频在"播放完"之后才进入缓冲区。最后补 2 秒静音，让最后一句正常收尾。
+        let silence = [Float](repeating: 0, count: Int(2 * sampleRate))
+        let stream = samples + silence
+        var fed = 0
+        while fed < stream.count {
+            let next = min(fed + chunk, stream.count)
+            try? await clock.sleep(until: t0.advanced(by: .seconds(Double(next) / sampleRate / speed)))
+            buffer.append(Array(stream[fed ..< next]))
+            fed = next
         }
-        buffer.append([Float](repeating: 0, count: 16000 * 2)) // sondaki sessizlik
-        try? await Task.sleep(for: .seconds(4))
+        try? await Task.sleep(for: .seconds(3))
         task.cancel()
+        await task.value
+        let runSeconds = elapsed()
+
+        // 句尾音频到达缓冲区的时刻 → 确认时刻
+        let records = log.records
+        let latencies = records.map { record -> Double in
+            let end = min(max(record.segment.end, 0), audioSeconds)
+            let arrived = (end / chunkSeconds).rounded(.up) * chunkSeconds / speed
+            return record.confirmedAt - arrived
+        }
+        let stats = engine.stats
+
+        print("\n—— 结果 ——")
+        print("模型：\(options.variant)，加载 \(format(loadSeconds)) 秒")
+        print("音频：\(format(audioSeconds)) 秒，送入速度 \(format(speed))×，语言 \(language ?? "auto")，确认 \(records.count) 句")
+        if !latencies.isEmpty {
+            let sorted = latencies.sorted()
+            let mean = sorted.reduce(0, +) / Double(sorted.count)
+            print("确认延迟（句尾音频到达 → 确认）：平均 \(format(mean)) 秒，中位数 \(format(percentile(sorted, 0.5)))，P90 \(format(percentile(sorted, 0.9)))，最大 \(format(sorted.last!))")
+        }
+        if stats.calls > 0 {
+            print("推理：\(stats.calls) 次，每次平均 \(format(stats.computeSeconds / Double(stats.calls))) 秒，共处理窗口音频 \(format(stats.audioSeconds)) 秒")
+            print("引擎占用：\(format(stats.computeSeconds / runSeconds * 100, digits: 0))%（推理耗时 / 运行时长）")
+            print("实时率：\(format(stats.computeSeconds / audioSeconds))（推理耗时 / 音频时长，越小越好）")
+        }
+
+        if let outPath = options.outPath {
+            var lines = ["index\tstart\tend\tconfirmed_at\tlatency\tlanguage\ttext"]
+            for (index, record) in records.enumerated() {
+                let text = record.segment.text
+                    .replacingOccurrences(of: "\t", with: " ")
+                    .replacingOccurrences(of: "\n", with: " ")
+                lines.append([
+                    "\(index + 1)",
+                    format(record.segment.start, digits: 3),
+                    format(record.segment.end, digits: 3),
+                    format(record.confirmedAt, digits: 3),
+                    format(latencies[index], digits: 3),
+                    record.segment.language ?? "",
+                    text,
+                ].joined(separator: "\t"))
+            }
+            do {
+                try (lines.joined(separator: "\n") + "\n").write(toFile: outPath, atomically: true, encoding: .utf8)
+                print("已写入 \(outPath)")
+            } catch {
+                print("写入 \(outPath) 失败：\(error.localizedDescription)")
+            }
+        }
+    }
+
+    private static func seconds(_ duration: Duration) -> Double {
+        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+    }
+
+    private static func percentile(_ sorted: [Double], _ p: Double) -> Double {
+        sorted[min(sorted.count - 1, Int((Double(sorted.count) * p).rounded(.up)) - 1)]
+    }
+
+    private static func format(_ value: Double, digits: Int = 2) -> String {
+        String(format: "%.\(digits)f", value)
     }
 }

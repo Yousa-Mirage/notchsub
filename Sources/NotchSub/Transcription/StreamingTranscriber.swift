@@ -8,10 +8,18 @@ import WhisperKit
 /// - Son onaylanan noktadan itibaren biriken ses her turda baştan yazıya dökülür.
 /// - Birden fazla segment varsa sonuncusu hariç hepsi onaylanır ve sesi tampondan atılır.
 /// - Sonda ≥0.6 sn sessizlik varsa ya da pencere 20 sn'yi aştıysa hepsi onaylanır.
+/// 已确认的一句话。`start`/`end` 是绝对时间（秒），从这个 `SampleBuffer` 创建起算。
+struct TranscriptSegment: Sendable, Equatable {
+    var text: String
+    var language: String?
+    var start: TimeInterval
+    var end: TimeInterval
+}
+
 final class StreamingTranscriber: @unchecked Sendable {
     struct Events {
         var partial: @Sendable (_ text: String, _ language: String?) -> Void
-        var confirmed: @Sendable (_ text: String, _ language: String?) -> Void
+        var confirmed: @Sendable (_ segment: TranscriptSegment) -> Void
         var error: @Sendable (_ message: String) -> Void
     }
 
@@ -31,13 +39,12 @@ final class StreamingTranscriber: @unchecked Sendable {
 
     func run(language: String?, events: Events) async {
         var lastTotal = 0
-        var pendingPartial = ""
-        var pendingLanguage: String?
+        var pending: TranscriptSegment?
 
         func flushPartial() {
-            if !pendingPartial.isEmpty {
-                events.confirmed(pendingPartial, pendingLanguage)
-                pendingPartial = ""
+            if let segment = pending {
+                events.confirmed(segment)
+                pending = nil
                 events.partial("", nil)
             }
         }
@@ -52,6 +59,16 @@ final class StreamingTranscriber: @unchecked Sendable {
                 continue
             }
             lastTotal = total
+            // 窗口第一个样本的绝对时间：Whisper 给出的片段时间都相对于窗口开头。
+            let windowStart = Double(total - audio.count) / sampleRate
+            func absolute(_ segment: CleanSegment, _ language: String?) -> TranscriptSegment {
+                TranscriptSegment(
+                    text: segment.text,
+                    language: language,
+                    start: windowStart + Double(segment.start),
+                    end: windowStart + Double(segment.end)
+                )
+            }
 
             // Konuşma yoksa bekleyen metni kesinleştir, sessiz sesi at.
             guard EnergyVAD.hasVoice(audio) else {
@@ -85,8 +102,8 @@ final class StreamingTranscriber: @unchecked Sendable {
             let silence = EnergyVAD.trailingSilence(audio)
             if silence >= finalizeSilenceSeconds || duration >= maxWindowSeconds {
                 // Cümle bitti: hepsini onayla.
-                for segment in segments { events.confirmed(segment.text, detected) }
-                pendingPartial = ""
+                for segment in segments { events.confirmed(absolute(segment, detected)) }
+                pending = nil
                 events.partial("", nil)
                 let lastEnd = Double(segments.last!.end)
                 let endSample = silence >= finalizeSilenceSeconds
@@ -96,7 +113,7 @@ final class StreamingTranscriber: @unchecked Sendable {
             } else if segments.count >= 2 {
                 // Son segment hariç hepsini onayla.
                 let stable = segments.dropLast()
-                for segment in stable { events.confirmed(segment.text, detected) }
+                for segment in stable { events.confirmed(absolute(segment, detected)) }
                 // Zaman damgaları kelime sınırına tam oturmaz; sınır civarındaki en sessiz noktadan kes.
                 let cut = EnergyVAD.quietestPoint(
                     in: audio,
@@ -104,13 +121,13 @@ final class StreamingTranscriber: @unchecked Sendable {
                     to: Double(max(stable.last!.end, segments.last!.start)) + 0.2
                 )
                 buffer.dropFirst(min(cut, audio.count))
-                pendingPartial = segments.last!.text
-                pendingLanguage = detected
-                events.partial(pendingPartial, detected)
+                let last = absolute(segments.last!, detected)
+                pending = last
+                events.partial(last.text, detected)
             } else {
-                pendingPartial = segments[0].text
-                pendingLanguage = detected
-                events.partial(pendingPartial, detected)
+                let only = absolute(segments[0], detected)
+                pending = only
+                events.partial(only.text, detected)
             }
         }
     }
