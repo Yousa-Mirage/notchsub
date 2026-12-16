@@ -166,13 +166,13 @@ translations(segment_id FK, engine TEXT, model TEXT, target_lang, text, latency_
              PRIMARY KEY(segment_id, engine, model))      -- 同一句可以保留多个引擎的译文，方便对比
 segments_fts USING fts5(original, content='segments', tokenize='trigram')
 translations_fts USING fts5(text, content='translations', tokenize='trigram')
-glossary_terms(id, source, target, note, enabled)         -- 阶段 4 使用
-summaries(id, session_id FK, profile_id, model, created_at, markdown, action_items_json)  -- 阶段 5
-llm_profiles(id, name, kind, base_url, model, options_json, is_local, created_at)  -- 不存密钥
+glossary_terms(id, source, target, note, enabled)         -- 阶段 3，迁移 v3
+summaries(id, session_id FK, profile_id, model, created_at, markdown, action_items_json)  -- 阶段 6
+llm_profiles(id, name, kind, base_url, model, headers, timeout, …, is_local_override)  -- 阶段 3，迁移 v2；不存密钥
 ```
 
 **存储规则**：
-- **密钥**只存钥匙串：`kSecClassGenericPassword`，service 是 Bundle ID，account 是 `profile.id`。
+- **密钥**只存钥匙串：`kSecClassGenericPassword`，service 是 `com.notchsub.app.llm`，account 是 `profile.id`。
 - **普通设置**继续放 `UserDefaults`。
 
 ### 落库流程
@@ -330,7 +330,9 @@ protocol TranslationEngine {
 
 ---
 
-## 阶段 6：会后处理（约 3 天）
+## 阶段 6：会后处理（放到最后，约 3 天）
+
+**顺序调整**：先做阶段 5、7、8，最后再做本阶段。
 
 1. **精修**（可选，默认关）：会话结束后，在后台用 Whisper 大模型对存档音频批量转写，写成 `revision = 'refined'`，保留实时版本用于对照。
 2. **摘要和待办**（通过阶段 3 的 `LLMProvider`）：
@@ -364,22 +366,27 @@ protocol TranslationEngine {
 
 ## 顺序与里程碑
 
-| 里程碑 | 内容 | 可验证结果 |
-|---|---|---|
-| M0 | 阶段 0 | 一键编译，SDK 版本号正确，用开发证书签名，有基线评测 |
-| M1 | 阶段 1 | 字幕可以放到指定显示器 |
-| M2 | 阶段 2 | 每次会议完整落库，可搜索、可导出 |
-| M3 | 阶段 3 | 本地 Ollama、Claude、任意 OpenAI 兼容服务、Apple 设备端模型都能做实时翻译；失败自动回退 |
-| M4 | 阶段 4 | 在一个页面里下载、删除、切换所有模型 |
-| M5 | 阶段 5 | 两个转写引擎的对比数据，确定默认引擎 |
-| M6 | 阶段 6 | 会后有摘要和可追溯的待办 |
-| M7 | 阶段 7–8 | "我/对方"双声道；连续 2 小时稳定 |
+**执行顺序**：0 → 1 → 2 → 3 和 4（并行）→ 5 → 7 → 8 → 6。会后处理（阶段 6）放到最后。
+
+| 顺序 | 里程碑 | 内容 | 状态 | 可验证结果 |
+|---|---|---|---|---|
+| 1 | M0 | 阶段 0 | 基本完成，缺真实会议基线 | 一键编译，SDK 版本号正确，用开发证书签名，有基线评测 |
+| 2 | M1 | 阶段 1 | 已合入，待实机测试 | 字幕可以放到指定显示器 |
+| 3 | M2 | 阶段 2 | 已合入 | 每次会议完整落库，可搜索、可导出 |
+| 4 | M3 | 阶段 3 | 已实现，待真实测试 | 本地 Ollama、Claude、任意 OpenAI 兼容服务、Apple 设备端模型都能做实时翻译；失败自动回退 |
+| 4 | M4 | 阶段 4 | 并行开发中 | 在一个页面里下载、删除、切换 NotchSub 自己的模型 |
+| 5 | M5 | 阶段 5 | 下一步 | 两个转写引擎的对比数据，确定默认引擎 |
+| 6 | M7 | 阶段 7 | | "我/对方"双声道 |
+| 7 | M8 | 阶段 8 | | 睡眠唤醒、断网、静音都能自动恢复；连续 2 小时稳定 |
+| 8 | M6 | 阶段 6 | 最后处理 | 会后有摘要和可追溯的待办 |
 
 **依赖关系**：
 - 阶段 1 是独立的。
-- 阶段 3 的翻译结果要落库，依赖阶段 2 的 `translations` 表；可以先做 LLM 层本身，再接入存储。
-- 阶段 4 中 Whisper 的部分可以提前做；SpeechTranscriber 语言资源的部分和阶段 5 一起做。
-- 阶段 6 依赖阶段 2 和阶段 3。
+- 阶段 3 的翻译结果要落库，依赖阶段 2 的 `translations` 表。
+- 阶段 4 中 Whisper 的部分先做；SpeechTranscriber 语言资源的部分和阶段 5 一起做。
+- 阶段 7 的"我"这一路打算用 SpeechTranscriber，依赖阶段 5 的转写引擎抽象。
+- 阶段 8 的集中验收在阶段 6 之前进行；阶段 6 加入后再补测会后处理相关部分。
+- 阶段 6 依赖阶段 2 和阶段 3（都已完成），不阻塞其他阶段。
 
 ## 开发环境
 
