@@ -18,9 +18,11 @@ final class MeetingHistoryModel {
     let audioDirectory: URL
     /// The session currently being recorded (cannot be deleted).
     let activeSessionId: () -> UUID?
+    /// Post-meeting summaries; `nil` when unavailable (no database for LLM profiles).
+    let summaries: MeetingSummaryService?
 
     var query = "" { didSet { if query != oldValue { observeSessions(debounce: true) } } }
-    var selection: UUID? { didSet { if selection != oldValue { observeTranscript() } } }
+    var selection: UUID? { didSet { if selection != oldValue { observeTranscript(); observeSummary() } } }
     var showFlagged = false
     var errorMessage: String?
 
@@ -28,15 +30,26 @@ final class MeetingHistoryModel {
     private(set) var hits: SearchHits?
     private(set) var lines: [TranscriptLine] = []
     private(set) var playingSessionId: UUID?
+    /// Summary of the selected session.
+    private(set) var summary = MeetingSummaryState()
+    /// The sentence a summary item jumped to; the transcript scrolls to it and highlights it.
+    private(set) var focus: SegmentFocus?
 
     @ObservationIgnored private var sessionsTask: Task<Void, Never>?
     @ObservationIgnored private var transcriptTask: Task<Void, Never>?
+    @ObservationIgnored private var summaryTask: Task<Void, Never>?
     @ObservationIgnored private var playbackEngine: AVAudioEngine?
     @ObservationIgnored private var playbackToken = 0
 
-    init(database: AppDatabase, audioDirectory: URL = AppPaths.sessions, activeSessionId: @escaping () -> UUID?) {
+    init(
+        database: AppDatabase,
+        audioDirectory: URL = AppPaths.sessions,
+        summaries: MeetingSummaryService? = nil,
+        activeSessionId: @escaping () -> UUID?
+    ) {
         self.database = database
         self.audioDirectory = audioDirectory
+        self.summaries = summaries
         self.activeSessionId = activeSessionId
     }
 
@@ -101,7 +114,35 @@ final class MeetingHistoryModel {
         }
     }
 
+    private func observeSummary() {
+        summaryTask?.cancel()
+        summary = MeetingSummaryState()
+        focus = nil
+        guard let id = selection else { return }
+        let observation = ValueObservation.tracking { try AppDatabase.summaryState($0, sessionId: id) }
+        let writer = database.writer
+        summaryTask = Task { [weak self] in
+            do {
+                for try await state in observation.values(in: writer) {
+                    self?.summary = state
+                }
+            } catch is CancellationError {
+            } catch {
+                self?.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     // MARK: - Actions
+
+    /// Jumps from a summary item to the sentence it came from and plays the audio from there.
+    func jump(to item: MeetingSummaryItem, in session: MeetingSession) {
+        guard let segmentId = item.segmentIds.first else { return }
+        focus = SegmentFocus(segmentId: segmentId, serial: (focus?.serial ?? 0) + 1)
+        if let startMs = item.startMs ?? lines.first(where: { $0.id == segmentId })?.segment.startMs {
+            play(session, fromMs: startMs)
+        }
+    }
 
     func isActive(_ session: MeetingSession) -> Bool {
         activeSessionId() == session.id
@@ -135,6 +176,8 @@ final class MeetingHistoryModel {
 
     func export(_ session: MeetingSession, as format: ExportFormat) {
         let lines = lines
+        let summary = format == .markdown
+            ? (try? database.writer.read { try AppDatabase.finishedSummary($0, sessionId: session.id) }) : nil
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .plainText]
         panel.nameFieldStringValue = "\(TranscriptExporter.fileName(for: session)).\(format.fileExtension)"
@@ -142,7 +185,7 @@ final class MeetingHistoryModel {
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let text = switch format {
-        case .markdown: TranscriptExporter.markdown(session: session, lines: lines, includeFlagged: showFlagged)
+        case .markdown: TranscriptExporter.markdown(session: session, lines: lines, summary: summary, includeFlagged: showFlagged)
         case .srt: TranscriptExporter.srt(lines: lines, includeFlagged: showFlagged)
         }
         perform { try text.write(to: url, atomically: true, encoding: .utf8) }
@@ -214,4 +257,10 @@ final class MeetingHistoryModel {
         playbackEngine = nil
         playingSessionId = nil
     }
+}
+
+/// A request to scroll the transcript to a sentence; `serial` makes jumping to the same sentence again scroll again.
+struct SegmentFocus: Equatable {
+    var segmentId: UUID
+    var serial: Int
 }

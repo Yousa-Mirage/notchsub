@@ -183,10 +183,12 @@ final class AppController {
     }
 
     func stopListening() {
+        let endedSession = recorder?.currentSession?.id
         store.wantsListening = false
         cancelCaptureRetry()
         stopCapture()
         recorder?.end()
+        meetingEnded(endedSession)
     }
 
     func toggleListening() {
@@ -586,5 +588,19 @@ final class AppController {
         } catch {
             store.errorMessage = String(localized: "Can’t use LLM translation; using Apple Translation instead: \(error.localizedDescription)")
         }
+    }
+
+    // MARK: - Meeting summaries
+
+    /// Post-meeting summaries; `nil` when the database can't be opened.
+    private(set) lazy var summaries: MeetingSummaryService? = database.flatMap { database in
+        profileStore.map { MeetingSummaryService(database: database, profileStore: $0, settings: settings) }
+    }
+
+    /// Hands a session that just ended to the summary service, which decides whether to summarize it automatically
+    /// (after the session's LLM translations still streaming have finished).
+    private func meetingEnded(_ sessionId: UUID?) {
+        guard let sessionId else { return }
+        summaries?.sessionEnded(sessionId) { [weak self] in !(self?.streamingLines.isEmpty ?? true) }
     }
 }

@@ -110,6 +110,10 @@ final class AppSettings {
     var transcriptionEngine: TranscriptionEngineKind {
         didSet { defaults.set(transcriptionEngine.rawValue, forKey: "transcriptionEngine") }
     }
+    /// LLM profile that writes post-meeting summaries: `automaticSummaryProfile`, `noSummaryProfile`, or a profile id.
+    var summaryProfile: String { didSet { defaults.set(summaryProfile, forKey: "summaryProfile") } }
+    /// Summarize each meeting in the background when listening stops. Off by default.
+    var autoSummarize: Bool { didSet { defaults.set(autoSummarize, forKey: "autoSummarize") } }
 
     /// - Parameter defaults: where settings are stored; tests pass a scratch suite.
     init(defaults: UserDefaults = .standard) {
@@ -129,6 +133,8 @@ final class AppSettings {
             "translationEngine": AppSettings.appleTranslationEngine,
             "transcribeMicrophone": false,
             "showMySpeech": false,
+            "summaryProfile": AppSettings.automaticSummaryProfile,
+            "autoSummarize": false,
         ])
         sourceLanguage = defaults.string(forKey: "sourceLanguage")!
         targetLanguage = defaults.string(forKey: "targetLanguage")!
@@ -144,10 +150,15 @@ final class AppSettings {
         transcribeMicrophone = defaults.bool(forKey: "transcribeMicrophone")
         showMySpeech = defaults.bool(forKey: "showMySpeech")
         transcriptionEngine = defaults.string(forKey: "transcriptionEngine").flatMap(TranscriptionEngineKind.init) ?? .default
+        summaryProfile = defaults.string(forKey: "summaryProfile") ?? AppSettings.automaticSummaryProfile
+        autoSummarize = defaults.bool(forKey: "autoSummarize")
     }
 
     static let appleTranslationEngine = "apple"
     nonisolated static let modelEndpointKey = "modelEndpoint"
+    /// `summaryProfile` values: follow the translation profile (else the first one), or no summaries.
+    nonisolated static let automaticSummaryProfile = ""
+    nonisolated static let noSummaryProfile = "none"
 
     /// Id of the selected LLM profile; `nil` when using Apple translation.
     var translationProfileID: UUID? { UUID(uuidString: translationEngine) }
