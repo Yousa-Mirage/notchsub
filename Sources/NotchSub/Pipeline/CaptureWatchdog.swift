@@ -105,3 +105,28 @@ struct CaptureWatchdog {
         min(tunables.rebuildBackoff * pow(2, Double(max(rebuilds - 1, 0))), tunables.rebuildBackoffMax)
     }
 }
+
+/// Collects the capture's level callbacks between two watchdog ticks. Written on the audio queue, drained on the main actor.
+final class CaptureLevelMeter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var callbacks = 0
+    private var peak: Float = 0
+
+    func record(_ level: Float) {
+        lock.withLock {
+            callbacks += 1
+            peak = max(peak, level)
+        }
+    }
+
+    /// What arrived since the previous call.
+    func drain() -> (callbacks: Int, peak: Float) {
+        lock.withLock {
+            defer {
+                callbacks = 0
+                peak = 0
+            }
+            return (callbacks, peak)
+        }
+    }
+}

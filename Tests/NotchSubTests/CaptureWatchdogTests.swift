@@ -142,3 +142,17 @@ import Testing
         #expect(tunables.startDelays(initial: 3) == [3])
     }
 }
+
+@Suite struct CaptureLevelMeterTests {
+    @Test func drainsCallbacksAndPeak() {
+        let meter = CaptureLevelMeter()
+        #expect(meter.drain() == (0, 0))
+        meter.record(0.01)
+        meter.record(0.2)
+        meter.record(0.05)
+        let drained = meter.drain()
+        #expect(drained.callbacks == 3)
+        #expect(drained.peak == 0.2)
+        #expect(meter.drain() == (0, 0))
+    }
+}

@@ -165,6 +165,22 @@
         }
       }
     },
+    "No sound is coming through although another app is playing audio. Restarting the system audio capture…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 App 正在播放声音，却收不到任何声音。正在重新开始系统音频捕获…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 App 正在播放聲音，卻收不到任何聲音。正在重新開始系統音訊擷取…"
+          }
+        }
+      }
+    },
     "~1.6 GB · highest quality" : {
       "localizations" : {
         "zh-Hans" : {
