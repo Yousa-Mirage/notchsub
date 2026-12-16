@@ -11,8 +11,8 @@ struct DisplayChoice: Identifiable, Equatable {
     /// Auto, follow mouse.
     static var general: [DisplayChoice] {
         [
-            DisplayChoice(mode: .auto, title: L("Automatic")),
-            DisplayChoice(mode: .followMouse, title: L("Follow Mouse")),
+            DisplayChoice(mode: .auto, title: String(localized: "Automatic")),
+            DisplayChoice(mode: .followMouse, title: String(localized: "Follow Mouse")),
         ]
     }
 
@@ -23,11 +23,11 @@ struct DisplayChoice: Identifiable, Equatable {
             var name = display.name
             let sameName = displays.filter { $0.name == display.name }
             if sameName.count > 1, let index = sameName.firstIndex(of: display) { name += " \(index + 1)" }
-            return DisplayChoice(mode: .fixed(display.uuid), title: display.hasNotch ? L("%@ (Notch)", name) : name)
+            return DisplayChoice(mode: .fixed(display.uuid), title: display.hasNotch ? String(localized: "\(name) (Notch)") : name)
         }
         if case let .fixed(uuid) = selected, !displays.contains(where: { $0.uuid == uuid }) {
-            let name = savedName.isEmpty ? L("Unknown Display") : savedName
-            choices.append(DisplayChoice(mode: selected, title: L("%@ (Not Connected)", name)))
+            let name = savedName.isEmpty ? String(localized: "Unknown Display") : savedName
+            choices.append(DisplayChoice(mode: selected, title: String(localized: "\(name) (Not Connected)")))
         }
         return choices
     }
@@ -39,7 +39,7 @@ struct DisplayPicker: View {
     @State private var displays = DisplayInfo.connected()
 
     var body: some View {
-        Picker(L("Display"), selection: Binding(
+        Picker("Display", selection: Binding(
             get: { settings.displayMode },
             set: { settings.selectDisplay($0, among: displays) }
         )) {

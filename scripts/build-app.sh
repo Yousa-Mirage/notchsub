@@ -24,7 +24,10 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/NotchSub" "$APP/Contents/MacOS/NotchSub"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
+# Compile the String Catalogs into <lang>.lproj/{Localizable.strings,Localizable.stringsdict,InfoPlist.strings}
+for catalog in Resources/Localizable.xcstrings Resources/InfoPlist.xcstrings; do
+  xcrun xcstringstool compile "$catalog" --output-directory "$APP/Contents/Resources"
+done
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 # SwiftPM resource bundles (files needed by dependency libraries)
 find "$BIN_DIR" -maxdepth 1 -name "*.bundle" -exec cp -R {} "$APP/Contents/Resources/" \;

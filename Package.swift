@@ -6,6 +6,7 @@ import PackageDescription
 // Here we tell the linker the real version explicitly. After upgrading Xcode, if scripts/build-app.sh reports an SDK version mismatch, change linkedSDKVersion.
 let minimumMacOS = "26.0"
 let linkedSDKVersion = "27.3"
+let localizedStringsDirectory = "\(Context.packageDirectory)/.build/localized-strings"
 
 let package = Package(
     name: "NotchSub",
@@ -22,7 +23,13 @@ let package = Package(
                 .product(name: "GRDB", package: "GRDB.swift"),
             ],
             path: "Sources/NotchSub",
-            swiftSettings: [.swiftLanguageMode(.v5)],
+            swiftSettings: [
+                .swiftLanguageMode(.v5),
+                // Like Xcode's "Use Compiler to Extract Swift Strings": records every localizable string the code uses
+                // (String(localized:), LocalizedStringResource, SwiftUI Text/Button/…) so scripts/build-app.sh can sync
+                // them into Resources/Localizable.xcstrings.
+                .unsafeFlags(["-emit-localized-strings", "-emit-localized-strings-path", localizedStringsDirectory]),
+            ],
             linkerSettings: [.unsafeFlags([
                 "-Xlinker", "-platform_version", "-Xlinker", "macos",
                 "-Xlinker", minimumMacOS, "-Xlinker", linkedSDKVersion,

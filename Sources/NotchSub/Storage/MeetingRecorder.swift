@@ -51,7 +51,7 @@ final class MeetingRecorder: @unchecked Sendable {
                     writer?.onError = onError
                 } catch {
                     logger.error("创建音频存档失败：\(error.localizedDescription, privacy: .public)")
-                    onError?(L("Couldn’t create the audio archive: %@", error.localizedDescription))
+                    onError?(String(localized: "Couldn’t create the audio archive: \(error.localizedDescription)"))
                 }
             }
             let created = MeetingSession(
@@ -67,7 +67,7 @@ final class MeetingRecorder: @unchecked Sendable {
             return created
         }
         guard let new else { return }
-        write(L("Couldn’t save the new session")) { try new.insert($0) }
+        write(String(localized: "Couldn’t save the new session")) { try new.insert($0) }
     }
 
     /// Appends session audio (16 kHz mono). It must match the samples fed to the transcription buffer exactly,
@@ -94,7 +94,7 @@ final class MeetingRecorder: @unchecked Sendable {
                 if count == 0 { try? FileManager.default.removeItem(at: url) }
             }
         }
-        write(L("Couldn’t finish the session")) { db in
+        write(String(localized: "Couldn’t finish the session")) { db in
             if count == 0 {
                 _ = try current.delete(db)
             } else {
@@ -130,7 +130,7 @@ final class MeetingRecorder: @unchecked Sendable {
             )
         }
         guard let record else { return nil }
-        write(L("Couldn’t save a sentence")) { try record.insert($0) }
+        write(String(localized: "Couldn’t save a sentence")) { try record.insert($0) }
         return record.id
     }
 
@@ -148,7 +148,7 @@ final class MeetingRecorder: @unchecked Sendable {
             segmentId: segmentId, engine: engine, model: model, targetLanguage: targetLanguage,
             text: text, latencyMs: latencyMs, createdAt: date
         )
-        write(L("Couldn’t save a translation")) { try translation.upsert($0) }
+        write(String(localized: "Couldn’t save a translation")) { try translation.upsert($0) }
     }
 
     /// Waits until all previously queued database writes and the audio archives of ended sessions have finished.

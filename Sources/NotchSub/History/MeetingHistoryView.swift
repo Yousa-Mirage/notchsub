@@ -17,9 +17,9 @@ struct MeetingHistoryView: View {
                 ContentUnavailableView.search(text: model.query)
             } else {
                 ContentUnavailableView(
-                    L("No Meetings Yet"),
+                    String(localized: "No Meetings Yet"),
                     systemImage: "text.bubble",
-                    description: Text(L("Meetings you listen to are saved here."))
+                    description: Text("Meetings you listen to are saved here.")
                 )
             }
         }
@@ -31,7 +31,7 @@ struct MeetingHistoryView: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField(L("Search original and translation"), text: $model.query)
+                TextField("Search original and translation", text: $model.query)
                     .textFieldStyle(.plain)
                 if !model.query.isEmpty {
                     Button { model.query = "" } label: {
@@ -53,7 +53,7 @@ struct MeetingHistoryView: View {
             Divider()
             HStack {
                 Button { model.backupDatabase() } label: {
-                    Label(L("Back Up Database…"), systemImage: "externaldrive")
+                    Label("Back Up Database…", systemImage: "externaldrive")
                 }
                 .buttonStyle(.borderless)
                 Spacer()
@@ -74,7 +74,7 @@ private struct SessionRow: View {
                     .font(.headline)
                     .lineLimit(1)
                 if isActive {
-                    Image(systemName: "record.circle").foregroundStyle(.red).help(L("Recording"))
+                    Image(systemName: "record.circle").foregroundStyle(.red).help("Recording")
                 }
             }
             if let line = summary.firstLine {
@@ -90,7 +90,7 @@ private struct SessionRow: View {
         if let ended = summary.session.endedAt {
             parts.append(TranscriptExporter.clock(Int(ended.timeIntervalSince(summary.session.startedAt) * 1000), withHours: false))
         }
-        parts.append(L("%d sentences", summary.segmentCount))
+        parts.append(String(localized: "\(summary.segmentCount) sentences"))
         return parts.joined(separator: " · ")
     }
 }
@@ -110,11 +110,11 @@ private struct TranscriptDetailView: View {
             transcript
         }
         .onAppear { title = session.title ?? "" }
-        .confirmationDialog(L("Delete this meeting?"), isPresented: $confirmDelete) {
-            Button(L("Delete"), role: .destructive) { model.delete(session) }
-            Button(L("Cancel"), role: .cancel) {}
+        .confirmationDialog("Delete this meeting?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { model.delete(session) }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text(L("The transcript, translations and audio of this meeting will be permanently deleted."))
+            Text("The transcript, translations and audio of this meeting will be permanently deleted.")
         }
     }
 
@@ -128,30 +128,30 @@ private struct TranscriptDetailView: View {
             HStack(spacing: 10) {
                 if model.audioURL(for: session) != nil {
                     if model.playingSessionId == session.id {
-                        Button { model.stopPlayback() } label: { Label(L("Stop"), systemImage: "stop.fill") }
+                        Button { model.stopPlayback() } label: { Label("Stop", systemImage: "stop.fill") }
                     } else {
-                        Button { model.play(session) } label: { Label(L("Play"), systemImage: "play.fill") }
+                        Button { model.play(session) } label: { Label("Play", systemImage: "play.fill") }
                     }
                     Button { model.revealAudio(of: session) } label: {
-                        Label(L("Show Audio in Finder"), systemImage: "folder")
+                        Label("Show Audio in Finder", systemImage: "folder")
                     }
                 }
                 Menu {
-                    Button(L("Markdown…")) { model.export(session, as: .markdown) }
-                    Button(L("SRT Subtitles…")) { model.export(session, as: .srt) }
+                    Button("Markdown…") { model.export(session, as: .markdown) }
+                    Button("SRT Subtitles…") { model.export(session, as: .srt) }
                 } label: {
-                    Label(L("Export"), systemImage: "square.and.arrow.up")
+                    Label("Export", systemImage: "square.and.arrow.up")
                 }
                 .fixedSize()
                 Spacer()
-                Toggle(L("Show flagged sentences"), isOn: $model.showFlagged)
+                Toggle("Show flagged sentences", isOn: $model.showFlagged)
                     .toggleStyle(.checkbox)
-                    .help(L("Sentences that look like Whisper hallucinations or have low confidence are hidden from subtitles but still saved."))
+                    .help("Sentences that look like Whisper hallucinations or have low confidence are hidden from subtitles but still saved.")
                 Button(role: .destructive) { confirmDelete = true } label: {
-                    Label(L("Delete"), systemImage: "trash")
+                    Label("Delete", systemImage: "trash")
                 }
                 .disabled(model.isActive(session))
-                .help(model.isActive(session) ? L("Stop listening before deleting this meeting.") : "")
+                .help(model.isActive(session) ? String(localized: "Stop listening before deleting this meeting.") : "")
             }
             .controlSize(.small)
         }
@@ -163,7 +163,7 @@ private struct TranscriptDetailView: View {
         if let ended = session.endedAt {
             parts.append(TranscriptExporter.clock(Int(ended.timeIntervalSince(session.startedAt) * 1000), withHours: true))
         }
-        let languages = [session.sourceLanguage ?? L("Auto"), session.targetLanguage].compactMap { $0 }
+        let languages = [session.sourceLanguage ?? String(localized: "Auto"), session.targetLanguage].compactMap { $0 }
         parts.append(languages.joined(separator: " → "))
         if let model = session.asrModel { parts.append(model) }
         return parts.joined(separator: " · ")
@@ -213,7 +213,7 @@ private struct LineRow: View {
             }
             .buttonStyle(.plain)
             .disabled(!canPlay)
-            .help(canPlay ? L("Play from here") : "")
+            .help(canPlay ? String(localized: "Play from here") : "")
             .frame(width: 52, alignment: .trailing)
 
             VStack(alignment: .leading, spacing: 3) {

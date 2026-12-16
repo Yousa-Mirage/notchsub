@@ -134,7 +134,7 @@ final class LLMTranslator: @unchecked Sendable {
                 return try await group.next()!
             }
             let text = Self.clean(raw, final: true)
-            guard !text.isEmpty else { throw LLMError.invalidResponse(L("The translation is empty")) }
+            guard !text.isEmpty else { throw LLMError.invalidResponse(String(localized: "The translation is empty")) }
             lock.withLock {
                 cache[key] = text
                 cacheOrder.append(key)

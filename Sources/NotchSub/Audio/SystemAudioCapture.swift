@@ -10,7 +10,7 @@ enum AudioCaptureError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .coreAudio(what, status): "\(what) (OSStatus \(status))"
-        case .unsupportedFormat: L("Unsupported audio format")
+        case .unsupportedFormat: String(localized: "Unsupported audio format")
         }
     }
 }
@@ -92,7 +92,7 @@ final class SystemAudioCapture: @unchecked Sendable {
         description.muteBehavior = .unmuted
 
         var tap = AudioObjectID(kAudioObjectUnknown)
-        try check(AudioHardwareCreateProcessTap(description, &tap), L("Could not create the system audio tap"))
+        try check(AudioHardwareCreateProcessTap(description, &tap), String(localized: "Could not create the system audio tap"))
         tapID = tap
 
         var tapFormat = try readTapFormat(tap)
@@ -122,7 +122,7 @@ final class SystemAudioCapture: @unchecked Sendable {
         var aggregate = AudioObjectID(kAudioObjectUnknown)
         try check(
             AudioHardwareCreateAggregateDevice(aggregateDescription as CFDictionary, &aggregate),
-            L("Could not create the audio device")
+            String(localized: "Could not create the audio device")
         )
         aggregateID = aggregate
 
@@ -139,9 +139,9 @@ final class SystemAudioCapture: @unchecked Sendable {
             AudioDeviceCreateIOProcIDWithBlock(&procID, aggregate, queue) { [weak self] _, inInputData, _, _, _ in
                 self?.process(inInputData, sourceFormat: sourceFormat)
             },
-            L("Could not create the audio handler")
+            String(localized: "Could not create the audio handler")
         )
-        try check(AudioDeviceStart(aggregate, procID), L("Could not start audio capture"))
+        try check(AudioDeviceStart(aggregate, procID), String(localized: "Could not start audio capture"))
     }
 
     // MARK: - Processing
@@ -212,7 +212,7 @@ final class SystemAudioCapture: @unchecked Sendable {
         )
         var format = AudioStreamBasicDescription()
         var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-        try check(AudioObjectGetPropertyData(tap, &address, 0, nil, &size, &format), L("Could not read the audio format"))
+        try check(AudioObjectGetPropertyData(tap, &address, 0, nil, &size, &format), String(localized: "Could not read the audio format"))
         return format
     }
 
@@ -225,13 +225,13 @@ final class SystemAudioCapture: @unchecked Sendable {
         var deviceID = AudioObjectID(kAudioObjectUnknown)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
         var status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &deviceID)
-        guard status == noErr else { throw AudioCaptureError.coreAudio(L("Output device not found"), status) }
+        guard status == noErr else { throw AudioCaptureError.coreAudio(String(localized: "Output device not found"), status) }
 
         address.mSelector = kAudioDevicePropertyDeviceUID
         var uid: Unmanaged<CFString>?
         size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &uid)
-        guard status == noErr, let uid else { throw AudioCaptureError.coreAudio(L("Could not read the output device ID"), status) }
+        guard status == noErr, let uid else { throw AudioCaptureError.coreAudio(String(localized: "Could not read the output device ID"), status) }
         return uid.takeRetainedValue() as String
     }
 

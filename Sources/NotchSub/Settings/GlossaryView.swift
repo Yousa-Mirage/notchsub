@@ -12,7 +12,7 @@ struct GlossaryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(L("Terms that appear in a sentence are sent to the LLM with their fixed translation. Apple Translation does not use the glossary."))
+            Text("Terms that appear in a sentence are sent to the LLM with their fixed translation. Apple Translation does not use the glossary.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -20,9 +20,9 @@ struct GlossaryView: View {
             Divider()
             HStack(spacing: 8) {
                 Text(verbatim: "").frame(width: 20)
-                Text(L("Term")).frame(maxWidth: .infinity, alignment: .leading)
-                Text(L("Translation")).frame(maxWidth: .infinity, alignment: .leading)
-                Text(L("Note")).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Term").frame(maxWidth: .infinity, alignment: .leading)
+                Text("Translation").frame(maxWidth: .infinity, alignment: .leading)
+                Text("Note").frame(maxWidth: .infinity, alignment: .leading)
                 Text(verbatim: "").frame(width: 20)
             }
             .font(.caption)
@@ -32,10 +32,10 @@ struct GlossaryView: View {
             List {
                 ForEach($terms) { $term in
                     HStack(spacing: 8) {
-                        Toggle("", isOn: $term.enabled).labelsHidden().frame(width: 20)
-                        TextField(L("Term"), text: $term.source)
-                        TextField(L("Translation"), text: $term.target)
-                        TextField(L("Note"), text: Binding(get: { term.note ?? "" }, set: { term.note = $0 }))
+                        Toggle("Use this term", isOn: $term.enabled).labelsHidden().frame(width: 20)
+                        TextField("Term", text: $term.source)
+                        TextField("Translation", text: $term.target)
+                        TextField("Note", text: Binding(get: { term.note ?? "" }, set: { term.note = $0 }))
                         Button {
                             terms.removeAll { $0.id == term.id }
                         } label: {
@@ -53,11 +53,11 @@ struct GlossaryView: View {
                 Button {
                     terms.append(GlossaryTerm(source: "", target: ""))
                 } label: {
-                    Label(L("Add Term"), systemImage: "plus")
+                    Label("Add Term", systemImage: "plus")
                 }
                 Spacer()
-                Button(L("Revert")) { terms = saved }.disabled(terms == saved)
-                Button(L("Save")) { save() }
+                Button("Revert") { terms = saved }.disabled(terms == saved)
+                Button("Save") { save() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(terms == saved)
             }

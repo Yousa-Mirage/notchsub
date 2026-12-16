@@ -12,9 +12,9 @@ extension View {
     /// The standard "Something went wrong" alert, shown while `message` is non-nil.
     func errorAlert(_ message: Binding<String?>) -> some View {
         alert(
-            L("Something went wrong"),
+            String(localized: "Something went wrong"),
             isPresented: Binding(isPresent: message),
-            actions: { Button(L("OK")) { message.wrappedValue = nil } },
+            actions: { Button("OK") { message.wrappedValue = nil } },
             message: { Text(message.wrappedValue ?? "") }
         )
     }

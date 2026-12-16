@@ -41,7 +41,7 @@ final class AppController {
         } catch {
             database = nil
             recorder = nil
-            store.errorMessage = L("Couldn’t open the meeting records database: %@", error.localizedDescription)
+            store.errorMessage = String(localized: "Couldn’t open the meeting records database: \(error.localizedDescription)")
         }
         profileStore = database.map { LLMProfileStore(database: $0) }
         recorder?.onError = { [weak store] message in
@@ -267,7 +267,7 @@ final class AppController {
                     // Timeout, error, or refusal: fall back to Apple translation (the database records the engine actually used).
                     if !self.reportedLLMFailure {
                         self.reportedLLMFailure = true
-                        self.store.errorMessage = L("LLM translation failed; using Apple Translation instead: %@", error.localizedDescription)
+                        self.store.errorMessage = String(localized: "LLM translation failed; using Apple Translation instead: \(error.localizedDescription)")
                     }
                     self.translateWithApple(text, lineID: id, segmentId: segmentId)
                 }
@@ -315,7 +315,7 @@ final class AppController {
             ))
             store.llmProfile = profile
         } catch {
-            store.errorMessage = L("Can’t use LLM translation; using Apple Translation instead: %@", error.localizedDescription)
+            store.errorMessage = String(localized: "Can’t use LLM translation; using Apple Translation instead: \(error.localizedDescription)")
         }
     }
 }

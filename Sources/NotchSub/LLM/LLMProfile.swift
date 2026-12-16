@@ -50,7 +50,7 @@ struct LLMProfile: Codable, Identifiable, Sendable, Equatable, Hashable, Fetchab
     /// Service address shown in the UI ("Text will be sent to …").
     var hostDescription: String {
         switch kind {
-        case .appleOnDevice: return L("this Mac")
+        case .appleOnDevice: return String(localized: "this Mac")
         case .anthropic: return URL(string: baseURL ?? "")?.host() ?? AnthropicProvider.defaultBaseURL.host()!
         case .openAICompatible: return URL(string: baseURL ?? "")?.host() ?? (baseURL ?? "")
         }

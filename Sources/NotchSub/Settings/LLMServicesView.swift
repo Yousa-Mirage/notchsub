@@ -17,7 +17,7 @@ struct LLMServicesView: View {
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(profile.name).lineLimit(1)
-                            Text(profile.kind == .appleOnDevice ? L("On-device") : profile.model.isEmpty ? profile.hostDescription : profile.model)
+                            Text(profile.kind == .appleOnDevice ? String(localized: "On-device") : profile.model.isEmpty ? profile.hostDescription : profile.model)
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
@@ -27,7 +27,7 @@ struct LLMServicesView: View {
                 HStack {
                     Menu {
                         ForEach(LLMPreset.all) { preset in
-                            Button(preset.id == "custom" ? L("Other OpenAI-compatible service") : preset.name) {
+                            Button(preset.id == "custom" ? String(localized: "Other OpenAI-compatible service") : preset.name) {
                                 selection = model.add(preset)?.id
                             }
                         }
@@ -36,7 +36,7 @@ struct LLMServicesView: View {
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
-                    .help(L("Add a service"))
+                    .help("Add a service")
                     Spacer()
                 }
                 .padding(8)
@@ -48,9 +48,9 @@ struct LLMServicesView: View {
                     .id(profile.id)
             } else {
                 ContentUnavailableView(
-                    L("No Service Selected"),
+                    String(localized: "No Service Selected"),
                     systemImage: "sparkles",
-                    description: Text(L("Add a local service (Ollama, LM Studio, Apple Intelligence) or a cloud API with the + button. NotchSub only calls these services; models are installed and managed in their own apps."))
+                    description: Text("Add a local service (Ollama, LM Studio, Apple Intelligence) or a cloud API with the + button. NotchSub only calls these services; models are installed and managed in their own apps.")
                 )
             }
         }
@@ -98,30 +98,30 @@ private struct LLMProfileEditor: View {
     var body: some View {
         Form {
             Section {
-                TextField(L("Name"), text: $draft.name)
-                LabeledContent(L("Type"), value: kindName)
+                TextField("Name", text: $draft.name)
+                LabeledContent("Type", value: kindName)
             }
 
             if draft.kind == .appleOnDevice {
                 Section {
-                    LabeledContent(L("Status")) {
+                    LabeledContent("Status") {
                         if let reason = AppleOnDeviceProvider.unavailableReason {
                             Text(reason).foregroundStyle(.orange)
                         } else {
-                            Text(L("Ready to use")).foregroundStyle(.green)
+                            Text("Ready to use").foregroundStyle(.green)
                         }
                     }
-                    Text(L("Runs entirely on this Mac with Apple Intelligence. Its context is small, so it suits sentence-by-sentence translation."))
+                    Text("Runs entirely on this Mac with Apple Intelligence. Its context is small, so it suits sentence-by-sentence translation.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             } else {
-                Section(L("Connection")) {
-                    TextField(L("Base URL"), text: Binding(get: { draft.baseURL ?? "" }, set: { draft.baseURL = $0 }),
+                Section("Connection") {
+                    TextField("Base URL", text: Binding(get: { draft.baseURL ?? "" }, set: { draft.baseURL = $0 }),
                               prompt: Text(verbatim: draft.kind == .anthropic ? "https://api.anthropic.com" : "http://localhost:11434/v1"))
                     HStack {
-                        TextField(L("Model"), text: $draft.model)
+                        TextField("Model", text: $draft.model)
                         if !availableModels.isEmpty {
-                            Menu(L("Choose…")) {
+                            Menu("Choose…") {
                                 ForEach(availableModels) { info in
                                     Button(info.displayName.map { "\($0) (\(info.id))" } ?? info.id) { draft.model = info.id }
                                 }
@@ -137,14 +137,14 @@ private struct LLMProfileEditor: View {
                         }
                         .buttonStyle(.borderless)
                         .disabled(isFetchingModels)
-                        .help(L("Lists the models this service reports"))
+                        .help("Lists the models this service reports")
                     }
                     if let modelsError {
-                        Text(L("Could not list models: %@", modelsError)).font(.caption).foregroundStyle(.secondary)
+                        Text("Could not list models: \(modelsError)").font(.caption).foregroundStyle(.secondary)
                     }
-                    SecureField(L("API key"), text: $apiKey, prompt: Text(L("Not needed for most local services")))
+                    SecureField("API key", text: $apiKey, prompt: Text("Not needed for most local services"))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(L("Extra headers (one “Name: Value” per line)")).font(.callout)
+                        Text("Extra headers (one “Name: Value” per line)").font(.callout)
                         TextEditor(text: $headersText)
                             .font(.system(.body, design: .monospaced))
                             .frame(height: 48)
@@ -153,42 +153,42 @@ private struct LLMProfileEditor: View {
                     }
                 }
 
-                Section(L("Privacy")) {
-                    Picker(L("Location"), selection: $draft.isLocalOverride) {
-                        Text(L("Automatic (%@)", draft.isLocalByAddress ? L("local") : L("network"))).tag(Bool?.none)
-                        Text(L("Local")).tag(Bool?.some(true))
-                        Text(L("Network")).tag(Bool?.some(false))
+                Section("Privacy") {
+                    Picker("Location", selection: $draft.isLocalOverride) {
+                        Text("Automatic (\(draft.isLocalByAddress ? String(localized: "local") : String(localized: "network")))").tag(Bool?.none)
+                        Text("Local").tag(Bool?.some(true))
+                        Text("Network").tag(Bool?.some(false))
                     }
                     PrivacyNote(profile: draft)
                 }
             }
 
-            Section(L("Requests")) {
+            Section("Requests") {
                 if draft.kind != .appleOnDevice {
                     Stepper(value: $draft.timeoutSeconds, in: 5 ... 300, step: 5) {
-                        LabeledContent(L("Network timeout"), value: L("%d s", Int(draft.timeoutSeconds)))
+                        LabeledContent("Network timeout", value: String(localized: "\(Int(draft.timeoutSeconds)) s"))
                     }
                 }
                 Stepper(value: $draft.maxConcurrency, in: 1 ... 4) {
-                    LabeledContent(L("Parallel requests"), value: "\(draft.maxConcurrency)")
+                    LabeledContent("Parallel requests", value: "\(draft.maxConcurrency)")
                 }
                 if draft.kind == .anthropic {
-                    Picker(L("Effort"), selection: Binding(get: { draft.effort ?? "" }, set: { draft.effort = $0.isEmpty ? nil : $0 })) {
-                        Text(L("Default")).tag("")
+                    Picker("Effort", selection: Binding(get: { draft.effort ?? "" }, set: { draft.effort = $0.isEmpty ? nil : $0 })) {
+                        Text("Default").tag("")
                         ForEach(["low", "medium", "high"], id: \.self) { Text(verbatim: $0).tag($0) }
                     }
-                    Toggle(L("Retry refusals on another model (Anthropic API only)"), isOn: $draft.serverSideFallback)
+                    Toggle("Retry refusals on another model (Anthropic API only)", isOn: $draft.serverSideFallback)
                 }
             }
 
             Section {
                 HStack {
-                    Button(isTesting ? L("Testing…") : L("Test Connection")) { runTest() }
+                    Button(isTesting ? String(localized: "Testing…") : String(localized: "Test Connection")) { runTest() }
                         .disabled(isTesting)
                     Spacer()
-                    Button(L("Delete"), role: .destructive) { confirmDelete = true }
-                    Button(L("Revert")) { revert() }.disabled(!hasChanges)
-                    Button(L("Save")) { save() }
+                    Button("Delete", role: .destructive) { confirmDelete = true }
+                    Button("Revert") { revert() }.disabled(!hasChanges)
+                    Button("Save") { save() }
                         .keyboardShortcut(.defaultAction)
                         .disabled(!hasChanges || editedProfile.name.isEmpty)
                 }
@@ -202,17 +202,17 @@ private struct LLMProfileEditor: View {
             // Listing models on a local service costs nothing, so list them as soon as it opens.
             if draft.kind == .openAICompatible, draft.isLocal { fetchModels() }
         }
-        .confirmationDialog(L("Delete this service?"), isPresented: $confirmDelete) {
-            Button(L("Delete"), role: .destructive) { model.delete(original) }
-            Button(L("Cancel"), role: .cancel) {}
+        .confirmationDialog("Delete this service?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { model.delete(original) }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text(L("Its API key is removed from the Keychain. Translation falls back to Apple Translation if this service was in use."))
+            Text("Its API key is removed from the Keychain. Translation falls back to Apple Translation if this service was in use.")
         }
     }
 
     private var kindName: String {
         switch draft.kind {
-        case .openAICompatible: L("OpenAI-compatible")
+        case .openAICompatible: String(localized: "OpenAI-compatible")
         case .anthropic: "Anthropic"
         case .appleOnDevice: "Apple Intelligence"
         }
@@ -284,14 +284,14 @@ private struct TestResultView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let count = result.modelCount {
-                Label(L("%d models available", count), systemImage: "checkmark.circle").foregroundStyle(.green)
+                Label("\(count) models available", systemImage: "checkmark.circle").foregroundStyle(.green)
             } else if let error = result.modelsError {
-                Label(L("Could not list models: %@", error), systemImage: "exclamationmark.circle").foregroundStyle(.secondary)
+                Label("Could not list models: \(error)", systemImage: "exclamationmark.circle").foregroundStyle(.secondary)
             }
             if let error = result.error {
                 Label(error, systemImage: "xmark.octagon").foregroundStyle(.red)
             } else if let output = result.output {
-                Label(L("First token %d ms · total %d ms", result.firstTokenMs ?? 0, result.totalMs ?? 0), systemImage: "timer")
+                Label("First token \(result.firstTokenMs ?? 0) ms · total \(result.totalMs ?? 0) ms", systemImage: "timer")
                 Text(output).textSelection(.enabled).foregroundStyle(.secondary)
             }
         }
@@ -305,8 +305,8 @@ struct PrivacyNote: View {
 
     var body: some View {
         Text(profile.isLocal
-            ? L("Sentences stay on this Mac or your local network (%@).", profile.hostDescription)
-            : L("Sentences are sent to %@ while translating.", profile.hostDescription))
+            ? String(localized: "Sentences stay on this Mac or your local network (\(profile.hostDescription)).")
+            : String(localized: "Sentences are sent to \(profile.hostDescription) while translating."))
             .font(.callout)
             .foregroundStyle(profile.isLocal ? Color.secondary : Color.orange)
     }

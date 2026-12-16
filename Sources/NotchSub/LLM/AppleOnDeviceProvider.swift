@@ -12,9 +12,9 @@ struct AppleOnDeviceProvider: LLMProvider {
             return nil
         case let .unavailable(reason):
             switch reason {
-            case .deviceNotEligible: return L("This Mac does not support Apple Intelligence.")
-            case .appleIntelligenceNotEnabled: return L("Apple Intelligence is turned off in System Settings.")
-            case .modelNotReady: return L("The on-device model is still downloading or preparing.")
+            case .deviceNotEligible: return String(localized: "This Mac does not support Apple Intelligence.")
+            case .appleIntelligenceNotEnabled: return String(localized: "Apple Intelligence is turned off in System Settings.")
+            case .modelNotReady: return String(localized: "The on-device model is still downloading or preparing.")
             @unknown default: return String(describing: reason)
             }
         }

@@ -12,13 +12,13 @@ struct LanguageOption: Identifiable, Hashable {
     var baseCode: String { localeLanguage.languageCode?.identifier ?? code }
 
     var name: String {
-        if self == .auto { return L("Detect automatically") }
+        if self == .auto { return String(localized: "Detect automatically") }
         let name = Locale.current.localizedString(forIdentifier: code) ?? code
         return name.prefix(1).uppercased(with: Locale.current) + name.dropFirst()
     }
 
     var short: String {
-        self == .auto ? L("AUTO") : code.uppercased()
+        self == .auto ? String(localized: "AUTO") : code.uppercased()
     }
 
     static let auto = LanguageOption(code: "auto")
@@ -47,23 +47,32 @@ struct ModelOption: Identifiable, Hashable {
     static func find(_ variant: String) -> ModelOption? { all.first { $0.variant == variant } }
 
     let variant: String
-    let nameKey: String
-    let detailKey: String
+    private let nameResource: LocalizedStringResource
+    private let detailResource: LocalizedStringResource
     var id: String { variant }
 
-    var name: String { L(nameKey) }
-    var detail: String { L(detailKey) }
+    var name: String { String(localized: nameResource) }
+    var detail: String { String(localized: detailResource) }
+
+    init(variant: String, name: LocalizedStringResource, detail: LocalizedStringResource) {
+        self.variant = variant
+        nameResource = name
+        detailResource = detail
+    }
+
+    static func == (lhs: ModelOption, rhs: ModelOption) -> Bool { lhs.variant == rhs.variant }
+    func hash(into hasher: inout Hasher) { hasher.combine(variant) }
 
     static let all: [ModelOption] = [
         .init(variant: "openai_whisper-large-v3-v20240930_turbo_632MB",
-              nameKey: "Large v3 Turbo (compressed)",
-              detailKey: "~630 MB · best quality/speed balance (recommended)"),
+              name: "Large v3 Turbo (compressed)",
+              detail: "~630 MB · best quality/speed balance (recommended)"),
         .init(variant: "openai_whisper-large-v3-v20240930_turbo",
-              nameKey: "Large v3 Turbo (full)",
-              detailKey: "~1.6 GB · highest quality"),
+              name: "Large v3 Turbo (full)",
+              detail: "~1.6 GB · highest quality"),
         .init(variant: "openai_whisper-small_216MB",
-              nameKey: "Small",
-              detailKey: "~216 MB · fastest, lower quality"),
+              name: "Small",
+              detail: "~216 MB · fastest, lower quality"),
     ]
 
     static let `default` = all[0]

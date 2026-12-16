@@ -147,7 +147,7 @@ final class ModelManager {
     func pickerLabel(for variant: String) -> String {
         let name = Self.displayName(for: variant)
         guard let model = installed.first(where: { $0.variant == variant }), model.isComplete else {
-            return "\(name) — \(L("Not downloaded"))"
+            return "\(name) — \(String(localized: "Not downloaded"))"
         }
         if let option = ModelOption.find(variant) { return "\(name) — \(option.detail)" }
         return "\(name) — \(Self.formatBytes(model.sizeBytes))"
@@ -287,8 +287,8 @@ enum ModelManagerError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .inUse: L("This model is in use. Switch to another model before deleting it.")
-        case .downloading: L("Cancel the download before deleting this model.")
+        case .inUse: String(localized: "This model is in use. Switch to another model before deleting it.")
+        case .downloading: String(localized: "Cancel the download before deleting this model.")
         }
     }
 }

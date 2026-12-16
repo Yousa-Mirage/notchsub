@@ -200,10 +200,10 @@ enum ModelStorageError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case let .invalidName(name): L("Invalid model name: %@", name)
-        case .notAFolder: L("Choose a folder that contains a WhisperKit CoreML model.")
-        case .alreadyInModelsFolder: L("This folder is already in NotchSub’s models folder.")
-        case let .missingComponents(names): L("This folder is not a complete WhisperKit model. Missing: %@", names.joined(separator: ", "))
+        case let .invalidName(name): String(localized: "Invalid model name: \(name)")
+        case .notAFolder: String(localized: "Choose a folder that contains a WhisperKit CoreML model.")
+        case .alreadyInModelsFolder: String(localized: "This folder is already in NotchSub’s models folder.")
+        case let .missingComponents(names): String(localized: "This folder is not a complete WhisperKit model. Missing: \(names.joined(separator: ", "))")
         }
     }
 }

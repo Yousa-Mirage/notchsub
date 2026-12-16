@@ -62,7 +62,7 @@ enum HTTPStreaming {
 
     static func check(_ response: URLResponse, data: Data) throws {
         guard let http = response as? HTTPURLResponse else {
-            throw LLMError.invalidResponse(L("Not an HTTP response"))
+            throw LLMError.invalidResponse(String(localized: "Not an HTTP response"))
         }
         guard !(200 ..< 300).contains(http.statusCode) else { return }
         throw LLMError.http(status: http.statusCode, message: errorMessage(from: data))
@@ -77,7 +77,7 @@ enum HTTPStreaming {
         if let message = object?["message"] as? String { return message }
         if let message = object?["detail"] as? String { return message }
         let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? L("(empty response)") : String(text.prefix(500))
+        return text.isEmpty ? String(localized: "(empty response)") : String(text.prefix(500))
     }
 
     /// GET request returning decoded JSON; decoding failures become `LLMError.invalidResponse`.
@@ -95,7 +95,7 @@ enum HTTPStreaming {
     /// Checks what every HTTP provider needs: an http(s) base URL and a model name.
     static func validate(_ configuration: LLMConfiguration) throws {
         _ = try endpoint(configuration.baseURL, "")
-        guard !configuration.model.isEmpty else { throw LLMError.invalidConfiguration(L("No model entered")) }
+        guard !configuration.model.isEmpty else { throw LLMError.invalidConfiguration(String(localized: "No model entered")) }
     }
 
     static func jsonRequest(url: URL, method: String = "POST", body: [String: Any]?, headers: [String: String], timeout: TimeInterval) throws -> URLRequest {
@@ -111,7 +111,7 @@ enum HTTPStreaming {
 
     static func endpoint(_ base: URL?, _ path: String) throws -> URL {
         guard let base, let scheme = base.scheme?.lowercased(), ["http", "https"].contains(scheme) else {
-            throw LLMError.invalidConfiguration(L("The base URL must start with http:// or https://"))
+            throw LLMError.invalidConfiguration(String(localized: "The base URL must start with http:// or https://"))
         }
         return path.split(separator: "/").reduce(base) { $0.appendingPathComponent(String($1)) }
     }

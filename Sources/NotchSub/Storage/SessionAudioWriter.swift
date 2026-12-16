@@ -51,7 +51,7 @@ final class SessionAudioWriter: @unchecked Sendable {
                 try file.write(from: buffer)
             } catch {
                 failed = true
-                onError?(L("Couldn’t save the meeting audio: %@", error.localizedDescription))
+                onError?(String(localized: "Couldn’t save the meeting audio: \(error.localizedDescription)"))
             }
         }
     }

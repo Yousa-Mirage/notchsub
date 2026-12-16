@@ -114,8 +114,8 @@ private struct HeaderBar: View {
                     Image(systemName: profile.isLocal ? "cpu" : "cloud.fill")
                         .font(.system(size: 9, weight: .semibold))
                         .help(profile.isLocal
-                            ? L("Translating with %@ on %@", profile.name, profile.hostDescription)
-                            : L("Translating with %@ — sentences are sent to %@", profile.name, profile.hostDescription))
+                            ? String(localized: "Translating with \(profile.name) on \(profile.hostDescription)")
+                            : String(localized: "Translating with \(profile.name) — sentences are sent to \(profile.hostDescription)"))
                 }
                 Text(verbatim: "\(settings.source.short) → \(settings.target.short)")
             }
@@ -125,10 +125,10 @@ private struct HeaderBar: View {
                 .padding(.vertical, 2)
                 .background(Capsule().fill(.white.opacity(0.1)))
             IconButton(symbol: store.wantsListening ? "pause.fill" : "play.fill",
-                       help: store.wantsListening ? L("Pause") : L("Start"), action: actions.togglePause)
-            IconButton(symbol: "trash", help: L("Clear"), action: actions.clear)
-            IconButton(symbol: "gearshape.fill", help: L("Settings"), action: actions.openSettings)
-            IconButton(symbol: "chevron.up", help: L("Close"), action: actions.collapse)
+                       help: store.wantsListening ? String(localized: "Pause") : String(localized: "Start"), action: actions.togglePause)
+            IconButton(symbol: "trash", help: String(localized: "Clear"), action: actions.clear)
+            IconButton(symbol: "gearshape.fill", help: String(localized: "Settings"), action: actions.openSettings)
+            IconButton(symbol: "chevron.up", help: String(localized: "Close"), action: actions.collapse)
         }
         .frame(height: 20)
     }
@@ -146,14 +146,14 @@ private struct HeaderBar: View {
     private var statusText: String {
         if let error = store.errorMessage { return error }
         switch store.engineState {
-        case let .downloading(progress): return L("Downloading model %d%%", Int(progress * 100))
-        case .loading: return L("Preparing model (first launch can take a few minutes)…")
-        case let .failed(message): return L("Model error: %@", message)
-        case .idle: return L("Starting…")
+        case let .downloading(progress): return String(localized: "Downloading model \(Int(progress * 100))%")
+        case .loading: return String(localized: "Preparing model (first launch can take a few minutes)…")
+        case let .failed(message): return String(localized: "Model error: \(message)")
+        case .idle: return String(localized: "Starting…")
         case .ready: break
         }
-        if store.isCapturing { return L("Live") }
-        return store.wantsListening ? L("Starting…") : L("Paused")
+        if store.isCapturing { return String(localized: "Live") }
+        return store.wantsListening ? String(localized: "Starting…") : String(localized: "Paused")
     }
 }
 
@@ -254,8 +254,8 @@ private struct SubtitleBody: View {
 
     private var notice: String? {
         switch translator.packStatus {
-        case .notInstalled: L("%@ translation pack is not installed", settings.target.name)
-        case .unsupported: L("This language pair can’t be translated on-device")
+        case .notInstalled: String(localized: "\(settings.target.name) translation pack is not installed")
+        case .unsupported: String(localized: "This language pair can’t be translated on-device")
         default: nil
         }
     }
@@ -272,7 +272,7 @@ private struct EmptyState: View {
                 .font(.system(size: 22, weight: .medium))
                 .foregroundStyle(.white.opacity(0.3))
                 .symbolEffect(.variableColor.iterative, isActive: isCapturing)
-            Text(isCapturing ? L("Waiting for speech on your Mac…") : L("Subtitles will appear here"))
+            Text(isCapturing ? String(localized: "Waiting for speech on your Mac…") : String(localized: "Subtitles will appear here"))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(.white.opacity(0.4))
             if let notice {
@@ -295,7 +295,7 @@ private struct NoticePill: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 10))
                 Text(text)
-                Text(L("Download in Settings"))
+                Text("Download in Settings")
                     .fontWeight(.semibold)
             }
             .font(.system(size: 11.5))

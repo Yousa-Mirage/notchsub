@@ -3,7 +3,7 @@ import AppKit
 /// The "Show on ▸" submenu in the menu bar. Rebuilt from the currently online screens each time before it opens, checking the current setting.
 @MainActor
 final class DisplayMenu: NSObject, NSMenuDelegate {
-    let item = NSMenuItem(title: L("Show On"), action: nil, keyEquivalent: "")
+    let item = NSMenuItem(title: String(localized: "Show On"), action: nil, keyEquivalent: "")
     private let settings: AppSettings
     private let onChange: () -> Void
     private var displays: [DisplayInfo] = []

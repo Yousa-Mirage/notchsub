@@ -27,7 +27,7 @@ struct ModelsSettingsView: View {
             Divider()
             HStack {
                 Spacer()
-                Button(L("Done")) { dismiss() }
+                Button("Done") { dismiss() }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(12)
@@ -48,21 +48,21 @@ struct ModelsSettingsView: View {
             }
         }
         .confirmationDialog(
-            L("Delete “%@”?", pendingDelete.map { ModelManager.displayName(for: $0.variant) } ?? ""),
+            "Delete “\(pendingDelete.map { ModelManager.displayName(for: $0.variant) } ?? "")”?",
             isPresented: Binding(isPresent: $pendingDelete),
             presenting: pendingDelete
         ) { model in
-            Button(L("Delete"), role: .destructive) { delete(model.variant) }
-            Button(L("Cancel"), role: .cancel) {}
+            Button("Delete", role: .destructive) { delete(model.variant) }
+            Button("Cancel", role: .cancel) {}
         } message: { model in
-            Text(L("This frees %@ of disk space. Downloaded models can be downloaded again; imported models cannot.", ModelManager.formatBytes(model.sizeBytes)))
+            Text("This frees \(ModelManager.formatBytes(model.sizeBytes)) of disk space. Downloaded models can be downloaded again; imported models cannot.")
         }
         .confirmationDialog(
-            L("Delete %d unused models?", manager.cleanupCandidates.count),
+            "Delete \(manager.cleanupCandidates.count) unused models?",
             isPresented: $confirmingCleanup
         ) {
-            Button(L("Delete"), role: .destructive) { manager.cleanUp() }
-            Button(L("Cancel"), role: .cancel) {}
+            Button("Delete", role: .destructive) { manager.cleanUp() }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(cleanupMessage)
         }
@@ -73,32 +73,32 @@ struct ModelsSettingsView: View {
 
     private var overviewSection: some View {
         Section {
-            LabeledContent(L("Disk usage")) {
+            LabeledContent("Disk usage") {
                 Text(ModelManager.formatBytes(manager.totalBytes)).monospacedDigit()
             }
             HStack {
-                Button(L("Clean Up Unused Models…")) { confirmingCleanup = true }
+                Button("Clean Up Unused Models…") { confirmingCleanup = true }
                     .disabled(manager.cleanupCandidates.isEmpty)
-                Button(L("Import Model Folder…")) { importFolder() }
+                Button("Import Model Folder…") { importFolder() }
                     .disabled(manager.isImporting)
                 if manager.isImporting {
                     ProgressView().controlSize(.small)
-                    Text(L("Importing…")).foregroundStyle(.secondary)
+                    Text("Importing…").foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(L("Show in Finder")) { manager.revealModelsFolder() }
+                Button("Show in Finder") { manager.revealModelsFolder() }
             }
         } footer: {
-            Text(L("The first time a model is used, macOS compiles it for the Neural Engine. This can take a few minutes; later launches are fast."))
+            Text("The first time a model is used, macOS compiles it for the Neural Engine. This can take a few minutes; later launches are fast.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
     }
 
     private var installedSection: some View {
-        Section(L("Downloaded")) {
+        Section("Downloaded") {
             if manager.installedModels.isEmpty {
-                Text(L("No models downloaded yet.")).foregroundStyle(.secondary)
+                Text("No models downloaded yet.").foregroundStyle(.secondary)
             }
             ForEach(manager.installedModels) { model in
                 row(model.variant, model: model)
@@ -113,19 +113,19 @@ struct ModelsSettingsView: View {
             }
         } header: {
             HStack {
-                Text(L("Available"))
+                Text("Available")
                 Spacer()
                 if manager.isFetchingCatalog {
                     ProgressView().controlSize(.small)
                 } else {
-                    Button(L("Refresh")) { manager.refreshCatalog() }
+                    Button("Refresh") { manager.refreshCatalog() }
                         .buttonStyle(.borderless)
                         .font(.callout)
                 }
             }
         } footer: {
             if manager.catalog?.isFallback == true {
-                Text(L("Couldn’t reach the download source. Only the built-in models are listed."))
+                Text("Couldn’t reach the download source. Only the built-in models are listed.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -134,21 +134,21 @@ struct ModelsSettingsView: View {
 
     private var endpointSection: some View {
         Section {
-            TextField(L("Address"), text: $settings.modelEndpoint, prompt: Text(verbatim: ModelHub.defaultEndpoint))
+            TextField("Address", text: $settings.modelEndpoint, prompt: Text(verbatim: ModelHub.defaultEndpoint))
                 .onSubmit { manager.refreshCatalog() }
             HStack {
-                Button(L("Hugging Face")) { setEndpoint("") }
+                Button("Hugging Face") { setEndpoint("") }
                 Button { setEndpoint(ModelHub.mirrorEndpoint) } label: { Text(verbatim: "hf-mirror.com") }
             }
             if ModelHub.normalizedEndpoint(settings.modelEndpoint) == nil {
-                Text(L("This address is not valid. The official Hugging Face address will be used."))
+                Text("This address is not valid. The official Hugging Face address will be used.")
                     .font(.callout)
                     .foregroundStyle(.orange)
             }
         } header: {
-            Text(L("Download Source"))
+            Text("Download Source")
         } footer: {
-            Text(L("If huggingface.co is slow or blocked, use a mirror such as https://hf-mirror.com. Leave empty for the official address."))
+            Text("If huggingface.co is slow or blocked, use a mirror such as https://hf-mirror.com. Leave empty for the official address.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -163,7 +163,7 @@ struct ModelsSettingsView: View {
                 HStack(spacing: 6) {
                     Text(ModelManager.displayName(for: variant)).fontWeight(.medium)
                     if manager.isRecommended(variant) {
-                        Text(L("Recommended for this Mac"))
+                        Text("Recommended for this Mac")
                             .font(.caption)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
@@ -214,11 +214,11 @@ struct ModelsSettingsView: View {
                     .frame(width: 36, alignment: .trailing)
             }
         case .incomplete:
-            Text(L("Incomplete")).foregroundStyle(.orange)
+            Text("Incomplete").foregroundStyle(.orange)
         case .installed:
-            Text(L("Downloaded")).foregroundStyle(.secondary)
+            Text("Downloaded").foregroundStyle(.secondary)
         case .inUse:
-            Text(L("In Use")).foregroundStyle(.green)
+            Text("In Use").foregroundStyle(.green)
         }
     }
 
@@ -227,15 +227,15 @@ struct ModelsSettingsView: View {
         HStack(spacing: 4) {
             switch status {
             case .notDownloaded:
-                Button(L("Download")) { manager.download(variant) }
+                Button("Download") { manager.download(variant) }
             case .downloading:
                 if manager.isDownloading(variant) {
-                    Button(L("Cancel")) { manager.cancelDownload(variant) }
+                    Button("Cancel") { manager.cancelDownload(variant) }
                 }
             case .incomplete:
-                Button(L("Resume")) { manager.download(variant) }
+                Button("Resume") { manager.download(variant) }
             case .installed:
-                Button(L("Use")) { settings.modelVariant = variant }
+                Button("Use") { settings.modelVariant = variant }
             case .inUse:
                 EmptyView()
             }
@@ -246,7 +246,7 @@ struct ModelsSettingsView: View {
                     Image(systemName: "folder")
                 }
                 .buttonStyle(.borderless)
-                .help(L("Show in Finder"))
+                .help("Show in Finder")
                 Button {
                     pendingDelete = model
                 } label: {
@@ -254,7 +254,7 @@ struct ModelsSettingsView: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(!manager.canDelete(variant))
-                .help(manager.canDelete(variant) ? L("Delete") : L("This model is in use. Switch to another model before deleting it."))
+                .help(manager.canDelete(variant) ? String(localized: "Delete") : String(localized: "This model is in use. Switch to another model before deleting it."))
             }
         }
     }
@@ -274,7 +274,7 @@ struct ModelsSettingsView: View {
         let candidates = manager.cleanupCandidates
         let bytes = candidates.reduce(Int64(0)) { $0 + $1.sizeBytes }
         let names = candidates.map { ModelManager.displayName(for: $0.variant) }.joined(separator: "\n")
-        return L("This frees %@ of disk space. The model in use is kept.", ModelManager.formatBytes(bytes)) + "\n\n" + names
+        return String(localized: "This frees \(ModelManager.formatBytes(bytes)) of disk space. The model in use is kept.") + "\n\n" + names
     }
 
     private func delete(_ variant: String) {
@@ -295,8 +295,8 @@ struct ModelsSettingsView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = L("Import")
-        panel.message = L("Choose a WhisperKit model folder containing AudioEncoder.mlmodelc, TextDecoder.mlmodelc and MelSpectrogram.mlmodelc.")
+        panel.prompt = String(localized: "Import")
+        panel.message = String(localized: "Choose a WhisperKit model folder containing AudioEncoder.mlmodelc, TextDecoder.mlmodelc and MelSpectrogram.mlmodelc.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             do {

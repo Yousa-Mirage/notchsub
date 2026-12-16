@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "version" : "1.0",
+  "strings" : {
+    "NSAudioCaptureUsageDescription" : {
+      "comment" : "Privacy - Audio Capture Usage Description",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub listens to the audio your Mac plays to turn it into live subtitles and translations. The microphone is never used."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 会收听 Mac 播放的声音，将其转换为实时字幕和翻译。从不使用麦克风。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 會收聽 Mac 播放的聲音，將其轉換為即時字幕與翻譯。絕不使用麥克風。"
+          }
+        }
+      }
+    }
+  }
+}
