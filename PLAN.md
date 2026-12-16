@@ -210,10 +210,10 @@ llm_profiles(id, name, kind, base_url, model, headers, timeout, …, is_local_ov
 
 **待完成**
 - 真实测试：Ollama / LM Studio、Claude、Apple 智能各跑一次会议，看首字延迟、译文质量和回退是否正常。
-- 术语表注入 Whisper（`promptTokens`）：等阶段 4 合并后再做（阶段 4 正在改 `WhisperEngine`），并评估会不会诱发幻觉。
+- 术语表注入 Whisper（`promptTokens`）：阶段 4 已合并，可以做了；要评估会不会诱发幻觉。
 - Apple 翻译改用 `TranslationSession(installedSource:target:)`，不再依赖刘海里不可见的 `TranslationHost`：现在刘海收起时 Apple 翻译（包括 LLM 失败后的回退）会暂停。改动大，需要真机测，单独做。
 - 可选"实时文本也走 LLM"（每秒最多 1 次）。
-- 设置窗口越来越长，阶段 3、4 合并后改成 `TabView`。
+- 设置窗口越来越长，改成 `TabView`（阶段 3、4 都已合并）。
 
 
 ### 3.1 统一协议
@@ -315,6 +315,19 @@ protocol TranslationEngine {
 
 **范围**：本阶段先做 Whisper；Apple 语音资源随阶段 5 做；Apple 翻译语言包已由翻译设置里的下载按钮覆盖。
 
+### 阶段 4 进度（Whisper 部分已合入 main）
+
+**已完成**
+1. **`ModelStorage`**：扫描模型目录，按 `AudioEncoder`/`TextDecoder`/`MelSpectrogram.mlmodelc` 和配置文件判断模型是否完整；加载前用同一套更严格的检查，不完整的会重新下载。
+2. **`ModelHub`**：远端模型列表和本机推荐（`fetchModelSupportConfig`）；下载可取消，显示进度和速度；同时预取分词器；`endpoint` 可设为 Hugging Face 镜像（设置项 `modelEndpoint`，地址无效时用官方地址）。
+3. **`ModelManager`**：下载、取消、继续、删除（使用中的模型不能删）、导入自定义模型文件夹、清理未使用的模型、在 Finder 中显示、总磁盘占用。
+4. **界面**：设置里的"管理模型…"面板（已下载 / 可下载 / 下载源三部分，标出本机推荐）；模型下拉框只列已下载的模型。
+5. 本地化（`MODEL_STRINGS`）和单元测试；联网测试默认跳过，设 `NOTCHSUB_NETWORK_TESTS=1` 才跑。
+
+**待完成**
+- 实机检查：下载、取消、继续、删除、导入、清理各走一遍；在国内网络下验证镜像（当前网络下 hf-mirror.com 会跳转到 huggingface.co，没法验证）。
+- Apple 语音资源随阶段 5 做。
+
 ---
 
 ## 阶段 5：转写引擎抽象与 SpeechTranscriber（约 3–4 天）
@@ -374,7 +387,7 @@ protocol TranslationEngine {
 | 2 | M1 | 阶段 1 | 已合入，待实机测试 | 字幕可以放到指定显示器 |
 | 3 | M2 | 阶段 2 | 已合入 | 每次会议完整落库，可搜索、可导出 |
 | 4 | M3 | 阶段 3 | 已实现，待真实测试 | 本地 Ollama、Claude、任意 OpenAI 兼容服务、Apple 设备端模型都能做实时翻译；失败自动回退 |
-| 4 | M4 | 阶段 4 | 并行开发中 | 在一个页面里下载、删除、切换 NotchSub 自己的模型 |
+| 4 | M4 | 阶段 4 | Whisper 部分已合入，待实机测试 | 在一个页面里下载、删除、切换 NotchSub 自己的模型 |
 | 5 | M5 | 阶段 5 | 下一步 | 两个转写引擎的对比数据，确定默认引擎 |
 | 6 | M7 | 阶段 7 | | "我/对方"双声道 |
 | 7 | M8 | 阶段 8 | | 睡眠唤醒、断网、静音都能自动恢复；连续 2 小时稳定 |
