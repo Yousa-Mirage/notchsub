@@ -19,6 +19,17 @@ SWIFT_FLAGS=(-c "$CONFIG" --arch arm64)
 swift build "${SWIFT_FLAGS[@]}"
 BIN_DIR="$(swift build "${SWIFT_FLAGS[@]}" --show-bin-path)"
 
+# Localization, the way Xcode does it: the compiler recorded every localizable string in .stringsdata files
+# (see Package.swift); sync them into the String Catalog (new strings are added, unused ones marked stale),
+# then fail the build if any string lacks a translation.
+STRINGS_DATA=.build/localized-strings
+for data in "$STRINGS_DATA"/*.stringsdata; do
+  # Drop records of source files that no longer exist.
+  [[ -n "$(find Sources/NotchSub -name "$(basename "$data" .stringsdata).swift" -print -quit)" ]] || rm "$data"
+done
+xcrun xcstringstool sync Resources/Localizable.xcstrings --stringsdata "$STRINGS_DATA"/*.stringsdata
+swift scripts/check-localizations.swift Resources/Localizable.xcstrings Resources/InfoPlist.xcstrings
+
 APP="build/NotchSub.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
