@@ -213,6 +213,22 @@
         }
       }
     },
+    "Action Items" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待办事项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待辦事項"
+          }
+        }
+      }
+    },
     "Add a local service (Ollama, LM Studio, Apple Intelligence) or a cloud API with the + button. NotchSub only calls these services; models are installed and managed in their own apps." : {
       "localizations" : {
         "zh-Hans" : {
@@ -661,6 +677,22 @@
         }
       }
     },
+    "Canceled." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消。"
+          }
+        }
+      }
+    },
     "Checking…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1077,6 +1109,22 @@
         }
       }
     },
+    "Decisions" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "决定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "決定"
+          }
+        }
+      }
+    },
     "Default" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1463,6 +1511,38 @@
         }
       }
     },
+    "Generate an overview, key points, decisions and action items with %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 %@ 生成概要、要点、决定和待办事项。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 %@ 產生概要、重點、決定和待辦事項。"
+          }
+        }
+      }
+    },
+    "Generate Summary" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成摘要"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "產生摘要"
+          }
+        }
+      }
+    },
     "Glossary" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1639,6 +1719,22 @@
         }
       }
     },
+    "Interrupted because NotchSub quit. Generate it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 退出时被中断，请重新生成。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 結束時被中斷，請重新產生。"
+          }
+        }
+      }
+    },
     "Invalid model name: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1667,6 +1763,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它的 API 金鑰會從鑰匙圈中刪除。如果正在使用這個服務翻譯，會改回 Apple 翻譯。"
+          }
+        }
+      }
+    },
+    "Key Points" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重點"
           }
         }
       }
@@ -1960,6 +2072,38 @@
         }
       }
     },
+    "Meeting summaries are turned off in Settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会议摘要已在设置中关闭。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會議摘要已在設定中關閉。"
+          }
+        }
+      }
+    },
+    "Meeting Summary" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会议摘要"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會議摘要"
+          }
+        }
+      }
+    },
     "Meetings you listen to are saved here." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2212,6 +2356,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未選擇服務"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無"
           }
         }
       }
@@ -2761,6 +2921,22 @@
         }
       }
     },
+    "Regenerate" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新生成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新產生"
+          }
+        }
+      }
+    },
     "Release" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2837,6 +3013,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "繼續下載"
+          }
+        }
+      }
+    },
+    "Retry" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重試"
           }
         }
       }
@@ -3081,6 +3273,38 @@
         }
       }
     },
+    "Show the part of the meeting this came from and play from there" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示这一条出自的会议片段，并从那里播放"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示這一條出自的會議片段，並從那裡播放"
+          }
+        }
+      }
+    },
+    "Show the sentence this came from and play from there" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示这一条出自的句子，并从那里播放"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示這一條出自的句子，並從那裡播放"
+          }
+        }
+      }
+    },
     "Small" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3305,6 +3529,22 @@
         }
       }
     },
+    "Stop listening before summarizing this meeting." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先停止收听，再生成这场会议的摘要。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先停止收聽，再產生這場會議的摘要。"
+          }
+        }
+      }
+    },
     "Stop Subtitles" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3333,6 +3573,156 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "字幕會顯示在這裡"
+          }
+        }
+      }
+    },
+    "Summaries list key points, decisions and action items, and are saved with the meeting. Meetings shorter than %lld sentences are not summarized automatically." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要列出要点、决定和待办事项，随会议记录一起保存。少于 %lld 句的会议不会自动生成摘要。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要列出重點、決定和待辦事項，隨會議記錄一起儲存。少於 %lld 句的會議不會自動產生摘要。"
+          }
+        }
+      }
+    },
+    "Summaries need an LLM service, local (such as Ollama) or remote. Add one with “LLM Services…” above." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要需要一个 LLM 服务，本地（如 Ollama）或网络服务都可以。请用上面的“LLM 服务…”添加。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要需要一個 LLM 服務，本機（如 Ollama）或網路服務皆可。請用上方的「LLM 服務…」新增。"
+          }
+        }
+      }
+    },
+    "Summaries need an LLM service. Add one in Settings → LLM Services." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要需要 LLM 服务。请在“设置 → LLM 服务”中添加。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要需要 LLM 服務。請在「設定 → LLM 服務」中新增。"
+          }
+        }
+      }
+    },
+    "Summarize automatically when a meeting ends" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会议结束时自动生成摘要"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會議結束時自動產生摘要"
+          }
+        }
+      }
+    },
+    "Summarize with" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要使用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要使用"
+          }
+        }
+      }
+    },
+    "Summarizing (%lld of %lld)…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summarizing (%1$lld of %2$lld)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在生成摘要（%1$lld/%2$lld）…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在產生摘要（%1$lld/%2$lld）…"
+          }
+        }
+      }
+    },
+    "Summarizing…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在生成摘要…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在產生摘要…"
+          }
+        }
+      }
+    },
+    "Summary" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要"
+          }
+        }
+      }
+    },
+    "Summary failed: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要失败：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要失敗：%@"
           }
         }
       }
@@ -3465,6 +3855,38 @@
         }
       }
     },
+    "The full transcript is sent to the model on this Mac or your local network (%@)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整的会议文字会发给这台 Mac 或局域网内的模型（%@）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整的會議文字會傳給這台 Mac 或區域網路內的模型（%@）。"
+          }
+        }
+      }
+    },
+    "The full transcript of the meeting is sent to %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成摘要时，完整的会议文字会发送到 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "產生摘要時，完整的會議文字會傳送到 %@。"
+          }
+        }
+      }
+    },
     "The LLM request timed out" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3525,6 +3947,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "模型拒絕回答（%@）"
+          }
+        }
+      }
+    },
+    "The model returned an empty summary." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型返回的摘要是空的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型傳回的摘要是空的。"
+          }
+        }
+      }
+    },
+    "The model’s answer wasn’t valid JSON: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型的回答不是有效的 JSON：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型的回答不是有效的 JSON：%@"
           }
         }
       }
@@ -3753,6 +4207,22 @@
         }
       }
     },
+    "This meeting has no sentences to summarize." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这场会议没有可以摘要的句子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這場會議沒有可以摘要的句子。"
+          }
+        }
+      }
+    },
     "This model is in use. Switch to another model before deleting it." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3781,6 +4251,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "轉寫我的麥克風"
+          }
+        }
+      }
+    },
+    "Transcript" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "逐句记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "逐句記錄"
           }
         }
       }
@@ -4021,6 +4507,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待 Mac 上的語音…"
+          }
+        }
+      }
+    },
+    "Waiting for translations to finish…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待翻译完成…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待翻譯完成…"
           }
         }
       }
