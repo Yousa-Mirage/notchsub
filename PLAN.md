@@ -271,14 +271,15 @@ protocol TranslationEngine {
 
 ## 阶段 4：模型管理（约 3 天）
 
-统一的"模型"设置页，管理四类模型。磁盘上的文件是唯一事实来源，启动时扫描；数据库只存附加信息（最近使用、固定、备注）。
+统一的"模型"设置页，只管理 NotchSub 自己下载的模型。磁盘上的文件是唯一事实来源，启动时扫描。
+
+**不管理本地 LLM**：Ollama、LM Studio 等的模型下载、删除由它们自己的应用负责。NotchSub 只通过 LLM profile 调用它们，最多列出可用模型名供选择（见阶段 3）。
 
 | 类别 | 列出 | 下载 | 删除 | 其他 |
 |---|---|---|---|---|
 | **Whisper（CoreML）** | 远端：`WhisperKit.fetchAvailableModels()`，再用 `recommendedModels()` 标出本机推荐的；本地：扫描模型目录 | `WhisperKit.download(variant:endpoint:progressCallback:)`，显示进度，可以取消 | 删目录 | **下载源可配置**（`endpoint` 参数支持 Hugging Face 镜像）；**导入自定义模型文件夹**，校验 `AudioEncoder`/`TextDecoder`/`MelSpectrogram.mlmodelc` 齐全；设为当前模型；首次加载提示"需要为 Neural Engine 编译几分钟" |
 | **Apple 语音资源**（SpeechTranscriber） | 每个语言的状态 | 通过 `AssetInventory` 发起下载请求，显示进度 | `AssetInventory.release(reservedLocale:)` | 系统限制同时保留的语言数（`maximumReservedLocales`），界面要显示 |
 | **Apple 翻译语言包** | `LanguageAvailability` 查询状态 | `.translationTask` 加 `prepareTranslation()` | 没有公开接口，提供"打开系统设置"按钮 | — |
-| **本地 LLM** | 对应 profile 的 `listModels()` | Ollama 用原生 `/api/pull`（流式进度） | Ollama 用 `/api/delete` | LM Studio 等只支持列出，下载交给它们自己的应用；显示模型大小 |
 
 **界面**
 - 每个模型一行：大小、状态（未下载 / 下载中 / 已下载 / 使用中）、操作（下载、取消、删除、在 Finder 中显示、设为默认）。
@@ -287,7 +288,9 @@ protocol TranslationEngine {
 
 **引擎接入**：现有的 `ModelOption.all` 是写死的 3 个变体，改为从 `ModelManager` 动态获取，设置页的下拉框只列已下载的模型。
 
-**设置窗口重构**：现在是单页 `Form`，改成 `TabView`：通用 / 显示 / 转写 / 翻译 / LLM / 模型 / 记录。
+**设置窗口重构**：现在是单页 `Form`，改成 `TabView`：通用 / 显示 / 转写 / 翻译 / LLM / 模型 / 记录。阶段 3、4 并行开发，合并后再统一重构。
+
+**范围**：本阶段先做 Whisper；Apple 语音资源随阶段 5 做；Apple 翻译语言包已由翻译设置里的下载按钮覆盖。
 
 ---
 
