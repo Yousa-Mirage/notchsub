@@ -92,7 +92,14 @@ final class AppDatabase: Sendable {
 
 /// 应用数据目录。与 Whisper 模型目录相同：`~/Library/Application Support/NotchSub/`。
 enum AppPaths {
-    static var support: URL { WhisperEngine.modelsBase }
+    /// 数据库和音频存档所在目录。开发时可用环境变量 `NOTCHSUB_DATA_DIR` 指到别处
+    /// （只影响会议记录，模型仍在原处），避免测试数据混进真实记录。
+    static var support: URL {
+        if let custom = ProcessInfo.processInfo.environment["NOTCHSUB_DATA_DIR"], !custom.isEmpty {
+            return URL(fileURLWithPath: custom, isDirectory: true)
+        }
+        return WhisperEngine.modelsBase
+    }
     static var database: URL { support.appendingPathComponent("notchsub.sqlite") }
     /// 会话音频存档目录。
     static var sessions: URL { support.appendingPathComponent("sessions", isDirectory: true) }

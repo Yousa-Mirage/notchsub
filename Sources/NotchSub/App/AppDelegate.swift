@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var controller = AppController(settings: settings)
     private var notch: NotchWindowController!
     private var settingsWindow: SettingsWindowController!
+    private var historyWindow: MeetingHistoryWindowController!
     private var statusItem: NSStatusItem!
     private var listenMenuItem: NSMenuItem!
     private var displayMenu: DisplayMenu!
@@ -24,6 +25,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 onModelChanged: { controller.loadModel() },
                 onAppearanceChanged: { self?.notch.updateSize(fontSize: settings.fontSize, showOriginal: settings.showOriginal) }
             ))
+        }
+
+        historyWindow = MeetingHistoryWindowController {
+            controller.database.map { database in
+                MeetingHistoryModel(database: database) { controller.activeSessionId }
+            }
         }
 
         notch = NotchWindowController { [unowned self] state in
@@ -57,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.bootstrap()
         // Geliştirme: `open NotchSub.app --args --open` bölmeyi açık başlatır.
         if CommandLine.arguments.contains("--open") { notch.expand() }
+        if CommandLine.arguments.contains("--history") { historyWindow.show() }
     }
 
     // MARK: - Menü çubuğu
@@ -71,6 +79,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(listenMenuItem)
         displayMenu = DisplayMenu(settings: settings) { [weak self] in self?.notch.relayout() }
         menu.addItem(displayMenu.item)
+        let historyItem = NSMenuItem(title: L("Meeting Records…"), action: #selector(openHistory), keyEquivalent: "")
+        historyItem.target = self
+        historyItem.isEnabled = controller.database != nil
+        menu.autoenablesItems = false
+        menu.addItem(historyItem)
         let settingsItem = NSMenuItem(title: L("Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
@@ -88,6 +101,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notch.expand()
             controller.startListening()
         }
+    }
+
+    @objc private func openHistory() {
+        historyWindow.show()
     }
 
     @objc private func openSettings() {

@@ -20,6 +20,9 @@ final class AppController {
     /// 当前临时结果（带时间戳），停止收听时把它作为最后一句保存。
     private var partialSegment: TranscriptSegment?
 
+    /// 正在记录的会话 id（会议记录窗口里不能删除它）。
+    nonisolated var activeSessionId: UUID? { recorder?.currentSession?.id }
+
     init(settings: AppSettings) {
         self.settings = settings
 
