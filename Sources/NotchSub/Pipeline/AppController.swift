@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import os
@@ -52,6 +53,8 @@ final class AppController {
     /// The error shown when the capture failed to start; withdrawn once it starts again.
     private var captureStartError: String?
     private let logger = Logger(subsystem: "com.notchsub.app", category: "capture")
+    /// Sleep/wake and login-session observers.
+    private var powerObservers: [NSObjectProtocol] = []
 
     /// Id of the session being recorded (it cannot be deleted from the meeting-notes window).
     nonisolated var activeSessionId: UUID? { recorder?.currentSession?.id }
@@ -88,6 +91,7 @@ final class AppController {
         capture.onDefaultOutputChanged = { [weak self] in
             Task { @MainActor in self?.restartSystemCapture() }
         }
+        observeSleepAndWake()
     }
 
     func bootstrap() {
@@ -269,6 +273,50 @@ final class AppController {
     private func cancelCaptureRetry() {
         captureRetryTask?.cancel()
         captureRetryTask = nil
+    }
+
+    // MARK: - Sleep and wake
+
+    private func observeSleepAndWake() {
+        let center = NSWorkspace.shared.notificationCenter
+        // Switching to another user takes the audio devices away from this login session, like sleep does.
+        let suspend = [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification]
+        let resume = [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification]
+        for name in suspend {
+            powerObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.suspendCapture() }
+            })
+        }
+        for name in resume {
+            powerObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.resumeCapture() }
+            })
+        }
+    }
+
+    /// The Mac is about to sleep, or the user switched to another login session: stop the system and microphone
+    /// capture cleanly (the half-finished sentences are saved) but keep the session and `wantsListening`, so
+    /// `resumeCapture()` continues the same meeting.
+    private func suspendCapture() {
+        cancelCaptureRetry()
+        guard store.isCapturing else { return }
+        logger.notice("Suspending the capture (sleep or login session switch)")
+        stopCapture()
+    }
+
+    /// The Mac woke up, or this login session is active again. The tap, its aggregate device and the microphone
+    /// engine may be dead or bound to a device that is gone, so both captures are rebuilt through the regular start
+    /// path once the devices have settled.
+    ///
+    /// The session timeline skips the time asleep: it is the system buffer's sample count, which pauses with the
+    /// capture, so sentence times stay positions in the archived audio (which has no gap either). The microphone
+    /// clock re-anchors to it when the microphone starts again.
+    private func resumeCapture() {
+        // No willSleep arrived (or it came too late): tear down what is left of the old capture.
+        if store.isCapturing { stopCapture() }
+        guard store.wantsListening else { return }
+        logger.notice("Resuming the capture after wake or login session switch")
+        retryCaptureStart(delays: tunables.startDelays(initial: tunables.wakeDelay))
     }
 
     // MARK: - Silence watchdog
