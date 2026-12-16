@@ -790,6 +790,7 @@ EXTRA_STRINGS = {
     "This Mac does not support Apple Intelligence.": {"zh-Hans": "这台 Mac 不支持 Apple 智能。", "zh-Hant": "這台 Mac 不支援 Apple Intelligence。"},
     "Apple Intelligence is turned off in System Settings.": {"zh-Hans": "Apple 智能在系统设置中已关闭。", "zh-Hant": "Apple Intelligence 在系統設定中已關閉。"},
     "The on-device model is still downloading or preparing.": {"zh-Hans": "设备端模型仍在下载或准备中。", "zh-Hant": "裝置端模型仍在下載或準備中。"},
+    "this Mac": {"zh-Hans": "这台 Mac", "zh-Hant": "這台 Mac"},
 }
 
 

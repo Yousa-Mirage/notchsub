@@ -86,6 +86,25 @@ final class AppDatabase: Sendable {
             }
         }
 
+        // 阶段 3：LLM 配置。密钥不在这里，存在钥匙串（见 `KeychainSecretStore`）。
+        migrator.registerMigration("v2") { db in
+            try db.create(table: "llm_profiles") { t in
+                t.primaryKey("id", .text)
+                t.column("name", .text).notNull()
+                t.column("kind", .text).notNull()
+                    .check { ["openAICompatible", "anthropic", "appleOnDevice"].contains($0) }
+                t.column("baseURL", .text)
+                t.column("model", .text).notNull()
+                t.column("headers", .text).notNull().defaults(to: "{}")
+                t.column("timeoutSeconds", .double).notNull().defaults(to: 30)
+                t.column("maxConcurrency", .integer).notNull().defaults(to: 2)
+                t.column("isLocalOverride", .boolean)
+                t.column("effort", .text)
+                t.column("serverSideFallback", .boolean).notNull().defaults(to: false)
+                t.column("createdAt", .datetime).notNull()
+            }
+        }
+
         return migrator
     }
 }
