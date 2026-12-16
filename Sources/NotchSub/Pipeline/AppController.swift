@@ -10,6 +10,13 @@ final class AppController {
     /// 会议记录数据库；打开失败时为 `nil`（字幕照常工作，只是不保存）。
     let database: AppDatabase?
     private let recorder: MeetingRecorder?
+    /// LLM 服务配置；数据库打不开时为 `nil`（只能用 Apple 翻译）。
+    let profileStore: LLMProfileStore?
+    private var llmTranslator: LLMTranslator?
+    /// 正在用 LLM 流式翻译的字幕行；完成后移除，迟到的流式片段不会覆盖最终译文。
+    private var streamingLines: Set<UUID> = []
+    /// 本次配置下是否已经提示过 LLM 翻译失败（只提示一次，免得刷屏）。
+    private var reportedLLMFailure = false
 
     private let engine = WhisperEngine()
     private let capture = SystemAudioCapture()
@@ -36,6 +43,7 @@ final class AppController {
             recorder = nil
             store.errorMessage = "无法打开会议记录数据库：\(error.localizedDescription)"
         }
+        profileStore = database.map { LLMProfileStore(database: $0) }
         recorder?.onError = { [weak store] message in
             Task { @MainActor in store?.errorMessage = message }
         }
@@ -56,6 +64,7 @@ final class AppController {
 
     func bootstrap() {
         translator.configure(source: settings.source, target: settings.target)
+        configureLLM()
         Task { await translator.loadTargetLanguages() }
         loadModel()
     }
@@ -199,7 +208,9 @@ final class AppController {
             return
         }
         let text = segment.text
-        let needs = translator.needsTranslation(detectedLanguage: segment.language)
+        let needs = llmTranslator != nil
+            ? translator.differsFromTarget(detectedLanguage: segment.language)
+            : translator.needsTranslation(detectedLanguage: segment.language)
         var line = SubtitleLine(original: text, translation: nil, needsTranslation: needs)
         // Geçici çeviri aynı metne aitse, kesin çeviri gelene kadar onu göster.
         if needs, store.partialOriginal == text { line.translation = store.partialTranslation }
@@ -211,6 +222,14 @@ final class AppController {
         let id = line.id
         let segmentId = recorder?.record(segment, id: id)
         guard needs else { return }
+        if let llmTranslator {
+            translateWithLLM(llmTranslator, text: text, lineID: id, segmentId: segmentId)
+        } else {
+            translateWithApple(text, lineID: id, segmentId: segmentId)
+        }
+    }
+
+    private func translateWithApple(_ text: String, lineID id: UUID, segmentId: UUID?) {
         let recorder = recorder
         let requested = ContinuousClock.now
         translator.translate(text) { [weak store] result in
@@ -226,11 +245,78 @@ final class AppController {
         }
     }
 
+    private func translateWithLLM(_ llm: LLMTranslator, text: String, lineID id: UUID, segmentId: UUID?) {
+        streamingLines.insert(id)
+        llm.submit(text) { [weak self] partial in
+            Task { @MainActor in
+                guard let self, self.streamingLines.contains(id) else { return }
+                self.store.setTranslation(partial, for: id)
+            }
+        } completion: { [weak self] result in
+            Task { @MainActor in
+                guard let self else { return }
+                self.streamingLines.remove(id)
+                switch result {
+                case let .success(success):
+                    self.store.setTranslation(success.text, for: id)
+                    if let segmentId {
+                        self.recorder?.recordTranslation(
+                            segmentId: segmentId, engine: success.engineID, model: success.model,
+                            targetLanguage: success.targetLanguage, text: success.text, latencyMs: success.latencyMs
+                        )
+                    }
+                case let .failure(error):
+                    // 超时、出错、拒答：回退到 Apple 翻译（数据库里记下实际用的引擎）。
+                    if !self.reportedLLMFailure {
+                        self.reportedLLMFailure = true
+                        self.store.errorMessage = "LLM 翻译失败，已改用 Apple 翻译：\(error.localizedDescription)"
+                    }
+                    self.translateWithApple(text, lineID: id, segmentId: segmentId)
+                }
+            }
+        }
+    }
+
     // MARK: - Ayar değişiklikleri
 
     func languagesChanged() {
         translator.cancelPartial()
         translator.configure(source: settings.source, target: settings.target)
+        configureLLM()
         if store.isCapturing { startTranscription() }
+    }
+
+    /// 翻译引擎或 LLM 服务配置改了。
+    func translationEngineChanged() {
+        configureLLM()
+    }
+
+    /// 按当前设置创建 LLM 翻译器。选中的 profile 不存在或配置有误时回到 Apple 翻译。
+    private func configureLLM() {
+        llmTranslator = nil
+        store.llmProfile = nil
+        reportedLLMFailure = false
+        guard let id = settings.translationProfileID, let profileStore else { return }
+        do {
+            guard let profile = try profileStore.profile(id: id) else {
+                settings.translationEngine = AppSettings.appleTranslationEngine
+                return
+            }
+            let provider = try profileStore.provider(for: profile)
+            let source = settings.source
+            llmTranslator = LLMTranslator(provider: provider, settings: LLMTranslator.Settings(
+                engineID: profile.engineID,
+                model: profile.kind == .appleOnDevice ? AppleOnDeviceProvider.modelID : profile.model,
+                targetCode: settings.target.code,
+                targetName: LLMTranslator.englishName(for: settings.target.code),
+                sourceName: source == .auto ? nil : LLMTranslator.englishName(for: source.code),
+                maxConcurrency: profile.maxConcurrency,
+                // 本地模型首个请求可能要先加载模型，给更长的时间。
+                timeout: .seconds(profile.isLocal ? 20 : 10)
+            ))
+            store.llmProfile = profile
+        } catch {
+            store.errorMessage = "无法使用 LLM 翻译，已改用 Apple 翻译：\(error.localizedDescription)"
+        }
     }
 }

@@ -88,6 +88,8 @@ final class AppSettings {
     var fixedDisplayName: String { didSet { defaults.set(fixedDisplayName, forKey: "fixedDisplayName") } }
     /// 收听时把会议音频存档为 AAC（约 14 MB/小时），供之后回放和重新转写。
     var archiveAudio: Bool { didSet { defaults.set(archiveAudio, forKey: "archiveAudio") } }
+    /// 已确认句子的翻译引擎：`apple`，或某个 LLM profile 的 id。
+    var translationEngine: String { didSet { defaults.set(translationEngine, forKey: "translationEngine") } }
 
     private init() {
         // Varsayılan: Mac'in dilinde altyazı. Sistem İngilizceyse kaynak dil otomatik algılanır.
@@ -102,6 +104,7 @@ final class AppSettings {
             "displayMode": DisplayMode.auto.storageValue,
             "fixedDisplayName": "",
             "archiveAudio": true,
+            "translationEngine": AppSettings.appleTranslationEngine,
         ])
         sourceLanguage = defaults.string(forKey: "sourceLanguage")!
         targetLanguage = defaults.string(forKey: "targetLanguage")!
@@ -112,7 +115,13 @@ final class AppSettings {
         displayMode = DisplayMode(storageValue: defaults.string(forKey: "displayMode"))
         fixedDisplayName = defaults.string(forKey: "fixedDisplayName") ?? ""
         archiveAudio = defaults.bool(forKey: "archiveAudio")
+        translationEngine = defaults.string(forKey: "translationEngine") ?? AppSettings.appleTranslationEngine
     }
+
+    static let appleTranslationEngine = "apple"
+
+    /// 选中的 LLM profile id；用 Apple 翻译时为 `nil`。
+    var translationProfileID: UUID? { UUID(uuidString: translationEngine) }
 
     var source: LanguageOption { LanguageOption.find(sourceLanguage) }
     var target: LanguageOption { LanguageOption.find(targetLanguage) }

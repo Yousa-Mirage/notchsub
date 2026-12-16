@@ -24,6 +24,8 @@ final class SubtitleStore {
     var isCapturing = false
     var level: Float = 0
     var errorMessage: String?
+    /// 当前 LLM 翻译服务；用 Apple 翻译时为 `nil`。用于显示"文字会发送到网络"的提示。
+    var llmProfile: LLMProfile?
 
     func appendConfirmed(_ line: SubtitleLine) {
         lines.append(line)

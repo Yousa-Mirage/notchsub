@@ -93,6 +93,13 @@ final class AppleTranslator {
         return true
     }
 
+    /// 只按语言判断是否需要翻译（不看 Apple 语言包是否已安装）。LLM 翻译用这个。
+    func differsFromTarget(detectedLanguage: String?) -> Bool {
+        guard source.baseCode != target.baseCode else { return false }
+        if let detectedLanguage, detectedLanguage == target.baseCode { return false }
+        return true
+    }
+
     /// 翻译一句已确认的话。不会丢弃：即使积压也按顺序逐句翻译，保证会议记录完整。
     /// 换了目标语言时，尚未翻译的句子按新语言翻译（结果里带有实际目标语言）。
     func translate(_ text: String, completion: @escaping (Result?) -> Void) {
