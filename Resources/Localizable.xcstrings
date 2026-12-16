@@ -99,6 +99,22 @@
         }
       }
     },
+    "%lld of %lld languages reserved" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已预留 %1$lld 种语言（最多 %2$lld 种）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已預留 %1$lld 種語言（最多 %2$lld 種）"
+          }
+        }
+      }
+    },
     "%lld s" : {
       "localizations" : {
         "zh-Hans" : {
@@ -321,6 +337,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple Intelligence 在系統設定中已關閉。"
+          }
+        }
+      }
+    },
+    "Apple Speech" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 语音识别"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 語音辨識"
+          }
+        }
+      }
+    },
+    "Apple Speech can’t detect the language automatically, so Whisper is used. Choose a spoken language to use Apple Speech." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 语音识别无法自动识别语言，因此改用 Whisper。选择一种讲话语言即可使用 Apple 语音识别。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 語音辨識無法自動偵測語言，因此改用 Whisper。選擇一種說話語言即可使用 Apple 語音辨識。"
+          }
+        }
+      }
+    },
+    "Apple Speech couldn’t convert the audio: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 语音识别无法转换音频：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 語音辨識無法轉換音訊：%@"
+          }
+        }
+      }
+    },
+    "Apple Speech couldn’t start: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 语音识别无法启动：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 語音辨識無法啟動：%@"
+          }
+        }
+      }
+    },
+    "Apple Speech doesn’t support %@, so Whisper is used." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 语音识别不支持%@，因此改用 Whisper。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 語音辨識不支援%@，因此改用 Whisper。"
+          }
+        }
+      }
+    },
+    "Apple Speech is using this language. Switch to Whisper or another spoken language before releasing it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 语音识别正在使用这种语言。请先切换到 Whisper 或其他讲话语言，再释放它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 語音辨識正在使用這種語言。請先切換到 Whisper 或其他說話語言，再釋放它。"
+          }
+        }
+      }
+    },
+    "Apple Speech stopped: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 语音识别已停止：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 語音辨識已停止：%@"
           }
         }
       }
@@ -901,6 +1029,22 @@
         }
       }
     },
+    "Current spoken language" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前讲话语言"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前說話語言"
+          }
+        }
+      }
+    },
     "Default" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1171,6 +1315,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在下載模型：%lld%%"
+          }
+        }
+      }
+    },
+    "Downloading…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下載…"
           }
         }
       }
@@ -1671,6 +1831,22 @@
         }
       }
     },
+    "macOS stores Apple speech models and shares them between apps. NotchSub reserves the languages it uses; after you release one, macOS can remove it when no other app needs it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 语音模型由 macOS 保存，多个 App 共用。NotchSub 会预留它用到的语言；释放后，如果没有其他 App 需要，macOS 可以删除它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 語音模型由 macOS 儲存，多個 App 共用。NotchSub 會預留它用到的語言；釋放後，如果沒有其他 App 需要，macOS 可以刪除它。"
+          }
+        }
+      }
+    },
     "Manage Models…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1863,6 +2039,22 @@
         }
       }
     },
+    "No audio format is available for this speech model." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个语音模型没有可用的音频格式。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個語音模型沒有可用的音訊格式。"
+          }
+        }
+      }
+    },
     "No Meetings Yet" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2023,6 +2215,22 @@
         }
       }
     },
+    "NotchSub can reserve speech models for at most %lld languages. Release one in Manage Models and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 最多只能为 %lld 种语言预留语音模型。请在“管理模型”中释放一种后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 最多只能為 %lld 種語言預留語音模型。請在「管理模型」中釋放一種後再試。"
+          }
+        }
+      }
+    },
     "NotchSub only listens to audio your Mac plays — the microphone is never used. On first launch macOS asks for “System Audio Recording” permission. If you denied it, go to System Settings → Privacy & Security → Screen & System Audio Recording." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2083,6 +2291,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "好"
+          }
+        }
+      }
+    },
+    "On this Mac, not reserved" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在本机，未预留"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在本機，未預留"
           }
         }
       }
@@ -2391,6 +2615,22 @@
         }
       }
     },
+    "Release" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "释放"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "釋放"
+          }
+        }
+      }
+    },
     "Requests" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2403,6 +2643,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請求"
+          }
+        }
+      }
+    },
+    "Reserve" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预留"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預留"
+          }
+        }
+      }
+    },
+    "Reserved" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已预留"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已預留"
           }
         }
       }
@@ -2695,18 +2967,34 @@
         }
       }
     },
-    "Speech recognition model (Whisper, on-device)" : {
+    "Speech recognition (on-device)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "语音识别模型（Whisper，设备端）"
+            "value" : "语音识别（设备端）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "語音辨識模型（Whisper，裝置端）"
+            "value" : "語音辨識（裝置端）"
+          }
+        }
+      }
+    },
+    "Speech recognition engine" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语音识别引擎"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音辨識引擎"
           }
         }
       }
@@ -2967,6 +3255,22 @@
         }
       }
     },
+    "The audio couldn’t be converted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法转换音频。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法轉換音訊。"
+          }
+        }
+      }
+    },
     "The base URL must start with http:// or https://" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3079,6 +3383,22 @@
         }
       }
     },
+    "The speech model’s audio format isn’t supported." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持这个语音模型的音频格式。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援這個語音模型的音訊格式。"
+          }
+        }
+      }
+    },
     "The transcript, translations and audio of this meeting will be permanently deleted." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3107,6 +3427,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "譯文為空"
+          }
+        }
+      }
+    },
+    "The Whisper model couldn’t be loaded." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法加载 Whisper 模型。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入 Whisper 模型。"
           }
         }
       }
@@ -3491,6 +3827,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待 Mac 上的語音…"
+          }
+        }
+      }
+    },
+    "Whisper" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whisper"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whisper"
+          }
+        }
+      }
+    },
+    "Whisper model" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whisper 模型"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whisper 模型"
           }
         }
       }
