@@ -2697,18 +2697,18 @@
         }
       }
     },
-    "Sentences that look like Whisper hallucinations or have low confidence are hidden from subtitles but still saved." : {
+    "Sentences that look like Whisper hallucinations, have low confidence or echo the other side in your microphone are hidden from subtitles but still saved." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "疑似 Whisper 幻觉或置信度低的句子不会显示在字幕里，但仍会保存。"
+            "value" : "疑似 Whisper 幻觉、置信度低或麦克风收进对方声音（回声）的句子不会显示在字幕里，但仍会保存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "疑似 Whisper 幻覺或信心度低的句子不會顯示在字幕中，但仍會儲存。"
+            "value" : "疑似 Whisper 幻覺、信心度低或麥克風收進對方聲音（回音）的句子不會顯示在字幕中，但仍會儲存。"
           }
         }
       }

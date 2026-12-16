@@ -134,7 +134,8 @@ extension AppDatabase {
     }
 }
 
-/// Exports a meeting record as Markdown or SRT subtitles. Flagged sentences (suspected hallucinations, etc.) are not exported by default.
+/// Exports a meeting record as Markdown or SRT subtitles. Flagged sentences (suspected hallucinations, echo, etc.) are not exported by default.
+/// When the meeting has microphone ("me") sentences, every sentence is labelled with its speaker.
 enum TranscriptExporter {
     static func markdown(
         session: MeetingSession,
@@ -151,8 +152,11 @@ enum TranscriptExporter {
         if !languages.isEmpty { meta.append("- \(languages.joined(separator: " → "))") }
         meta.append("- \([session.asrEngine, session.asrModel].compactMap { $0 }.joined(separator: " / "))")
         output += meta.joined(separator: "\n") + "\n\n"
-        for line in exported(lines, includeFlagged: includeFlagged) {
-            output += "**[\(clock(line.segment.startMs, withHours: false))]** \(line.segment.original)\n"
+        let lines = exported(lines, includeFlagged: includeFlagged)
+        let labelled = hasSpeakers(lines)
+        for line in lines {
+            let speaker = labelled ? " \(line.segment.channel.speakerLabel):" : ""
+            output += "**[\(clock(line.segment.startMs, withHours: false))]\(speaker)** \(line.segment.original)\n"
             if let translation = line.translation?.text, !translation.isEmpty {
                 output += "> \(translation)\n"
             }
@@ -163,11 +167,13 @@ enum TranscriptExporter {
 
     static func srt(lines: [TranscriptLine], includeTranslation: Bool = true, includeFlagged: Bool = false) -> String {
         var output = ""
-        for (index, line) in exported(lines, includeFlagged: includeFlagged).enumerated() {
+        let lines = exported(lines, includeFlagged: includeFlagged)
+        let labelled = hasSpeakers(lines)
+        for (index, line) in lines.enumerated() {
             let end = max(line.segment.endMs, line.segment.startMs + 1)
             output += "\(index + 1)\n"
             output += "\(srtTime(line.segment.startMs)) --> \(srtTime(end))\n"
-            output += line.segment.original + "\n"
+            output += (labelled ? "\(line.segment.channel.speakerLabel): " : "") + line.segment.original + "\n"
             if includeTranslation, let translation = line.translation?.text, !translation.isEmpty {
                 output += translation + "\n"
             }
@@ -204,6 +210,11 @@ enum TranscriptExporter {
     static func srtTime(_ milliseconds: Int) -> String {
         let ms = max(0, milliseconds)
         return String(format: "%02d:%02d:%02d,%03d", ms / 3_600_000, ms / 60000 % 60, ms / 1000 % 60, ms % 1000)
+    }
+
+    /// Whether the lines include the user's own ("me") sentences, so speakers need telling apart.
+    static func hasSpeakers(_ lines: [TranscriptLine]) -> Bool {
+        lines.contains { $0.segment.channel == .me }
     }
 
     private static func exported(_ lines: [TranscriptLine], includeFlagged: Bool) -> [TranscriptLine] {
