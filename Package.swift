@@ -24,5 +24,11 @@ let package = Package(
                 "-Xlinker", minimumMacOS, "-Xlinker", linkedSDKVersion,
             ])]
         ),
+        .testTarget(
+            name: "NotchSubTests",
+            dependencies: ["NotchSub"],
+            path: "Tests/NotchSubTests",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )
