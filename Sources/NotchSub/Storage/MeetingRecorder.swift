@@ -134,6 +134,16 @@ final class MeetingRecorder: @unchecked Sendable {
         return record.id
     }
 
+    /// Adds flags to a sentence that was already recorded (e.g. a "me" sentence found to be an echo after the other side's matching sentence arrived).
+    func addFlags(_ flags: SegmentFlags, to segmentId: UUID) {
+        write(String(localized: "Couldn’t save a sentence")) { db in
+            try db.execute(
+                sql: "UPDATE segments SET flags = flags | ? WHERE id = ?",
+                arguments: [flags.rawValue, segmentId.uuidString]
+            )
+        }
+    }
+
     /// Records (or replaces) the translation of a sentence.
     func recordTranslation(
         segmentId: UUID,

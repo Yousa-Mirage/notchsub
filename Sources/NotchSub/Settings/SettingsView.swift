@@ -91,6 +91,8 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            MicrophoneSettingsSection(settings: settings)
+
             Section("Appearance") {
                 LabeledContent("Text size") {
                     HStack {
@@ -104,7 +106,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Text("NotchSub only listens to audio your Mac plays — the microphone is never used. On first launch macOS asks for “System Audio Recording” permission. If you denied it, go to System Settings → Privacy & Security → Screen & System Audio Recording.")
+                Text("NotchSub listens to audio your Mac plays. It uses the microphone only if you turn on “Transcribe my microphone” above. On first launch macOS asks for “System Audio Recording” permission. If you denied it, go to System Settings → Privacy & Security → Screen & System Audio Recording.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 Button("Open Privacy Settings") {

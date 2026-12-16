@@ -202,26 +202,37 @@ private struct SubtitleBody: View {
     let translator: AppleTranslator
     let openSettings: () -> Void
 
-    private var isEmpty: Bool { store.lines.isEmpty && store.partialOriginal.isEmpty }
+    /// The other side's lines, plus the user's own ("me") lines when "Also show my speech" is on.
+    private var lines: [SubtitleLine] {
+        settings.showMySpeech ? store.lines : store.lines.filter { $0.channel == .remote }
+    }
+
+    private var isEmpty: Bool { lines.isEmpty && store.partialOriginal.isEmpty }
 
     var body: some View {
-        Group {
-            if isEmpty {
-                EmptyState(
-                    isCapturing: store.isCapturing,
-                    notice: notice,
-                    openSettings: openSettings
-                )
-            } else {
-                subtitles
+        VStack(spacing: 6) {
+            if store.isCapturing, store.speakerEchoHint {
+                SpeakerEchoHint()
             }
+            Group {
+                if isEmpty {
+                    EmptyState(
+                        isCapturing: store.isCapturing,
+                        notice: notice,
+                        openSettings: openSettings
+                    )
+                } else {
+                    subtitles
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
     }
 
     private var subtitles: some View {
-        let visible = Array(store.lines.suffix(store.partialOriginal.isEmpty ? 3 : 2))
+        let visible = Array(lines.suffix(store.partialOriginal.isEmpty ? 3 : 2))
         return VStack(spacing: 10) {
             if let notice {
                 NoticePill(text: notice, action: openSettings)
@@ -234,6 +245,7 @@ private struct SubtitleBody: View {
                     translation: line.translation,
                     needsTranslation: line.needsTranslation,
                     isPartial: false,
+                    channel: line.channel,
                     settings: settings
                 )
                 .opacity(isLatest ? 1 : 0.55)
@@ -244,6 +256,7 @@ private struct SubtitleBody: View {
                     translation: store.partialTranslation,
                     needsTranslation: store.partialNeedsTranslation,
                     isPartial: true,
+                    channel: .remote,
                     settings: settings
                 )
             }
@@ -310,17 +323,47 @@ private struct NoticePill: View {
     }
 }
 
+/// Shown while the microphone channel is on and the Mac plays through its built-in speakers.
+private struct SpeakerEchoHint: View {
+    var body: some View {
+        Label("Speakers in use: wear headphones so your mic doesn’t pick up the others", systemImage: "headphones")
+            .font(.system(size: 11))
+            .foregroundStyle(Color.orange.opacity(0.85))
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Color.orange.opacity(0.12)))
+    }
+}
+
 private struct SubtitleEntry: View {
     let original: String
     let translation: String?
     let needsTranslation: Bool
     let isPartial: Bool
+    var channel: SegmentChannel = .remote
     let settings: AppSettings
+
+    /// Colour of the user's own lines, so they are easy to tell from the other side's.
+    private static let meTint = Color(red: 0.55, green: 0.82, blue: 1)
 
     var body: some View {
         let size = settings.fontSize
         VStack(spacing: 3) {
-            if needsTranslation {
+            if channel == .me {
+                // The user's own speech: labelled, tinted, slightly smaller, never translated.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: SegmentChannel.me.speakerLabel)
+                        .font(.system(size: max(10, size * 0.55), weight: .bold))
+                        .foregroundStyle(Self.meTint)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Self.meTint.opacity(0.18)))
+                    Text(original)
+                        .font(.system(size: size * 0.85, weight: .medium))
+                        .foregroundStyle(Self.meTint.opacity(0.9))
+                }
+            } else if needsTranslation {
                 Text(translation ?? "…")
                     .font(.system(size: size, weight: .semibold))
                     .foregroundStyle(.white.opacity(isPartial ? 0.75 : (translation == nil ? 0.4 : 1)))

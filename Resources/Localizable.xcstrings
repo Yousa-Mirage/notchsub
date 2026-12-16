@@ -261,6 +261,22 @@
         }
       }
     },
+    "Also show my speech in the notch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在刘海中也显示我说的话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在瀏海中也顯示我說的話"
+          }
+        }
+      }
+    },
     "Also show original text" : {
       "localizations" : {
         "zh-Hans" : {
@@ -897,6 +913,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立工作階段失敗"
+          }
+        }
+      }
+    },
+    "Couldn’t start the microphone: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法启动麦克风：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法啟動麥克風：%@"
           }
         }
       }
@@ -1703,6 +1735,23 @@
         }
       }
     },
+    "Me" : {
+      "comment" : "Speaker label: the user (microphone)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我"
+          }
+        }
+      }
+    },
     "Meeting Records" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1747,6 +1796,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收聽過的會議會儲存在這裡。"
+          }
+        }
+      }
+    },
+    "Microphone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麦克风"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麥克風"
+          }
+        }
+      }
+    },
+    "Microphone access is off, so only the other side is transcribed. Allow NotchSub in System Settings → Privacy & Security → Microphone, or turn off “Transcribe my microphone”." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有麦克风权限，只转写对方的声音。请在系统设置 → 隐私与安全性 → 麦克风中允许 NotchSub，或关闭“转写我的麦克风”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有麥克風權限，只轉寫對方的聲音。請在系統設定 → 隱私權與安全性 → 麥克風中允許 NotchSub，或關閉「轉寫我的麥克風」。"
           }
         }
       }
@@ -1875,6 +1956,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚無會議記錄"
+          }
+        }
+      }
+    },
+    "No microphone found" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到麦克风"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到麥克風"
           }
         }
       }
@@ -2023,18 +2120,34 @@
         }
       }
     },
-    "NotchSub only listens to audio your Mac plays — the microphone is never used. On first launch macOS asks for “System Audio Recording” permission. If you denied it, go to System Settings → Privacy & Security → Screen & System Audio Recording." : {
+    "NotchSub isn’t allowed to use the microphone. Turn it on in System Settings → Privacy & Security → Microphone." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NotchSub 只收听 Mac 播放的声音，从不使用麦克风。首次启动时 macOS 会请求“系统音频录制”权限。如果你拒绝了：系统设置 → 隐私与安全性 → 录屏与系统录音。"
+            "value" : "NotchSub 没有使用麦克风的权限。请在系统设置 → 隐私与安全性 → 麦克风中打开。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NotchSub 只會收聽 Mac 播放的聲音，絕不使用麥克風。首次啟動時 macOS 會要求「系統音訊錄製」權限。若你已拒絕：系統設定 → 隱私權與安全性 → 螢幕與系統音訊錄製。"
+            "value" : "NotchSub 沒有使用麥克風的權限。請在系統設定 → 隱私權與安全性 → 麥克風中開啟。"
+          }
+        }
+      }
+    },
+    "NotchSub listens to audio your Mac plays. It uses the microphone only if you turn on “Transcribe my microphone” above. On first launch macOS asks for “System Audio Recording” permission. If you denied it, go to System Settings → Privacy & Security → Screen & System Audio Recording." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 收听 Mac 播放的声音。只有在上方打开“转写我的麦克风”后才会使用麦克风。首次启动时 macOS 会请求“系统音频录制”权限。如果你拒绝了：系统设置 → 隐私与安全性 → 录屏与系统录音。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 會收聽 Mac 播放的聲音。只有在上方開啟「轉寫我的麥克風」後才會使用麥克風。首次啟動時 macOS 會要求「系統音訊錄製」權限。若你已拒絕：系統設定 → 隱私權與安全性 → 螢幕與系統音訊錄製。"
           }
         }
       }
@@ -2103,6 +2216,22 @@
         }
       }
     },
+    "Open Microphone Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开麦克风设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開麥克風設定"
+          }
+        }
+      }
+    },
     "Open Privacy Settings" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2147,6 +2276,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他 OpenAI 相容服務"
+          }
+        }
+      }
+    },
+    "Others" : {
+      "comment" : "Speaker label: the other people in the meeting (system audio)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对方"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對方"
           }
         }
       }
@@ -2551,18 +2697,18 @@
         }
       }
     },
-    "Sentences that look like Whisper hallucinations or have low confidence are hidden from subtitles but still saved." : {
+    "Sentences that look like Whisper hallucinations, have low confidence or echo the other side in your microphone are hidden from subtitles but still saved." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "疑似 Whisper 幻觉或置信度低的句子不会显示在字幕里，但仍会保存。"
+            "value" : "疑似 Whisper 幻觉、置信度低或麦克风收进对方声音（回声）的句子不会显示在字幕里，但仍会保存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "疑似 Whisper 幻覺或信心度低的句子不會顯示在字幕中，但仍會儲存。"
+            "value" : "疑似 Whisper 幻覺、信心度低或麥克風收進對方聲音（回音）的句子不會顯示在字幕中，但仍會儲存。"
           }
         }
       }
@@ -2691,6 +2837,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "發生錯誤"
+          }
+        }
+      }
+    },
+    "Speakers in use: wear headphones so your mic doesn’t pick up the others" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用扬声器：请戴上耳机，以免麦克风收进对方的声音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用揚聲器：請戴上耳機，以免麥克風收進對方的聲音"
           }
         }
       }
@@ -3015,6 +3177,22 @@
         }
       }
     },
+    "The microphone stopped: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麦克风已停止：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麥克風已停止：%@"
+          }
+        }
+      }
+    },
     "The model declined to answer" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3255,6 +3433,22 @@
         }
       }
     },
+    "Transcribe my microphone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转写我的麦克风"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉寫我的麥克風"
+          }
+        }
+      }
+    },
     "Translate sentences with" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3491,6 +3685,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待 Mac 上的語音…"
+          }
+        }
+      }
+    },
+    "While subtitles are on, your own speech is transcribed separately and saved in the meeting records as “Me”. Off by default; the microphone is not used otherwise." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启字幕时，你自己说的话会单独转写，并以“我”保存在会议记录中。默认关闭；关闭时不会使用麦克风。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟字幕時，你自己說的話會單獨轉寫，並以「我」儲存在會議記錄中。預設關閉；關閉時不會使用麥克風。"
+          }
+        }
+      }
+    },
+    "Your lines are marked “Me” and are not translated." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的话标为“我”，不翻译。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你說的話標為「我」，不翻譯。"
+          }
+        }
+      }
+    },
+    "Your Mac is playing through its built-in speakers. Use headphones so the microphone doesn’t pick up the other people; repeated lines are flagged as echo and hidden." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 正在用内置扬声器播放。请戴上耳机，以免麦克风收进对方的声音；重复的句子会被标记为回声并隐藏。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 正在用內建揚聲器播放。請戴上耳機，以免麥克風收進對方的聲音；重複的句子會被標記為回音並隱藏。"
           }
         }
       }

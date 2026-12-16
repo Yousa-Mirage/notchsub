@@ -5,8 +5,18 @@ import GRDB
 enum SegmentChannel: String, Codable, Sendable {
     /// System audio (the other party in a meeting).
     case remote
-    /// Microphone (the user), used in stage 7.
+    /// Microphone (the user), recorded only when "Transcribe my microphone" is on.
     case me
+}
+
+extension SegmentChannel {
+    /// Speaker label used in the notch, the meeting records window and exports.
+    var speakerLabel: String {
+        switch self {
+        case .remote: String(localized: "Others", comment: "Speaker label: the other people in the meeting (system audio)")
+        case .me: String(localized: "Me", comment: "Speaker label: the user (microphone)")
+        }
+    }
 }
 
 /// Segment version: live transcription, or a refined version re-transcribed by a large model after the meeting.
@@ -25,6 +35,8 @@ struct SegmentFlags: OptionSet, Codable, Sendable, Hashable {
     static let lowConfidence = SegmentFlags(rawValue: 1 << 1)
     /// Excessive repetition (abnormal compression ratio, common when the model gets stuck in a loop).
     static let repetitive = SegmentFlags(rawValue: 1 << 2)
+    /// A "me" sentence that repeats what the other side said at the same time: the microphone picked up the speakers.
+    static let echo = SegmentFlags(rawValue: 1 << 3)
 }
 
 /// All UUIDs in the records are stored as uppercase strings, for easy inspection and joining directly in SQL.

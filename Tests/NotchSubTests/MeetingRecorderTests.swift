@@ -79,3 +79,36 @@ import Testing
         #expect(sessions[0].endedAt == Date(timeIntervalSince1970: 2_000))
     }
 }
+
+@Suite struct MeetingRecorderChannelTests {
+    @Test func recordsBothChannelsOnTheSessionTimeline() async throws {
+        let database = try AppDatabase.inMemory()
+        let recorder = MeetingRecorder(database: database)
+        recorder.begin(originSeconds: 10, sourceLanguage: "en", targetLanguage: nil, asrEngine: "whisper", asrModel: nil)
+        recorder.record(TranscriptSegment(text: "Can you hear me?", language: "en", start: 12, end: 13.5))
+        let mine = try #require(recorder.record(
+            TranscriptSegment(text: "Yes, loud and clear.", language: "en", start: 14, end: 15.25), channel: .me
+        ))
+        recorder.end()
+        await recorder.flush()
+
+        let segments = try await database.writer.read { try SegmentRecord.order(Column("startMs")).fetchAll($0) }
+        #expect(segments.map(\.channel) == [.remote, .me])
+        #expect(segments.map(\.startMs) == [2000, 4000])
+        #expect(segments[1].id == mine)
+    }
+
+    @Test func addFlagsKeepsExistingFlags() async throws {
+        let database = try AppDatabase.inMemory()
+        let recorder = MeetingRecorder(database: database)
+        recorder.begin(originSeconds: 0, sourceLanguage: nil, targetLanguage: nil, asrEngine: "whisper", asrModel: nil)
+        var segment = TranscriptSegment(text: "Thank you.", language: "en", start: 0, end: 1)
+        segment.flags = [.possibleHallucination]
+        let id = try #require(recorder.record(segment, channel: .me))
+        recorder.addFlags(.echo, to: id)
+        await recorder.flush()
+
+        let flags = try await database.writer.read { try SegmentRecord.fetchOne($0, key: id)?.flags }
+        #expect(flags == [.possibleHallucination, .echo])
+    }
+}

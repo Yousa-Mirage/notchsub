@@ -83,7 +83,7 @@ struct ModelOption: Identifiable, Hashable {
 final class AppSettings {
     static let shared = AppSettings()
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     var sourceLanguage: String { didSet { defaults.set(sourceLanguage, forKey: "sourceLanguage") } }
     var targetLanguage: String { didSet { defaults.set(targetLanguage, forKey: "targetLanguage") } }
@@ -102,8 +102,14 @@ final class AppSettings {
     var translationEngine: String { didSet { defaults.set(translationEngine, forKey: "translationEngine") } }
     /// Download endpoint for Whisper models (Hugging Face or a mirror, e.g. https://hf-mirror.com); an empty string means the official address.
     var modelEndpoint: String { didSet { defaults.set(modelEndpoint, forKey: Self.modelEndpointKey) } }
+    /// Transcribe the microphone as a separate "me" channel while listening. Off by default; needs microphone permission.
+    var transcribeMicrophone: Bool { didSet { defaults.set(transcribeMicrophone, forKey: "transcribeMicrophone") } }
+    /// Also show the "me" channel in the notch (it is always saved in the meeting records).
+    var showMySpeech: Bool { didSet { defaults.set(showMySpeech, forKey: "showMySpeech") } }
 
-    private init() {
+    /// - Parameter defaults: where settings are stored; tests pass a scratch suite.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         // Default: subtitles in the Mac's language. If the system language is English, the source language is detected automatically.
         let system = LanguageOption.system
         defaults.register(defaults: [
@@ -117,6 +123,8 @@ final class AppSettings {
             "fixedDisplayName": "",
             "archiveAudio": true,
             "translationEngine": AppSettings.appleTranslationEngine,
+            "transcribeMicrophone": false,
+            "showMySpeech": false,
         ])
         sourceLanguage = defaults.string(forKey: "sourceLanguage")!
         targetLanguage = defaults.string(forKey: "targetLanguage")!
@@ -129,6 +137,8 @@ final class AppSettings {
         archiveAudio = defaults.bool(forKey: "archiveAudio")
         translationEngine = defaults.string(forKey: "translationEngine") ?? AppSettings.appleTranslationEngine
         modelEndpoint = defaults.string(forKey: Self.modelEndpointKey) ?? ""
+        transcribeMicrophone = defaults.bool(forKey: "transcribeMicrophone")
+        showMySpeech = defaults.bool(forKey: "showMySpeech")
     }
 
     static let appleTranslationEngine = "apple"

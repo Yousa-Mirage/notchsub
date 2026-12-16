@@ -29,7 +29,9 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>NotchSub listens to the audio your Mac plays to turn it into live subtitles and translations. The microphone is never used.</string>
+	<string>NotchSub listens to the audio your Mac plays to turn it into live subtitles and translations. It uses the microphone only if you turn on “Transcribe my microphone” in Settings.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>NotchSub uses the microphone only when you turn on “Transcribe my microphone” in Settings, to add your own words to the meeting record.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>

@@ -146,7 +146,7 @@ private struct TranscriptDetailView: View {
                 Spacer()
                 Toggle("Show flagged sentences", isOn: $model.showFlagged)
                     .toggleStyle(.checkbox)
-                    .help("Sentences that look like Whisper hallucinations or have low confidence are hidden from subtitles but still saved.")
+                    .help("Sentences that look like Whisper hallucinations, have low confidence or echo the other side in your microphone are hidden from subtitles but still saved.")
                 Button(role: .destructive) { confirmDelete = true } label: {
                     Label("Delete", systemImage: "trash")
                 }
@@ -170,12 +170,15 @@ private struct TranscriptDetailView: View {
     }
 
     private var transcript: some View {
-        ScrollViewReader { proxy in
+        // Label speakers only in meetings where the microphone was transcribed.
+        let showSpeakers = TranscriptExporter.hasSpeakers(model.lines)
+        return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(model.visibleLines) { line in
                         LineRow(
                             line: line,
+                            showSpeaker: showSpeakers,
                             isHit: model.hits?.segmentIds.contains(line.id) ?? false,
                             canPlay: model.audioURL(for: session) != nil,
                             play: { model.play(session, fromMs: line.segment.startMs) }
@@ -200,6 +203,7 @@ private struct TranscriptDetailView: View {
 
 private struct LineRow: View {
     let line: TranscriptLine
+    let showSpeaker: Bool
     let isHit: Bool
     let canPlay: Bool
     let play: () -> Void
@@ -218,6 +222,9 @@ private struct LineRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if showSpeaker {
+                        SpeakerTag(channel: line.segment.channel)
+                    }
                     if !line.segment.flags.isEmpty {
                         Image(systemName: "flag.fill").font(.caption).foregroundStyle(.orange)
                     }
@@ -234,5 +241,20 @@ private struct LineRow: View {
         .padding(.vertical, 5)
         .padding(.horizontal, 6)
         .background(isHit ? Color.yellow.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+/// "Me" / "Others" marker in meetings that have both channels.
+private struct SpeakerTag: View {
+    let channel: SegmentChannel
+
+    var body: some View {
+        let tint: Color = channel == .me ? .accentColor : .secondary
+        Text(verbatim: channel.speakerLabel)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(tint.opacity(0.14), in: Capsule())
     }
 }
