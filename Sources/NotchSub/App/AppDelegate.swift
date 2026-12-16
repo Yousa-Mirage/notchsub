@@ -49,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         notch.shouldStayOpen = { settings.keepOpenWhileListening && controller.store.wantsListening }
+        notch.displayMode = { settings.displayMode }
         notch.show(fontSize: settings.fontSize, showOriginal: settings.showOriginal)
 
         setupStatusItem()
