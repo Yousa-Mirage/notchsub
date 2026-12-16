@@ -51,7 +51,7 @@ struct MeetingSession: Codable, Identifiable, Sendable, Equatable, FetchableReco
     var asrEngine: String
     /// Model name, e.g. a Whisper variant.
     var asrModel: String?
-    /// File name of the audio archive (located in `AppPaths.sessions`; see `MeetingRecorder.audioURL(for:)`).
+    /// File name of the audio archive (located in `AppPaths.sessions`; see `audioURL(in:)`).
     var audioPath: String?
     var notes: String?
 
@@ -91,4 +91,11 @@ struct TranslationRecord: Codable, Sendable, Equatable, FetchableRecord, Persist
     /// Time taken from submitting the translation to getting the result.
     var latencyMs: Int?
     var createdAt: Date
+}
+
+extension MeetingSession {
+    /// Location of the archived audio inside `directory`; `nil` when the session has no archive.
+    func audioURL(in directory: URL) -> URL? {
+        audioPath.map { directory.appendingPathComponent($0) }
+    }
 }

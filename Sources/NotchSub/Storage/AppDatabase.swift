@@ -120,18 +120,3 @@ final class AppDatabase: Sendable {
         return migrator
     }
 }
-
-/// App data directory. Same as the Whisper model directory: `~/Library/Application Support/NotchSub/`.
-enum AppPaths {
-    /// Directory holding the database and audio archives. During development the `NOTCHSUB_DATA_DIR` environment variable can point it elsewhere
-    /// (affects meeting records only; models stay where they are), so test data does not mix into real records.
-    static var support: URL {
-        if let custom = ProcessInfo.processInfo.environment["NOTCHSUB_DATA_DIR"], !custom.isEmpty {
-            return URL(fileURLWithPath: custom, isDirectory: true)
-        }
-        return WhisperEngine.modelsBase
-    }
-    static var database: URL { support.appendingPathComponent("notchsub.sqlite") }
-    /// Directory for session audio archives.
-    static var sessions: URL { support.appendingPathComponent("sessions", isDirectory: true) }
-}

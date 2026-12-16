@@ -28,7 +28,7 @@ import Testing
         await recorder.flush()
 
         let session = try #require(try await database.writer.read { try MeetingSession.fetchOne($0) })
-        let url = try #require(recorder.audioURL(for: session))
+        let url = try #require(session.audioURL(in: directory))
         #expect(session.audioPath == url.lastPathComponent)
         #expect(url.pathExtension == "aac")
         let file = try AVAudioFile(forReading: url)

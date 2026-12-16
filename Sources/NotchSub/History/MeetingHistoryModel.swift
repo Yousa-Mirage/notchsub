@@ -118,8 +118,7 @@ final class MeetingHistoryModel {
     }
 
     func audioURL(for session: MeetingSession) -> URL? {
-        guard let name = session.audioPath else { return nil }
-        let url = audioDirectory.appendingPathComponent(name)
+        guard let url = session.audioURL(in: audioDirectory) else { return nil }
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 

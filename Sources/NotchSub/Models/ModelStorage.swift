@@ -21,11 +21,14 @@ struct InstalledModel: Identifiable, Hashable, Sendable {
 ///
 /// Imported custom models are also placed in the repo directory and treated the same as downloaded ones.
 struct ModelStorage: Sendable {
+    /// The app's own model storage.
+    static var standard: ModelStorage { ModelStorage(base: AppPaths.applicationSupport) }
+
     static let repo = "argmaxinc/whisperkit-coreml"
     /// The three CoreML models WhisperKit requires when loading.
     static let requiredComponents = ["AudioEncoder.mlmodelc", "TextDecoder.mlmodelc", "MelSpectrogram.mlmodelc"]
 
-    /// App data directory (`WhisperEngine.modelsBase` in production; tests pass a temporary directory).
+    /// App data directory (`AppPaths.applicationSupport` in production; tests pass a temporary directory).
     let base: URL
 
     var repoFolder: URL {

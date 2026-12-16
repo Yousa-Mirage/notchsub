@@ -157,11 +157,6 @@ final class MeetingRecorder: @unchecked Sendable {
         await lock.withLock { closingAudio }?.finish()
     }
 
-    /// Location of the archived audio; `nil` when the session has no archive.
-    func audioURL(for session: MeetingSession) -> URL? {
-        session.audioPath.map { audioDirectory.appendingPathComponent($0) }
-    }
-
     private static func milliseconds(_ seconds: TimeInterval) -> Int {
         max(0, Int((seconds * 1000).rounded()))
     }

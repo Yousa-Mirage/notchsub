@@ -27,13 +27,6 @@ final class WhisperEngine: @unchecked Sendable {
     var stats: Stats { statsLock.withLock { _stats } }
     func resetStats() { statsLock.withLock { _stats = Stats() } }
 
-    static let modelsBase: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("NotchSub", isDirectory: true)
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        return base
-    }()
-
     /// - Parameter endpoint: Hugging Face download source (may be a mirror), used to download the model when it is not available locally.
     func load(
         variant: String,
@@ -44,7 +37,7 @@ final class WhisperEngine: @unchecked Sendable {
         loadedVariant = nil
         do {
             let folder: URL
-            let storage = ModelStorage(base: Self.modelsBase)
+            let storage = ModelStorage.standard
             // Previously downloaded model folder (used without touching the network so the app can start offline).
             // The rule is shared with model management via `ModelStorage`: an incomplete model left by an interrupted download does not count.
             if let local = storage.completeFolder(for: variant) {

@@ -111,8 +111,8 @@ extension AppDatabase {
     /// Deletes a session (its sentences and translations cascade) and its audio archive.
     func deleteSession(_ session: MeetingSession, audioDirectory: URL = AppPaths.sessions) throws {
         _ = try writer.write { try session.delete($0) }
-        if let name = session.audioPath {
-            try? FileManager.default.removeItem(at: audioDirectory.appendingPathComponent(name))
+        if let url = session.audioURL(in: audioDirectory) {
+            try? FileManager.default.removeItem(at: url)
         }
     }
 

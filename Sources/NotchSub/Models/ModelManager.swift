@@ -9,7 +9,7 @@ import Observation
 @Observable
 final class ModelManager {
     static let shared = ModelManager(
-        storage: ModelStorage(base: WhisperEngine.modelsBase),
+        storage: .standard,
         selectedVariant: { AppSettings.shared.modelVariant },
         endpoint: { ModelHub.endpoint(from: AppSettings.shared.modelEndpoint) }
     )
