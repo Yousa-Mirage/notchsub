@@ -917,6 +917,22 @@
         }
       }
     },
+    "Couldn’t start the microphone: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法启动麦克风：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法啟動麥克風：%@"
+          }
+        }
+      }
+    },
     "Default" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1719,6 +1735,23 @@
         }
       }
     },
+    "Me" : {
+      "comment" : "Speaker label: the user (microphone)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我"
+          }
+        }
+      }
+    },
     "Meeting Records" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1779,6 +1812,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "麥克風"
+          }
+        }
+      }
+    },
+    "Microphone access is off, so only the other side is transcribed. Allow NotchSub in System Settings → Privacy & Security → Microphone, or turn off “Transcribe my microphone”." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有麦克风权限，只转写对方的声音。请在系统设置 → 隐私与安全性 → 麦克风中允许 NotchSub，或关闭“转写我的麦克风”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有麥克風權限，只轉寫對方的聲音。請在系統設定 → 隱私權與安全性 → 麥克風中允許 NotchSub，或關閉「轉寫我的麥克風」。"
           }
         }
       }
@@ -2227,6 +2276,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他 OpenAI 相容服務"
+          }
+        }
+      }
+    },
+    "Others" : {
+      "comment" : "Speaker label: the other people in the meeting (system audio)",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对方"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對方"
           }
         }
       }
@@ -2771,6 +2837,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "發生錯誤"
+          }
+        }
+      }
+    },
+    "Speakers in use: wear headphones so your mic doesn’t pick up the others" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用扬声器：请戴上耳机，以免麦克风收进对方的声音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在使用揚聲器：請戴上耳機，以免麥克風收進對方的聲音"
           }
         }
       }

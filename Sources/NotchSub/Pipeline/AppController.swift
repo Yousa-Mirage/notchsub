@@ -26,6 +26,12 @@ final class AppController {
     private var loadTask: Task<Void, Never>?
     /// Current partial result (with timestamps); saved as the last sentence when listening stops.
     private var partialSegment: TranscriptSegment?
+    /// Optional microphone "me" channel (see `MicrophoneChannel`).
+    private lazy var microphone = MicrophoneChannel(settings: settings, store: store, recorder: recorder) { [engine] buffer in
+        // Stage 7 plan: the "me" channel should use Apple's SpeechTranscriber (stage 5) so two Whisper pipelines don't share
+        // the Neural Engine. Until then it shares the loaded Whisper model; `WhisperEngine` serializes the two pipelines.
+        StreamingTranscriber(engine: engine, buffer: buffer)
+    }
 
     /// Id of the session being recorded (it cannot be deleted from the meeting-notes window).
     nonisolated var activeSessionId: UUID? { recorder?.currentSession?.id }
@@ -130,12 +136,15 @@ final class AppController {
         }
         store.isCapturing = true
         startTranscription()
+        let buffer = buffer
+        microphone.start { Double(buffer.totalCount()) / SystemAudioCapture.targetSampleRate }
     }
 
     private func stopCapture() {
         transcriptionTask?.cancel()
         transcriptionTask = nil
         capture.stop()
+        microphone.stop()
         buffer.clear()
         store.isCapturing = false
         store.level = 0
@@ -198,6 +207,7 @@ final class AppController {
     }
 
     private func confirm(_ segment: TranscriptSegment) {
+        microphone.noteRemote(segment)
         guard segment.flags.isEmpty else {
             // Suspected hallucination etc.: only save, neither show nor translate.
             recorder?.record(segment)
@@ -281,7 +291,10 @@ final class AppController {
         translator.cancelPartial()
         translator.configure(source: settings.source, target: settings.target)
         configureLLM()
-        if store.isCapturing { startTranscription() }
+        if store.isCapturing {
+            startTranscription()
+            microphone.languageChanged()
+        }
     }
 
     /// The translation engine or the LLM service configuration changed.

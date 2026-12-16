@@ -9,6 +9,16 @@ enum SegmentChannel: String, Codable, Sendable {
     case me
 }
 
+extension SegmentChannel {
+    /// Speaker label used in the notch, the meeting records window and exports.
+    var speakerLabel: String {
+        switch self {
+        case .remote: String(localized: "Others", comment: "Speaker label: the other people in the meeting (system audio)")
+        case .me: String(localized: "Me", comment: "Speaker label: the user (microphone)")
+        }
+    }
+}
+
 /// Segment version: live transcription, or a refined version re-transcribed by a large model after the meeting.
 enum SegmentRevision: String, Codable, Sendable {
     case live
