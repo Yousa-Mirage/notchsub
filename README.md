@@ -68,6 +68,14 @@ The file is fed in real time. At the end it prints per-sentence confirmation lat
 build/NotchSub.app/Contents/MacOS/NotchSub --selftest meeting.m4a --lang auto --out baseline.tsv
 ```
 
+Add `--db <file.sqlite>` to also save the run as a meeting record (audio goes to `sessions/` next to the database).
+
+To try the meeting-records window against test data instead of your real records, point the data folder elsewhere (models are not affected):
+
+```bash
+open -n --env NOTCHSUB_DATA_DIR=/tmp/notchsub-data build/NotchSub.app --args --history
+```
+
 ### Releasing
 
 ```bash

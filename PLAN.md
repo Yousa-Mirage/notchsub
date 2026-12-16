@@ -64,17 +64,29 @@ Audio (系统声音 / 麦克风)
 
 **观察到的问题**（原有逻辑，留到后续阶段处理）
 
-- **丢词**：第 5 句 "…about the onboarding screens?" 被确认成 "…about the omg-"，后面几个词没有进入任何一句。怀疑是"句尾静音即全部确认并清空缓冲区"时，Whisper 对窗口末尾的转写不完整，剩下的音频被一起丢掉。在阶段 2 的"不再丢句"里排查。
+- **丢词**：第 5 句 "…about the onboarding screens?" 被确认成 "…about the omg-"，后面几个词没有进入任何一句；再跑一次又是完整的 "…about the omelettes?"，不稳定复现。
+  - 阶段 2 已排除一个原因：被判为幻觉、低置信度的句子现在只打标记、照样入库，不再被丢掉。
+  - 现在的假设：Whisper 把一个窗口切成几段时，在"稳定段的结尾"到"最后一段的开头"之间按最安静的点切缓冲区，这段音频可能没有进入任何一句。2 倍速自测里也见过一句被拆成 "…about the" / "omg" / "quarterly goals…" 并且顺序错乱。
+  - 下一步：等真实会议录音。会议音频现在会存档，可以拿同一段音频反复离线对比。
 - **引擎接近饱和**：实时跑 Large v3 Turbo 占用 79%，再加一路麦克风（阶段 7）会不够用，印证了那一路用 SpeechTranscriber 的打算。
 
 **待完成**
 
 - **真实会议基线**：用 10–20 分钟真实英文会议录音跑 `--selftest … --lang auto --out baseline.tsv`。需要你提供录音。
-- **版本管理**：仓库是 jj 和 git 共存（colocated）模式，阶段 0 的改动都在工作副本里，尚未拆分和提交。远端只保留自己的 fork（`origin` = `https://github.com/Yousa-Mirage/notchsub.git`），已移除上游，`main` 跟踪 `main@origin`。以后每个独立的修改单独建一个 jj change。
+
+**版本管理**：仓库是 jj 和 git 共存（colocated）模式，每个独立的修改单独一个 jj change。远端只保留自己的 fork（`origin` = `https://github.com/Yousa-Mirage/notchsub.git`），已移除上游，`main` 跟踪 `main@origin`。阶段 0–2 已合入 `main` 并推送到 `origin`。合并规则：从其他分支或 workspace 合并时聚合成一个 merge 提交；直接在 `main` 这条线上做的修改快进，保留每个 change。
 
 ---
 
-## 阶段 1：指定显示器（约 1 天）
+## 阶段 1：指定显示器（已完成，待实机测试）
+
+**完成情况**：在单独的 jj workspace（`../notchsub-display`）里由子代理实现，拆成 3 个 change，已合入 `main`：
+
+1. `DisplaySelection.swift`：`DisplayMode`（auto / followMouse / fixed，按屏幕 UUID 存储）、`DisplayResolver`、`NotchGeometry.init(display:)`，以及对应的单元测试。
+2. `NotchWindowController`：按解析出的屏布局，跟随鼠标模式下每块屏都有热区，屏幕变化时重新布局。
+3. 设置页的"显示器"选择器、菜单栏"显示在 ▸"子菜单，新文案的简繁中文。
+
+**待实机测试**：只有刘海屏、外接屏、合盖只用外接屏、展开时插拔、跟随鼠标、外接屏隐藏菜单栏、全屏应用、不同缩放比例、屏幕顶边悬停、子菜单勾选状态、名字带特殊字符的屏幕。
 
 **现状**：`NotchGeometry.current()`（`Notch/NotchPanel.swift`）固定选第一块有刘海的屏，否则用 `NSScreen.main`。
 
@@ -100,7 +112,24 @@ Audio (系统声音 / 麦克风)
 
 ---
 
-## 阶段 2：存储（SQLite + GRDB，约 2–3 天）
+## 阶段 2：存储（SQLite + GRDB，基本完成）
+
+**完成情况**（每项一个 jj change，已合入 `main`）：
+
+1. GRDB 依赖和 v1 表结构（会话、句子、译文、两张 trigram FTS5 表）。
+2. 收听时落库：`MeetingRecorder` 通过 `asyncWrite` 按顺序写入，不阻塞界面；启动时收尾上次异常退出留下的会话。
+3. 句子标记：幻觉、低置信度、重复的句子打 `flags`，字幕里隐藏，数据库保留。
+4. 翻译不丢：去掉 20 条的队列上限；换语言只取消临时结果的翻译；译文记录实际的目标语言和耗时。
+5. 音频存档（设置里可关，默认开）：边录边编码，32 kbps，每小时约 14 MB。存成 ADTS `.aac` 而不是 `.m4a`：实测 m4a 在崩溃后整个文件读不出来，ADTS 已写入的部分仍可播放。代价是解码出来开头多约 0.13 秒编码器延迟。会话在采集开始前创建，句子的 `startMs` 就是它在存档音频里的位置。
+6. 会议记录窗口（菜单栏"会议记录…"）：
+   - 会话列表、逐句原文和译文，用 `ValueObservation` 实时更新，收听中的会议也会刷新。
+   - 搜索原文和译文：3 个字符以上走 FTS5，更短的用 LIKE。
+   - 改标题；导出 Markdown、SRT；`VACUUM INTO` 整库备份；删除会话连同音频。
+   - 点时间戳从该句开始回放。用 `AVAudioFile` 按帧精确定位，不用 `AVAudioPlayer`，因为 ADTS 没有索引，它会按码率估算位置而跳偏。
+
+**开发用**：环境变量 `NOTCHSUB_DATA_DIR` 可以把数据库和音频存档指到别的目录（模型不受影响），测试数据不会混进真实记录。`--selftest … --db x.sqlite` 会同时把音频存到 `x.sqlite` 同目录的 `sessions/`。
+
+**待完成**：真实会议的长时间落库测试；会议记录窗口里搜索、回放、导出、删除的手动测试。
 
 ### 为什么选 GRDB.swift
 
@@ -121,8 +150,8 @@ Audio (系统声音 / 麦克风)
 
 ### 位置与备份
 
-- **数据库**：`~/Library/Application Support/<新 Bundle 名>/notchsub.sqlite`。
-- **音频**：放在旁边的 `sessions/` 目录。
+- **数据库**：`~/Library/Application Support/NotchSub/notchsub.sqlite`（暂不改名）。
+- **音频**：放在旁边的 `sessions/` 目录，`sessions.audioPath` 只存文件名。
 - **备份/导出整库**：`VACUUM INTO`。
 
 ### 表结构（v1，后续阶段的表通过迁移追加）
@@ -155,7 +184,7 @@ llm_profiles(id, name, kind, base_url, model, options_json, is_local, created_at
    - 译文回来后按 segment id 写进 `translations`，不再依赖界面里最多 60 行的 `SubtitleStore.lines`。
 3. **不再丢句**：`StreamingTranscriber.clean()` 对 "thank you"、"bye"、低置信度等句子改为打 `flags` 标记。界面照旧隐藏，数据库保留。
 4. **翻译不丢**：`AppleTranslator.translate()` 的队列超过 20 条会丢任务。改为：界面任务可以丢，存档任务不能丢。
-5. **音频存档**（可关闭）：16 kHz 单声道 AAC 写到 `sessions/<id>.m4a`，1 小时约 15 MB。
+5. **音频存档**（可关闭）：16 kHz 单声道 AAC 写到 `sessions/<id>.aac`（ADTS，崩溃后仍可读），1 小时约 14 MB。
 6. **记录窗口**：
    - 会话列表、逐句原文/译文、全文搜索。
    - 导出 Markdown、SRT、整库备份。
