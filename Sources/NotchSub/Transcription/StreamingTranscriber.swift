@@ -14,6 +14,8 @@ struct TranscriptSegment: Sendable, Equatable {
     var language: String?
     var start: TimeInterval
     var end: TimeInterval
+    /// 被标记的片段（疑似幻觉、低置信度等）不在字幕里显示，但照常保存。
+    var flags: SegmentFlags = []
 }
 
 final class StreamingTranscriber: @unchecked Sendable {
@@ -67,7 +69,8 @@ final class StreamingTranscriber: @unchecked Sendable {
                     text: segment.text,
                     language: language,
                     start: windowStart + Double(segment.start),
-                    end: windowStart + Double(segment.end)
+                    end: windowStart + Double(segment.end),
+                    flags: segment.flags
                 )
             }
 
@@ -135,10 +138,11 @@ final class StreamingTranscriber: @unchecked Sendable {
 
     // MARK: - Temizlik ve halüsinasyon filtresi
 
-    private struct CleanSegment {
+    struct CleanSegment: Equatable {
         var text: String
         var start: Float
         var end: Float
+        var flags: SegmentFlags = []
     }
 
     private static let specialTokens = try! NSRegularExpression(pattern: "<\\|[^|]*\\|>")
@@ -150,7 +154,10 @@ final class StreamingTranscriber: @unchecked Sendable {
         "altyazı mk", "izlediğiniz için teşekkürler", "teşekkürler",
     ]
 
-    private static func clean(_ segment: TranscriptionSegment) -> CleanSegment? {
+    /// 清理 Whisper 的输出片段。
+    /// 只丢弃没有内容的片段（空白、特殊 token、[Music] 这类注释、纯标点）；
+    /// 可疑但可能是真话的片段（"Thank you"、低置信度、重复）打上标记保留，由调用方决定是否显示。
+    static func clean(_ segment: TranscriptionSegment) -> CleanSegment? {
         var text = segment.text
         text = specialTokens.stringByReplacingMatches(
             in: text, range: NSRange(text.startIndex..., in: text), withTemplate: ""
@@ -163,14 +170,15 @@ final class StreamingTranscriber: @unchecked Sendable {
            "[(*♪".contains(first), "])*♪".contains(last) { return nil }
         if text.allSatisfy({ $0.isPunctuation || $0.isWhitespace || $0 == "♪" }) { return nil }
 
-        if segment.noSpeechProb > 0.6, segment.avgLogprob < -0.7 { return nil }
-        if segment.compressionRatio > 2.6 { return nil }
+        var flags: SegmentFlags = []
+        if segment.noSpeechProb > 0.6, segment.avgLogprob < -0.7 { flags.insert(.lowConfidence) }
+        if segment.compressionRatio > 2.6 { flags.insert(.repetitive) }
 
         let normalized = text.lowercased()
             .filter { $0.isLetter || $0.isWhitespace }
             .trimmingCharacters(in: .whitespaces)
-        if hallucinations.contains(normalized) { return nil }
+        if hallucinations.contains(normalized) { flags.insert(.possibleHallucination) }
 
-        return CleanSegment(text: text, start: segment.start, end: segment.end)
+        return CleanSegment(text: text, start: segment.start, end: segment.end, flags: flags)
     }
 }

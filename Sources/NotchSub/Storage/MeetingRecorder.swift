@@ -74,7 +74,6 @@ final class MeetingRecorder: @unchecked Sendable {
         _ segment: TranscriptSegment,
         id: UUID = UUID(),
         channel: SegmentChannel = .remote,
-        flags: SegmentFlags = [],
         at date: Date = Date()
     ) -> UUID? {
         let record: SegmentRecord? = lock.withLock {
@@ -88,7 +87,7 @@ final class MeetingRecorder: @unchecked Sendable {
                 endMs: Self.milliseconds(segment.end - originSeconds),
                 original: segment.text,
                 language: segment.language,
-                flags: flags,
+                flags: segment.flags,
                 revision: .live,
                 createdAt: date
             )

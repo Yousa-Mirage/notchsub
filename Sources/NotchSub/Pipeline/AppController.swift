@@ -121,7 +121,7 @@ final class AppController {
         store.isCapturing = false
         store.level = 0
         // Ekranda yarım kalan metni kesin satıra taşı.
-        if let partial = partialSegment, !store.partialOriginal.isEmpty {
+        if let partial = partialSegment {
             confirm(partial)
         }
         partialSegment = nil
@@ -159,7 +159,9 @@ final class AppController {
     // MARK: - Altyazı akışı
 
     private func updatePartial(_ segment: TranscriptSegment?) {
-        let text = segment?.text ?? ""
+        // 被标记的临时结果不显示（停止收听时仍会作为最后一句保存）。
+        let visible = segment?.flags.isEmpty ?? true
+        let text = visible ? segment?.text ?? "" : ""
         let language = segment?.language
         guard store.isCapturing || text.isEmpty else { return }
         partialSegment = segment
@@ -178,6 +180,15 @@ final class AppController {
     }
 
     private func confirm(_ segment: TranscriptSegment) {
+        guard segment.flags.isEmpty else {
+            // 疑似幻觉等：只保存，不显示也不翻译。
+            recorder?.record(segment)
+            if partialSegment?.text == segment.text {
+                partialSegment = nil
+                store.clearPartial()
+            }
+            return
+        }
         let text = segment.text
         let needs = translator.needsTranslation(detectedLanguage: segment.language)
         var line = SubtitleLine(original: text, translation: nil, needsTranslation: needs)

@@ -13,7 +13,9 @@ import Testing
         let recorder = MeetingRecorder(database: database)
         recorder.begin(originSeconds: 100, sourceLanguage: "en", targetLanguage: "zh-Hans", asrEngine: "whisper", asrModel: "small")
         let first = try #require(recorder.record(segment("Hello.", 100.5, 101.25)))
-        recorder.record(segment("Thank you.", 102, 103), flags: [.possibleHallucination])
+        var thanks = segment("Thank you.", 102, 103)
+        thanks.flags = [.possibleHallucination]
+        recorder.record(thanks)
         recorder.recordTranslation(segmentId: first, engine: "apple", targetLanguage: "zh-Hans", text: "你好。", latencyMs: 80)
         recorder.end()
         await recorder.flush()

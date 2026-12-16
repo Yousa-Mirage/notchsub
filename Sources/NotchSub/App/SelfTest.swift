@@ -120,7 +120,8 @@ enum SelfTest {
                 let now = elapsed()
                 log.append(Record(segment: segment, confirmedAt: now))
                 recorder?.record(segment)
-                print(String(format: "%7.2f ✓ ", now) + "[\(segment.language ?? "?")] \(segment.text)")
+                let mark = segment.flags.isEmpty ? "✓" : "⚑"
+                print(String(format: "%7.2f \(mark) ", now) + "[\(segment.language ?? "?")] \(segment.text)")
             },
             error: { print("错误：", $0) }
         )
