@@ -8,6 +8,8 @@ import os
 /// - Streaming: callbacks fire as text is generated, so the translation in the notch updates progressively.
 /// - Timeout: a sentence fails if it exceeds `timeout`; the caller then falls back to Apple translation.
 /// - Cache: the same source sentence with the same context reuses the previous result.
+/// - Abandoning: `abandonAll()` fails queued requests at once and cancels running ones with `Abandoned`, so when the service
+///   is known to be down the caller can fall back right away instead of waiting for each timeout.
 ///
 /// `submit` must be called on a single thread in sentence order (`AppController` calls it on the main thread); callbacks arrive on arbitrary threads.
 final class LLMTranslator: @unchecked Sendable {
@@ -33,6 +35,9 @@ final class LLMTranslator: @unchecked Sendable {
         var target: String
     }
 
+    /// The request was dropped by `abandonAll()` before it finished.
+    struct Abandoned: Error, Equatable {}
+
     struct Success: Sendable, Equatable {
         var text: String
         var engineID: String
@@ -46,7 +51,8 @@ final class LLMTranslator: @unchecked Sendable {
     private let provider: any LLMProvider
     private let lock = NSLock()
     private var queue: [Job] = []
-    private var running = 0
+    /// Requests in flight, keyed by an id private to `startNext()`.
+    private var running: [UUID: Task<Void, Never>] = [:]
     private var history: [Entry] = []
     private var cache: [String: String] = [:]
     private var cacheOrder: [String] = []
@@ -89,21 +95,33 @@ final class LLMTranslator: @unchecked Sendable {
     }
 
     private func startNext() {
-        let next: Job? = lock.withLock {
-            guard running < max(1, settings.maxConcurrency), !queue.isEmpty else { return nil }
-            running += 1
-            return queue.removeFirst()
-        }
-        guard let next else { return }
-        Task.detached(priority: .userInitiated) { [self] in
-            let result = await run(next)
-            lock.withLock { running -= 1 }
-            if case let .success(success) = result { next.entry.translation = success.text }
-            next.completion(result)
-            startNext()
+        let started: Bool = lock.withLock {
+            guard running.count < max(1, settings.maxConcurrency), !queue.isEmpty else { return false }
+            let job = queue.removeFirst()
+            let id = UUID()
+            // Created under the lock so `abandonAll()` always sees it; the body needs the lock too, so it can't finish first.
+            running[id] = Task.detached(priority: .userInitiated) { [self] in
+                let result = await run(job)
+                lock.withLock { _ = running.removeValue(forKey: id) }
+                if case let .success(success) = result { job.entry.translation = success.text }
+                job.completion(result)
+                startNext()
+            }
+            return true
         }
         // With a concurrency limit above 1, several can be started at once.
-        startNext()
+        if started { startNext() }
+    }
+
+    /// Fails every queued request and cancels the running ones; all of them complete with `Abandoned`.
+    /// Later submissions are processed normally.
+    func abandonAll() {
+        let (jobs, tasks) = lock.withLock {
+            defer { queue.removeAll() }
+            return (queue, Array(running.values))
+        }
+        for task in tasks { task.cancel() }
+        for job in jobs { job.completion(.failure(Abandoned())) }
     }
 
     private func run(_ job: Job) async -> Result<Success, Error> {
@@ -133,6 +151,8 @@ final class LLMTranslator: @unchecked Sendable {
                 defer { group.cancelAll() }
                 return try await group.next()!
             }
+            // A cancelled stream ends early without an error; its text is incomplete.
+            if Task.isCancelled { throw Abandoned() }
             let text = Self.clean(raw, final: true)
             guard !text.isEmpty else { throw LLMError.invalidResponse(String(localized: "The translation is empty")) }
             lock.withLock {
@@ -144,6 +164,7 @@ final class LLMTranslator: @unchecked Sendable {
             return .success(Success(text: text, engineID: settings.engineID, model: settings.model,
                                     targetLanguage: settings.targetCode, latencyMs: ms, fromCache: false))
         } catch {
+            if Task.isCancelled { return .failure(Abandoned()) }
             logger.error("LLM 翻译失败：\(error.localizedDescription, privacy: .public)")
             return .failure(error)
         }

@@ -50,6 +50,22 @@ private func translate(_ translator: LLMTranslator, _ text: String) async -> (Re
     return (result, partials.values)
 }
 
+private final class ResultLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [(String, Result<LLMTranslator.Success, Error>)] = []
+    func append(_ text: String, _ result: Result<LLMTranslator.Success, Error>) { lock.withLock { entries.append((text, result)) } }
+    var count: Int { lock.withLock { entries.count } }
+    var texts: [String] { lock.withLock { entries.map(\.0) } }
+    var allAbandoned: Bool {
+        lock.withLock {
+            entries.allSatisfy { entry in
+                if case let .failure(error) = entry.1 { return error is LLMTranslator.Abandoned }
+                return false
+            }
+        }
+    }
+}
+
 private final class PartialLog: @unchecked Sendable {
     private let lock = NSLock()
     private var _values: [String] = []
@@ -151,6 +167,32 @@ private final class PartialLog: @unchecked Sendable {
         empty.reply = { _ in ["  "] }
         let (blank, _) = await translate(LLMTranslator(provider: empty, settings: settings()), "x")
         #expect(throws: LLMError.self) { try blank.get() }
+    }
+
+    @Test func abandonAllFailsQueuedAndRunningRequestsAtOnce() async throws {
+        let provider = FakeProvider()
+        provider.delay = .seconds(30)
+        let translator = LLMTranslator(provider: provider, settings: settings(concurrency: 1, timeout: .seconds(60)))
+        let results = ResultLog()
+        for text in ["One.", "Two.", "Three."] {
+            translator.submit(text, onPartial: { _ in }, completion: { results.append(text, $0) })
+        }
+        // Let the first request start, so one is running and two are queued.
+        try await Task.sleep(for: .milliseconds(50))
+        let started = ContinuousClock.now
+        translator.abandonAll()
+        while results.count < 3, started.duration(to: .now) < .seconds(5) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(started.duration(to: .now) < .seconds(5))
+        #expect(Set(results.texts) == ["One.", "Two.", "Three."])
+        #expect(results.allAbandoned)
+        #expect(provider.requests.count == 1)
+
+        // Later submissions are processed normally.
+        provider.delay = .zero
+        let (result, _) = await translate(translator, "One.")
+        #expect(try result.get().text == "<One.>")
     }
 
     @Test func thinkingIsHiddenWhileStreaming() async throws {
