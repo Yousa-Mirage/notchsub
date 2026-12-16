@@ -64,8 +64,9 @@ struct LLMModelInfo: Sendable, Equatable, Identifiable {
 }
 
 enum LLMError: LocalizedError, Equatable {
-    /// The server returned a non-2xx status code.
-    case http(status: Int, message: String)
+    /// The server returned a non-2xx status code. `retryAfter` (seconds) comes from the `Retry-After` header, when the server sent one
+    /// (typically with 429 and 503).
+    case http(status: Int, message: String, retryAfter: TimeInterval? = nil)
     /// The model refused to answer (Anthropic's `stop_reason: "refusal"`, Apple's safety restrictions, etc.).
     case refused(String?)
     /// The on-device model is unavailable (Apple Intelligence not enabled, device unsupported, model not ready).
@@ -76,7 +77,7 @@ enum LLMError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case let .http(status, message): "HTTP \(status): \(message)"
+        case let .http(status, message, _): "HTTP \(status): \(message)"
         case let .refused(reason): reason.map { String(localized: "The model declined to answer (\($0))") } ?? String(localized: "The model declined to answer")
         case let .unavailable(reason): String(localized: "The on-device model is unavailable: \(reason)")
         case let .invalidConfiguration(reason): String(localized: "LLM configuration problem: \(reason)")
