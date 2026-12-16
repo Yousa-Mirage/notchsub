@@ -29,7 +29,7 @@ curl -fsSL https://wutlu.github.io/notchsub/install.sh | bash
 
 **Or** download [`NotchSub.dmg`](https://github.com/wutlu/notchsub/releases/latest/download/NotchSub.dmg) and drag the app into Applications. The app isn't notarized yet, so the first time you open it, go to System Settings → Privacy & Security and click **Open Anyway**.
 
-Requirements: Apple Silicon Mac (M1 or newer), macOS 15 Sequoia or later.
+Requirements: Apple Silicon Mac (M1 or newer), macOS 26 or later.
 
 On first launch NotchSub downloads the Whisper model (~630 MB) and compiles it for the Neural Engine, which can take several minutes. Later launches take a few seconds. To get translations, install the language pack once in Settings → Translation pack → Download.
 
@@ -40,7 +40,9 @@ git clone https://github.com/wutlu/notchsub && cd notchsub
 ./scripts/build-app.sh --run          # builds build/NotchSub.app and opens it
 ```
 
-Requires Xcode 26 / Swift 6.2.
+Requires the full Xcode (27.x, Swift 6.2 or newer), not just the Command Line Tools: the SwiftUI macro plugins ship only with Xcode.
+
+The script signs the app with the first valid "Apple Development" certificate in your keychain (override with `CODESIGN_IDENTITY`), and falls back to ad-hoc signing. A stable certificate keeps the System Audio Recording permission across rebuilds. After packaging it checks the SDK version recorded in the binary. SwiftPM and Xcode would otherwise record the deployment target there, so `Package.swift` passes the real version to the linker (`linkedSDKVersion`); update it when the script reports a mismatch after an Xcode upgrade.
 
 | Path | What's inside |
 |---|---|
@@ -57,7 +59,13 @@ Test the speech pipeline without using the speakers:
 
 ```bash
 say -o /tmp/t.aiff "Hello, this is a test."
-.build/arm64-apple-macosx/release/NotchSub --selftest /tmp/t.aiff
+build/NotchSub.app/Contents/MacOS/NotchSub --selftest /tmp/t.aiff --out /tmp/t.tsv
+```
+
+The file is fed in real time. At the end it prints per-sentence confirmation latency (median, P90), inference time and real-time factor. Options: `--model <variant>`, `--lang <code|auto>` (default `en`), `--speed <factor>`, `--out <file.tsv>`.
+
+```bash
+build/NotchSub.app/Contents/MacOS/NotchSub --selftest meeting.m4a --lang auto --out baseline.tsv
 ```
 
 ### Releasing

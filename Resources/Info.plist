@@ -25,7 +25,7 @@
 	<key>CFBundleVersion</key>
 	<string>202610192144</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>15.0</string>
+	<string>26.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAudioCaptureUsageDescription</key>
