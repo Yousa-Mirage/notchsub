@@ -11,6 +11,7 @@ struct SettingsView: View {
     var onLanguagesChanged: () -> Void
     var onTranslationEngineChanged: () -> Void = {}
     var openLLMServices: () -> Void = {}
+    var openGlossary: () -> Void = {}
     var onModelChanged: () -> Void
     var onAppearanceChanged: () -> Void
 
@@ -58,8 +59,11 @@ struct SettingsView: View {
                     Text(L("Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation."))
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Button(L("LLM Services…")) { openLLMServices() }
-                    .disabled(llmServices == nil)
+                HStack {
+                    Button(L("LLM Services…")) { openLLMServices() }
+                    Button(L("Glossary…")) { openGlossary() }
+                }
+                .disabled(llmServices == nil)
             }
 
             Section(L("Speech recognition model (Whisper, on-device)")) {

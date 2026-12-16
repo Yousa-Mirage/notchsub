@@ -24,6 +24,7 @@ final class LLMTranslator: @unchecked Sendable {
         var timeout: Duration = .seconds(10)
         var contextSize = 4
         var temperature: Double? = 0.3
+        /// 启用的术语。每次请求只放进在当前句或上下文里出现过的那些。
         var glossary: [GlossaryEntry] = []
     }
 
@@ -159,7 +160,8 @@ final class LLMTranslator: @unchecked Sendable {
 
     // MARK: - 提示词（纯函数，便于测试）
 
-    static func systemPrompt(settings: Settings) -> String {
+    static func systemPrompt(settings: Settings, glossary: [GlossaryEntry]? = nil) -> String {
+        let glossary = glossary ?? settings.glossary
         var lines = [
             "You are a simultaneous interpreter for a live meeting. Translate the speaker's current sentence into \(settings.targetName).",
             "- The text comes from automatic speech recognition and may contain recognition errors or be cut mid-sentence; translate the intended meaning and do not complete unfinished thoughts.",
@@ -168,9 +170,9 @@ final class LLMTranslator: @unchecked Sendable {
             "- Output only the translation of the current sentence: no quotes, notes, explanations, or the original text.",
         ]
         if let source = settings.sourceName { lines.insert("The speaker is speaking \(source).", at: 1) }
-        if !settings.glossary.isEmpty {
+        if !glossary.isEmpty {
             lines.append("- Use these fixed translations for terms:")
-            lines += settings.glossary.map { "  \($0.source) → \($0.target)" }
+            lines += glossary.map { "  \($0.source) → \($0.target)" }
         }
         return lines.joined(separator: "\n")
     }
@@ -187,9 +189,16 @@ final class LLMTranslator: @unchecked Sendable {
         return message
     }
 
+    /// 在当前句或上下文原文里出现（不区分大小写）的术语。
+    static func relevantGlossary(_ glossary: [GlossaryEntry], text: String, context: [(String, String?)]) -> [GlossaryEntry] {
+        guard !glossary.isEmpty else { return [] }
+        let haystack = ([text] + context.map(\.0)).joined(separator: "\n")
+        return glossary.filter { !$0.source.isEmpty && haystack.range(of: $0.source, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+
     static func makeRequest(text: String, context: [(String, String?)], settings: Settings) -> LLMRequest {
         LLMRequest(
-            system: systemPrompt(settings: settings),
+            system: systemPrompt(settings: settings, glossary: relevantGlossary(settings.glossary, text: text, context: context)),
             messages: [LLMMessage(role: .user, content: userMessage(text: text, context: context))],
             // 推理模型（以及总是先思考的 Claude）需要额外的输出空间。
             maxOutputTokens: 1024,

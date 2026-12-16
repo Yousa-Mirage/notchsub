@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: SettingsWindowController!
     private var historyWindow: MeetingHistoryWindowController!
     private var llmServicesWindow: LLMServicesWindowController!
+    private var glossaryWindow: GlossaryWindowController!
     private var llmServices: LLMServicesModel?
     private var statusItem: NSStatusItem!
     private var listenMenuItem: NSMenuItem!
@@ -25,6 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             llmServices.map { AnyView(LLMServicesView(model: $0, targetCode: settings.target.code)) }
         }
 
+        glossaryWindow = GlossaryWindowController {
+            controller.database.map { AnyView(GlossaryView(database: $0) { controller.translationEngineChanged() }) }
+        }
+
         settingsWindow = SettingsWindowController { [weak self] in
             AnyView(SettingsView(
                 settings: settings,
@@ -34,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 onLanguagesChanged: { controller.languagesChanged() },
                 onTranslationEngineChanged: { controller.translationEngineChanged() },
                 openLLMServices: { self?.llmServicesWindow.show() },
+                openGlossary: { self?.glossaryWindow.show() },
                 onModelChanged: { controller.loadModel() },
                 onAppearanceChanged: { self?.notch.updateSize(fontSize: settings.fontSize, showOriginal: settings.showOriginal) }
             ))

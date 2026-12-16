@@ -147,3 +147,10 @@
 "Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation." = "Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation.";
 "local" = "local";
 "network" = "network";
+"Terms that appear in a sentence are sent to the LLM with their fixed translation. Apple Translation does not use the glossary." = "Terms that appear in a sentence are sent to the LLM with their fixed translation. Apple Translation does not use the glossary.";
+"Term" = "Term";
+"Translation" = "Translation";
+"Note" = "Note";
+"Add Term" = "Add Term";
+"Glossary" = "Glossary";
+"Glossary…" = "Glossary…";

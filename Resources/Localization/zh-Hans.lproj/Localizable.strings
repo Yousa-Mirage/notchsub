@@ -147,3 +147,10 @@
 "Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation." = "未说完的实时文本仍由 Apple 翻译。LLM 出错或超时时，该句改用 Apple 翻译。";
 "local" = "本地";
 "network" = "网络";
+"Terms that appear in a sentence are sent to the LLM with their fixed translation. Apple Translation does not use the glossary." = "句子里出现的术语会连同固定译法一起发给 LLM。Apple 翻译不使用术语表。";
+"Term" = "术语";
+"Translation" = "译法";
+"Note" = "备注";
+"Add Term" = "添加术语";
+"Glossary" = "术语表";
+"Glossary…" = "术语表…";

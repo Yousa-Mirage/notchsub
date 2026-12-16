@@ -105,6 +105,18 @@ final class AppDatabase: Sendable {
             }
         }
 
+        // 术语表：固定译法，注入 LLM 翻译提示词。
+        migrator.registerMigration("v3") { db in
+            try db.create(table: "glossary_terms") { t in
+                t.primaryKey("id", .text)
+                t.column("source", .text).notNull()
+                t.column("target", .text).notNull()
+                t.column("note", .text)
+                t.column("enabled", .boolean).notNull().defaults(to: true)
+                t.column("createdAt", .datetime).notNull()
+            }
+        }
+
         return migrator
     }
 }

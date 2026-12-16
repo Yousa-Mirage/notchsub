@@ -312,7 +312,9 @@ final class AppController {
                 sourceName: source == .auto ? nil : LLMTranslator.englishName(for: source.code),
                 maxConcurrency: profile.maxConcurrency,
                 // 本地模型首个请求可能要先加载模型，给更长的时间。
-                timeout: .seconds(profile.isLocal ? 20 : 10)
+                timeout: .seconds(profile.isLocal ? 20 : 10),
+                glossary: (try? database?.glossary(enabledOnly: true))?
+                    .map { LLMTranslator.GlossaryEntry(source: $0.source, target: $0.target) } ?? []
             ))
             store.llmProfile = profile
         } catch {

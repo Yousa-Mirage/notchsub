@@ -841,6 +841,13 @@ EXTRA_STRINGS = {
     "Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation.": {"zh-Hans": "未说完的实时文本仍由 Apple 翻译。LLM 出错或超时时，该句改用 Apple 翻译。", "zh-Hant": "未說完的即時文字仍由 Apple 翻譯。LLM 出錯或逾時時，該句改用 Apple 翻譯。"},
     "local": {"zh-Hans": "本地", "zh-Hant": "本機"},
     "network": {"zh-Hans": "网络", "zh-Hant": "網路"},
+    "Terms that appear in a sentence are sent to the LLM with their fixed translation. Apple Translation does not use the glossary.": {"zh-Hans": "句子里出现的术语会连同固定译法一起发给 LLM。Apple 翻译不使用术语表。", "zh-Hant": "句子中出現的術語會連同固定譯法一起傳給 LLM。Apple 翻譯不使用術語表。"},
+    "Term": {"zh-Hans": "术语", "zh-Hant": "術語"},
+    "Translation": {"zh-Hans": "译法", "zh-Hant": "譯法"},
+    "Note": {"zh-Hans": "备注", "zh-Hant": "備註"},
+    "Add Term": {"zh-Hans": "添加术语", "zh-Hant": "加入術語"},
+    "Glossary": {"zh-Hans": "术语表", "zh-Hant": "術語表"},
+    "Glossary…": {"zh-Hans": "术语表…", "zh-Hant": "術語表…"},
 }
 
 
