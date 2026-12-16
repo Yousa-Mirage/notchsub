@@ -113,7 +113,7 @@ private struct LLMProfileEditor: View {
                         if let reason = AppleOnDeviceProvider.unavailableReason {
                             Text(reason).foregroundStyle(.orange)
                         } else {
-                            Text(L("Available")).foregroundStyle(.green)
+                            Text(L("Ready to use")).foregroundStyle(.green)
                         }
                     }
                     Text(L("Runs entirely on this Mac with Apple Intelligence. Its context is small, so it suits sentence-by-sentence translation."))

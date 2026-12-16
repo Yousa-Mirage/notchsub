@@ -90,6 +90,8 @@ final class AppSettings {
     var archiveAudio: Bool { didSet { defaults.set(archiveAudio, forKey: "archiveAudio") } }
     /// 已确认句子的翻译引擎：`apple`，或某个 LLM profile 的 id。
     var translationEngine: String { didSet { defaults.set(translationEngine, forKey: "translationEngine") } }
+    /// Whisper 模型的下载源（Hugging Face 或镜像，如 https://hf-mirror.com）；空字符串表示官方地址。
+    var modelEndpoint: String { didSet { defaults.set(modelEndpoint, forKey: "modelEndpoint") } }
 
     private init() {
         // Varsayılan: Mac'in dilinde altyazı. Sistem İngilizceyse kaynak dil otomatik algılanır.
@@ -116,6 +118,7 @@ final class AppSettings {
         fixedDisplayName = defaults.string(forKey: "fixedDisplayName") ?? ""
         archiveAudio = defaults.bool(forKey: "archiveAudio")
         translationEngine = defaults.string(forKey: "translationEngine") ?? AppSettings.appleTranslationEngine
+        modelEndpoint = defaults.string(forKey: "modelEndpoint") ?? ""
     }
 
     static let appleTranslationEngine = "apple"

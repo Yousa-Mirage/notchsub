@@ -16,6 +16,8 @@ struct SettingsView: View {
     var onAppearanceChanged: () -> Void
 
     @State private var downloadConfig: TranslationSession.Configuration?
+    @State private var showingModels = false
+    private var models: ModelManager { .shared }
 
     var body: some View {
         Form {
@@ -67,12 +69,17 @@ struct SettingsView: View {
             }
 
             Section(L("Speech recognition model (Whisper, on-device)")) {
+                // 只列已下载的模型（当前选中的即使不在磁盘上也保留），下载、删除在"管理模型"里。
                 Picker(L("Model"), selection: $settings.modelVariant) {
-                    ForEach(ModelOption.all) { option in
-                        Text("\(option.name) — \(option.detail)").tag(option.variant)
-                    }
+                    ForEach(models.pickerVariants, id: \.self) { Text(models.pickerLabel(for: $0)).tag($0) }
                 }
                 LabeledContent(L("Status")) { Text(engineStatusText).foregroundStyle(.secondary) }
+                if store.engineState == .loading {
+                    Text(L("The first time a model is used, macOS compiles it for the Neural Engine. This can take a few minutes; later launches are fast."))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                Button(L("Manage Models…")) { showingModels = true }
             }
 
             Section(L("Meeting Records")) {
@@ -113,6 +120,14 @@ struct SettingsView: View {
         .onChange(of: settings.fontSize) { onAppearanceChanged() }
         .onChange(of: settings.showOriginal) { onAppearanceChanged() }
         .onChange(of: settings.displayMode) { onAppearanceChanged() }
+        // 引擎自己下载完当前模型后重新扫描，下拉框里才会显示它的大小（下载过程中不扫）。
+        .onChange(of: store.engineState) { _, state in
+            if case .downloading = state { return }
+            models.refresh()
+        }
+        .sheet(isPresented: $showingModels) {
+            ModelsSettingsView(settings: settings, manager: models, store: store, onModelChanged: onModelChanged)
+        }
         .task { await translator.refreshStatus() }
         .translationTask(downloadConfig) { session in
             try? await session.prepareTranslation()
