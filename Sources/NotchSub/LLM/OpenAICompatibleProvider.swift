@@ -1,10 +1,10 @@
 import Foundation
 
-/// OpenAI 兼容的 Chat Completions 接口。
+/// OpenAI-compatible Chat Completions API.
 ///
-/// 覆盖本地的 Ollama（`http://localhost:11434/v1`）、LM Studio（`http://localhost:1234/v1`）、
-/// llama.cpp server、vLLM，以及 OpenAI、DeepSeek、OpenRouter、Groq 和各种自建代理。
-/// Base URL 应包含版本前缀（通常是 `/v1`）。
+/// Covers local Ollama (`http://localhost:11434/v1`), LM Studio (`http://localhost:1234/v1`),
+/// llama.cpp server, vLLM, as well as OpenAI, DeepSeek, OpenRouter, Groq and various self-hosted proxies.
+/// The base URL should include the version prefix (usually `/v1`).
 struct OpenAICompatibleProvider: LLMProvider {
     let configuration: LLMConfiguration
     let session: URLSession
@@ -79,7 +79,7 @@ struct OpenAICompatibleProvider: LLMProvider {
                 state.usage = LLMUsage(inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens)
             }
             for choice in chunk.choices ?? [] {
-                // 推理模型的思考过程（`reasoning_content`）不输出。
+                // A reasoning model's thinking process (`reasoning_content`) is not emitted.
                 if let content = choice.delta?.content, !content.isEmpty { continuation.yield(.delta(content)) }
                 if let reason = choice.finish_reason { state.finishReason = reason }
             }

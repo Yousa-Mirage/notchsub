@@ -1,9 +1,9 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-// SwiftPM 和 Xcode 链接时都用 --sysroot 传 SDK，clang 因此读不到 SDK 版本，会把二进制里记录的
-// SDK 版本写成最低系统版本，系统随之对应用套用旧版兼容行为（例如不启用 macOS 26 的新界面风格）。
-// 这里显式告诉链接器真实的版本。升级 Xcode 后，如果 scripts/build-app.sh 提示 SDK 版本不符，改 linkedSDKVersion。
+// SwiftPM and Xcode both pass the SDK via --sysroot when linking, so clang cannot read the SDK version and records the minimum OS version as the SDK version in the binary,
+// and the system then applies old compatibility behavior to the app (for example, not enabling the new macOS 26 UI style).
+// Here we tell the linker the real version explicitly. After upgrading Xcode, if scripts/build-app.sh reports an SDK version mismatch, change linkedSDKVersion.
 let minimumMacOS = "26.0"
 let linkedSDKVersion = "27.3"
 

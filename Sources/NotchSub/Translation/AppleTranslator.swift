@@ -3,11 +3,11 @@ import Observation
 import SwiftUI
 import Translation
 
-/// Apple'ın cihaz üstü (ücretsiz, çevrimdışı) çeviri motoru.
+/// Apple's on-device (free, offline) translation engine.
 ///
-/// macOS 15'te `TranslationSession` yalnızca SwiftUI `.translationTask` ile alınabiliyor.
-/// Bu yüzden bölmenin içinde görünmez bir `TranslationHost` view'ı oturumu açık tutar
-/// ve `run(session:)` döngüsü kuyruktaki işleri sırayla çevirir.
+/// On macOS 15, a `TranslationSession` can only be obtained through SwiftUI's `.translationTask`.
+/// So an invisible `TranslationHost` view inside the split keeps the session open,
+/// and the `run(session:)` loop translates queued jobs in order.
 @MainActor
 @Observable
 final class AppleTranslator {
@@ -15,7 +15,7 @@ final class AppleTranslator {
         case unknown, installed, notInstalled, unsupported, sameLanguage
     }
 
-    /// 一次翻译的结果，附带实际使用的目标语言（翻译期间用户可能改了语言）。
+    /// Result of one translation, with the target language actually used (the user may change the language during translation).
     struct Result: Equatable {
         let text: String
         let targetLanguage: String
@@ -32,7 +32,7 @@ final class AppleTranslator {
 
     private(set) var source: LanguageOption = .auto
     private(set) var target: LanguageOption = .system
-    /// Bu Mac'te cihaz üstü çeviri yapılabilen hedef diller.
+    /// Target languages that can be translated on-device on this Mac.
     private(set) var targetLanguages: [LanguageOption] = []
 
     @ObservationIgnored private var jobs: [Job] = []
@@ -44,7 +44,7 @@ final class AppleTranslator {
         if source.baseCode == target.baseCode {
             configuration = nil
             packStatus = .sameLanguage
-            // 不再需要翻译：排队的任务不会再执行，直接以失败结束。
+            // Translation is no longer needed: queued jobs will not run and end as failures.
             failPending()
             return
         }
@@ -75,7 +75,7 @@ final class AppleTranslator {
             packStatus = .sameLanguage
             return
         }
-        // Otomatik kaynakta en sık kullanılan çift (İngilizce) için kontrol et.
+        // With auto-detected source, check the most common pair (English).
         let from = source == .auto ? Locale.Language(identifier: "en") : source.localeLanguage
         let status = await LanguageAvailability().status(from: from, to: target.localeLanguage)
         switch status {
@@ -86,37 +86,37 @@ final class AppleTranslator {
         }
     }
 
-    /// Konuşulan dil hedef dille aynıysa çeviri gerekmez.
+    /// No translation is needed if the spoken language equals the target language.
     func needsTranslation(detectedLanguage: String?) -> Bool {
         guard configuration != nil, packStatus == .installed else { return false }
         if let detectedLanguage, detectedLanguage == target.baseCode { return false }
         return true
     }
 
-    /// 只按语言判断是否需要翻译（不看 Apple 语言包是否已安装）。LLM 翻译用这个。
+    /// Decides whether translation is needed by language only (ignores whether the Apple language pack is installed). Used for LLM translation.
     func differsFromTarget(detectedLanguage: String?) -> Bool {
         guard source.baseCode != target.baseCode else { return false }
         if let detectedLanguage, detectedLanguage == target.baseCode { return false }
         return true
     }
 
-    /// 翻译一句已确认的话。不会丢弃：即使积压也按顺序逐句翻译，保证会议记录完整。
-    /// 换了目标语言时，尚未翻译的句子按新语言翻译（结果里带有实际目标语言）。
+    /// Translates one confirmed sentence. Never dropped: even with a backlog, sentences are translated one by one in order, keeping the meeting notes complete.
+    /// If the target language changed, sentences not yet translated are translated into the new language (the result carries the actual target language).
     func translate(_ text: String, completion: @escaping (Result?) -> Void) {
         jobs.append(Job(text: text, completion: completion))
     }
 
-    /// Geçici metin: yalnızca en sonuncusu çevrilir.
+    /// Partial text: only the most recent one is translated.
     func translatePartial(_ text: String, completion: @escaping (String?) -> Void) {
         partialJob = Job(text: text) { completion($0?.text) }
     }
 
-    /// 放弃临时文本的翻译（换语言时调用）；已确认句子的翻译保留。
+    /// Abandons translation of partial text (called when the language changes); translation of confirmed sentences is kept.
     func cancelPartial() {
         partialJob = nil
     }
 
-    /// 所有排队任务以失败结束。
+    /// All queued jobs end as failures.
     private func failPending() {
         let pending = jobs + (partialJob.map { [$0] } ?? [])
         jobs.removeAll()
@@ -148,7 +148,7 @@ final class AppleTranslator {
     }
 }
 
-/// Bölmenin içine yerleştirilen görünmez view; çeviri oturumunu canlı tutar.
+/// An invisible view placed inside the split; keeps the translation session alive.
 struct TranslationHost: View {
     let translator: AppleTranslator
 

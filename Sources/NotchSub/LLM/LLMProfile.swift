@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 import Security
 
-/// 一个 LLM 服务配置（用户在设置里添加，翻译、摘要等按用途选用）。密钥不在这里，存在钥匙串。
+/// An LLM service profile (added by the user in Settings; translation, summarization, etc. pick one by purpose). The key is not stored here but in the keychain.
 struct LLMProfile: Codable, Identifiable, Sendable, Equatable, Hashable, FetchableRecord, PersistableRecord, UppercaseUUIDRecord {
     static let databaseTableName = "llm_profiles"
 
@@ -12,17 +12,17 @@ struct LLMProfile: Codable, Identifiable, Sendable, Equatable, Hashable, Fetchab
     var baseURL: String?
     var model: String
     var headers: [String: String]
-    /// 两次收到数据之间允许的最长间隔（秒）。
+    /// Maximum allowed interval between two chunks of received data (seconds).
     var timeoutSeconds: Double
-    /// 同时在途的请求数上限。
+    /// Maximum number of requests in flight at once.
     var maxConcurrency: Int
-    /// 用户手动指定"本地/网络"；`nil` 表示按地址自动判断。
+    /// "Local/remote" manually set by the user; `nil` means decide automatically from the address.
     var isLocalOverride: Bool?
     var effort: String?
     var serverSideFallback: Bool
     var createdAt: Date
 
-    /// 文字是否只留在这台 Mac（或局域网）上。决定界面上是否显示"会发送到网络"的提示。
+    /// Whether the text stays only on this Mac (or the LAN). Determines whether the UI shows the "will be sent over the network" notice.
     var isLocal: Bool { isLocalOverride ?? isLocalByAddress }
 
     var isLocalByAddress: Bool {
@@ -31,7 +31,7 @@ struct LLMProfile: Codable, Identifiable, Sendable, Equatable, Hashable, Fetchab
         return Self.isLocalHost(host)
     }
 
-    /// 本机、`.local` 域名和内网地址（10/8、172.16/12、192.168/16、169.254/16、IPv6 ULA/链路本地）。
+    /// This machine, `.local` domains, and private-network addresses (10/8, 172.16/12, 192.168/16, 169.254/16, IPv6 ULA/link-local).
     static func isLocalHost(_ rawHost: String) -> Bool {
         let host = rawHost.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         if host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".local") { return true }
@@ -47,7 +47,7 @@ struct LLMProfile: Codable, Identifiable, Sendable, Equatable, Hashable, Fetchab
         }
     }
 
-    /// 界面上显示的服务地址（"文字会发送到 …"）。
+    /// Service address shown in the UI ("Text will be sent to …").
     var hostDescription: String {
         switch kind {
         case .appleOnDevice: return L("this Mac")
@@ -69,11 +69,11 @@ struct LLMProfile: Codable, Identifiable, Sendable, Equatable, Hashable, Fetchab
         )
     }
 
-    /// 翻译引擎 id，写进 `translations.engine`。
+    /// Translation engine id, written to `translations.engine`.
     var engineID: String { "llm:\(id.uuidString)" }
 }
 
-/// 新建 profile 时的模板。
+/// Template for creating a new profile.
 struct LLMPreset: Identifiable, Sendable {
     var id: String
     var name: String
@@ -97,7 +97,7 @@ struct LLMPreset: Identifiable, Sendable {
         let isOfficialAnthropic = kind == .anthropic
         return LLMProfile(
             id: UUID(), name: name, kind: kind, baseURL: baseURL, model: model, headers: [:],
-            // 本地模型首次加载可能要几十秒。
+            // A local model may take tens of seconds to load the first time.
             timeoutSeconds: baseURL.flatMap(URL.init(string:))?.host().map(LLMProfile.isLocalHost) == true ? 60 : 30,
             maxConcurrency: 2, isLocalOverride: nil,
             effort: isOfficialAnthropic ? "low" : nil,
@@ -107,15 +107,15 @@ struct LLMPreset: Identifiable, Sendable {
     }
 }
 
-// MARK: - 密钥
+// MARK: - Keys
 
-/// 密钥存储。正式环境用钥匙串，测试用内存实现。
+/// Key storage. The keychain in production, an in-memory implementation in tests.
 protocol SecretStore: Sendable {
     func secret(for account: String) throws -> String?
     func setSecret(_ secret: String?, for account: String) throws
 }
 
-/// 通用密码钥匙串项：service 固定，account 是 profile 的 id。
+/// Generic-password keychain item: the service is fixed, the account is the profile id.
 struct KeychainSecretStore: SecretStore {
     var service = "com.notchsub.app.llm"
 
@@ -169,9 +169,9 @@ final class InMemorySecretStore: SecretStore, @unchecked Sendable {
     }
 }
 
-// MARK: - 读写
+// MARK: - Read/write
 
-/// profile 的增删改查，同时维护钥匙串里的密钥。
+/// CRUD for profiles, also maintaining the keys in the keychain.
 struct LLMProfileStore: Sendable {
     let database: AppDatabase
     let secrets: any SecretStore
@@ -189,7 +189,7 @@ struct LLMProfileStore: Sendable {
         try database.writer.read { try LLMProfile.fetchOne($0, key: id.uuidString) }
     }
 
-    /// 保存 profile。`apiKey` 为 `nil` 时不改动已有密钥，空字符串表示删除密钥。
+    /// Saves a profile. If `apiKey` is `nil` the existing key is left unchanged; an empty string deletes the key.
     func save(_ profile: LLMProfile, apiKey: String? = nil) throws {
         try database.writer.write { try profile.save($0) }
         if let apiKey { try secrets.setSecret(apiKey, for: profile.id.uuidString) }

@@ -1,33 +1,33 @@
 import Foundation
 import GRDB
 
-/// 片段来自哪一路声音。
+/// Which audio source a segment came from.
 enum SegmentChannel: String, Codable, Sendable {
-    /// 系统声音（会议里的对方）。
+    /// System audio (the other party in a meeting).
     case remote
-    /// 麦克风（自己），阶段 7 使用。
+    /// Microphone (the user), used in stage 7.
     case me
 }
 
-/// 片段版本：实时转写，或会后用大模型重新转写的精修版。
+/// Segment version: live transcription, or a refined version re-transcribed by a large model after the meeting.
 enum SegmentRevision: String, Codable, Sendable {
     case live
     case refined
 }
 
-/// 片段标记。被标记的句子不在字幕里显示，但完整保存在数据库里。
+/// Segment flags. Flagged sentences are not shown in the subtitles but are fully stored in the database.
 struct SegmentFlags: OptionSet, Codable, Sendable, Hashable {
     let rawValue: Int
 
-    /// 疑似 Whisper 幻觉（"Thank you"、"Bye" 等在静音或音乐里常见的固定句）。
+    /// Suspected Whisper hallucination (fixed phrases such as "Thank you" or "Bye" that are common in silence or music).
     static let possibleHallucination = SegmentFlags(rawValue: 1 << 0)
-    /// 置信度低（no-speech 概率高且平均对数概率低）。
+    /// Low confidence (high no-speech probability and low average log probability).
     static let lowConfidence = SegmentFlags(rawValue: 1 << 1)
-    /// 重复度过高（压缩比异常，常见于模型卡在循环里）。
+    /// Excessive repetition (abnormal compression ratio, common when the model gets stuck in a loop).
     static let repetitive = SegmentFlags(rawValue: 1 << 2)
 }
 
-/// 所有记录里的 UUID 都按大写字符串存储，便于直接用 SQL 查看和关联。
+/// All UUIDs in the records are stored as uppercase strings, for easy inspection and joining directly in SQL.
 protocol UppercaseUUIDRecord: EncodableRecord {}
 
 extension UppercaseUUIDRecord {
@@ -36,7 +36,7 @@ extension UppercaseUUIDRecord {
     }
 }
 
-/// 一次收听（一场会议）。
+/// One listening run (one meeting).
 struct MeetingSession: Codable, Identifiable, Sendable, Equatable, FetchableRecord, PersistableRecord, UppercaseUUIDRecord {
     static let databaseTableName = "sessions"
     static let segments = hasMany(SegmentRecord.self)
@@ -47,18 +47,18 @@ struct MeetingSession: Codable, Identifiable, Sendable, Equatable, FetchableReco
     var title: String?
     var sourceLanguage: String?
     var targetLanguage: String?
-    /// 转写引擎，例如 "whisper"。
+    /// Transcription engine, e.g. "whisper".
     var asrEngine: String
-    /// 模型名，例如 Whisper 变体。
+    /// Model name, e.g. a Whisper variant.
     var asrModel: String?
-    /// 音频存档的文件名（位于 `AppPaths.sessions`，见 `MeetingRecorder.audioURL(for:)`）。
+    /// File name of the audio archive (located in `AppPaths.sessions`; see `MeetingRecorder.audioURL(for:)`).
     var audioPath: String?
     var notes: String?
 
     var segments: QueryInterfaceRequest<SegmentRecord> { request(for: Self.segments) }
 }
 
-/// 一句已确认的转写。时间以毫秒计，从会话开始时的音频起算。
+/// One confirmed transcription sentence. Times are in milliseconds, measured from the audio at session start.
 struct SegmentRecord: Codable, Identifiable, Sendable, Equatable, FetchableRecord, PersistableRecord, UppercaseUUIDRecord {
     static let databaseTableName = "segments"
     static let session = belongsTo(MeetingSession.self)
@@ -76,19 +76,19 @@ struct SegmentRecord: Codable, Identifiable, Sendable, Equatable, FetchableRecor
     var createdAt: Date
 }
 
-/// 一句话的一份译文。同一句可以保存多个引擎/模型的译文，方便对比。
+/// One translation of a sentence. A sentence can hold translations from several engines/models, for comparison.
 struct TranslationRecord: Codable, Sendable, Equatable, FetchableRecord, PersistableRecord, UppercaseUUIDRecord {
     static let databaseTableName = "translations"
     static let segment = belongsTo(SegmentRecord.self)
 
     var segmentId: UUID
-    /// 翻译引擎，例如 "apple"、"llm:<配置 id>"。
+    /// Translation engine, e.g. "apple", "llm:<profile id>".
     var engine: String
-    /// 模型名；Apple 翻译为空字符串。
+    /// Model name; an empty string for Apple Translation.
     var model: String
     var targetLanguage: String
     var text: String
-    /// 从提交翻译到拿到结果的耗时。
+    /// Time taken from submitting the translation to getting the result.
     var latencyMs: Int?
     var createdAt: Date
 }

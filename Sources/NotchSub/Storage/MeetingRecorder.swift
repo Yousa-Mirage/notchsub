@@ -2,25 +2,25 @@ import Foundation
 import GRDB
 import os
 
-/// 把一次收听记录成一个会话：会话开始/结束、逐句原文、译文，以及（可选）音频存档。
+/// Records one listening run as a session: session start/end, per-sentence source text, translations, and (optionally) an audio archive.
 ///
-/// 所有写入都通过 `asyncWrite` 排进数据库的串行写队列，按调用顺序执行，不阻塞调用方
-/// （保证"先写句子、后写它的译文"）。可以在任意线程调用。
+/// All writes are queued on the database's serial write queue via `asyncWrite`, run in call order, and do not block the caller
+/// (guaranteeing a sentence is written before its translation). Can be called from any thread.
 final class MeetingRecorder: @unchecked Sendable {
     private let database: AppDatabase
     private let lock = NSLock()
     private var session: MeetingSession?
-    /// 会话开始时缓冲区的绝对时间（秒）；片段时间减去它，就是相对会话开头的时间。
+    /// Absolute buffer time (seconds) at session start; subtracting it from a segment's time gives the time relative to the session start.
     private var originSeconds: TimeInterval = 0
     private var segmentCount = 0
     private var audio: SessionAudioWriter?
-    /// 最近一次结束的会话的音频存档（`flush()` 等它写完）。
+    /// Audio archive of the most recently ended session (`flush()` waits for it to finish writing).
     private var closingAudio: SessionAudioWriter?
-    /// 音频存档目录；`MeetingSession.audioPath` 存的是这个目录下的文件名。
+    /// Audio archive directory; `MeetingSession.audioPath` stores a file name inside this directory.
     let audioDirectory: URL
     private let logger = Logger(subsystem: "com.notchsub.app", category: "storage")
 
-    /// 写入失败时调用（在数据库写队列上）。
+    /// Called when a write fails (on the database write queue).
     var onError: (@Sendable (String) -> Void)?
 
     init(database: AppDatabase, audioDirectory: URL = AppPaths.sessions) {
@@ -30,7 +30,7 @@ final class MeetingRecorder: @unchecked Sendable {
 
     var currentSession: MeetingSession? { lock.withLock { session } }
 
-    /// 开始一个新会话；已有会话时什么都不做。
+    /// Starts a new session; does nothing if a session is already active.
     func begin(
         originSeconds: TimeInterval,
         sourceLanguage: String?,
@@ -70,13 +70,13 @@ final class MeetingRecorder: @unchecked Sendable {
         write("创建会话") { try new.insert($0) }
     }
 
-    /// 追加会话音频（16 kHz 单声道）。应与送进转写缓冲区的样本完全一致，
-    /// 这样句子的 `startMs`/`endMs` 就是它在存档音频里的位置。
+    /// Appends session audio (16 kHz mono). It must match the samples fed to the transcription buffer exactly,
+    /// so a sentence's `startMs`/`endMs` is its position in the archived audio.
     func appendAudio(_ samples: [Float]) {
         lock.withLock { audio }?.append(samples)
     }
 
-    /// 结束当前会话。没有任何句子的会话直接删除，避免记录里出现空会话。
+    /// Ends the current session. A session without any sentences is deleted outright, so empty sessions do not appear in the records.
     func end(at date: Date = Date()) {
         let finished: (MeetingSession, Int, SessionAudioWriter?)? = lock.withLock {
             guard let current = session else { return nil }
@@ -105,7 +105,7 @@ final class MeetingRecorder: @unchecked Sendable {
         }
     }
 
-    /// 记录一句已确认的转写。没有进行中的会话时返回 `nil`。
+    /// Records one confirmed transcription sentence. Returns `nil` when there is no active session.
     @discardableResult
     func record(
         _ segment: TranscriptSegment,
@@ -134,7 +134,7 @@ final class MeetingRecorder: @unchecked Sendable {
         return record.id
     }
 
-    /// 记录（或替换）一句话的译文。
+    /// Records (or replaces) the translation of a sentence.
     func recordTranslation(
         segmentId: UUID,
         engine: String,
@@ -151,13 +151,13 @@ final class MeetingRecorder: @unchecked Sendable {
         write("写入译文") { try translation.upsert($0) }
     }
 
-    /// 等待此前排队的数据库写入和已结束会话的音频存档全部完成。
+    /// Waits until all previously queued database writes and the audio archives of ended sessions have finished.
     func flush() async {
         _ = try? await database.writer.write { _ in }
         await lock.withLock { closingAudio }?.finish()
     }
 
-    /// 存档音频的位置；会话没有存档时为 `nil`。
+    /// Location of the archived audio; `nil` when the session has no archive.
     func audioURL(for session: MeetingSession) -> URL? {
         session.audioPath.map { audioDirectory.appendingPathComponent($0) }
     }
@@ -179,8 +179,8 @@ final class MeetingRecorder: @unchecked Sendable {
 }
 
 extension AppDatabase {
-    /// 上次异常退出时没结束的会话：结束时间设为最后一句的时间；没有句子的连同音频存档直接删除。
-    /// （ADTS 音频存档在异常退出后仍可播放，所以有句子的会话保留音频。）
+    /// Sessions left unfinished by the last abnormal exit: the end time is set to the last sentence's time; sessions without sentences are deleted along with their audio archive.
+    /// (An ADTS audio archive stays playable after an abnormal exit, so sessions with sentences keep their audio.)
     func closeUnfinishedSessions(audioDirectory: URL = AppPaths.sessions) throws {
         let orphanAudio = try writer.write { db -> [String] in
             let empty = "endedAt IS NULL AND NOT EXISTS (SELECT 1 FROM segments WHERE sessionId = sessions.id)"

@@ -80,14 +80,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         setupStatusItem()
         controller.bootstrap()
-        // Geliştirme: `open NotchSub.app --args --open` bölmeyi açık başlatır.
+        // Development: `open NotchSub.app --args --open` starts with the pane open.
         if CommandLine.arguments.contains("--open") { notch.expand() }
         if CommandLine.arguments.contains("--history") { historyWindow.show() }
         if CommandLine.arguments.contains("--llm") { llmServicesWindow.show() }
         if CommandLine.arguments.contains("--settings") { settingsWindow.show() }
     }
 
-    // MARK: - Menü çubuğu
+    // MARK: - Menu bar
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

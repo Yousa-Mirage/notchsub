@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""NotchSub arayüz çevirileri.
+"""NotchSub UI translations.
 
-Tek kaynak bu dosyadır: `python3 scripts/localizations.py` çalıştırınca
-Resources/Localization/<dil>.lproj/{Localizable,InfoPlist}.strings yeniden üretilir.
-Yeni dil eklemek için LANGS sözlüğüne KEYS ile aynı sırada bir liste ekleyin.
+This file is the single source: running `python3 scripts/localizations.py` regenerates
+Resources/Localization/<lang>.lproj/{Localizable,InfoPlist}.strings.
+To add a new language, add a list to the LANGS dict in the same order as KEYS.
 """
 from pathlib import Path
 
@@ -744,10 +744,10 @@ LANGS = {
     ],
 }
 
-# 按键名给出译文的追加字符串（新功能的字符串加在这里，不用改上面按位置对齐的列表）。
-# 某个语言没有译文时回退到英文，也就是键名本身。
+# Additional strings translated by key (add strings for new features here; no need to touch the position-aligned lists above).
+# When a language has no translation, it falls back to English, i.e. the key itself.
 EXTRA_STRINGS = {
-    # 阶段 1：指定显示器
+    # Stage 1: choosing the display
     "Display": {"zh-Hans": "显示器", "zh-Hant": "顯示器"},
     "Automatic": {"zh-Hans": "自动", "zh-Hant": "自動"},
     "Follow Mouse": {"zh-Hans": "跟随鼠标", "zh-Hant": "跟隨滑鼠"},
@@ -755,7 +755,7 @@ EXTRA_STRINGS = {
     "%@ (Not Connected)": {"zh-Hans": "%@（未连接）", "zh-Hant": "%@（未連線）"},
     "Unknown Display": {"zh-Hans": "未知显示器", "zh-Hant": "未知顯示器"},
     "Show On": {"zh-Hans": "显示在", "zh-Hant": "顯示於"},
-    # 阶段 2：会议记录
+    # Stage 2: meeting records
     "Meeting Records": {"zh-Hans": "会议记录", "zh-Hant": "會議記錄"},
     "Save meeting audio": {"zh-Hans": "保存会议音频", "zh-Hant": "儲存會議音訊"},
     "Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next session.": {
@@ -786,7 +786,7 @@ EXTRA_STRINGS = {
     "Stop listening before deleting this meeting.": {"zh-Hans": "请先停止收听，再删除这场会议。", "zh-Hant": "請先停止收聽，再刪除這場會議。"},
     "Auto": {"zh-Hans": "自动", "zh-Hant": "自動"},
     "Play from here": {"zh-Hans": "从这里播放", "zh-Hant": "從這裡播放"},
-    # 阶段 3：LLM
+    # Stage 3: LLM
     "This Mac does not support Apple Intelligence.": {"zh-Hans": "这台 Mac 不支持 Apple 智能。", "zh-Hant": "這台 Mac 不支援 Apple Intelligence。"},
     "Apple Intelligence is turned off in System Settings.": {"zh-Hans": "Apple 智能在系统设置中已关闭。", "zh-Hant": "Apple Intelligence 在系統設定中已關閉。"},
     "The on-device model is still downloading or preparing.": {"zh-Hans": "设备端模型仍在下载或准备中。", "zh-Hant": "裝置端模型仍在下載或準備中。"},
@@ -855,7 +855,7 @@ def escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
-# 阶段 4：模型管理（单独一个字典，和 EXTRA_STRINGS 一起输出）
+# Stage 4: model management (a separate dict, output together with EXTRA_STRINGS)
 MODEL_STRINGS = {
     "Manage Models…": {"zh-Hans": "管理模型…", "zh-Hant": "管理模型…"},
     "Not downloaded": {"zh-Hans": "未下载", "zh-Hant": "未下載"},

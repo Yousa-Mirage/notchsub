@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# design/make-icon.swift → Resources/AppIcon.icns ve landing page ikonları
+# design/make-icon.swift → Resources/AppIcon.icns and the landing page icons
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"

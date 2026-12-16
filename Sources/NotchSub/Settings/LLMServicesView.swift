@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// "LLM 服务"窗口：左边服务列表，右边编辑、测试连接。
+/// The "LLM Services" window: service list on the left, editing and connection testing on the right.
 struct LLMServicesView: View {
     @Bindable var model: LLMServicesModel
     let targetCode: String
@@ -208,7 +208,7 @@ private struct LLMProfileEditor: View {
         .onAppear {
             apiKey = model.apiKey(for: original)
             savedAPIKey = apiKey
-            // 本地服务列模型不花钱，打开时直接列出来。
+            // Listing models on a local service costs nothing, so list them as soon as it opens.
             if draft.kind == .openAICompatible, draft.isLocal { fetchModels() }
         }
         .confirmationDialog(L("Delete this service?"), isPresented: $confirmDelete) {
@@ -308,7 +308,7 @@ private struct TestResultView: View {
     }
 }
 
-/// "LLM 服务"窗口（关闭后保留，下次打开恢复原位）。
+/// The "LLM Services" window (kept after closing; reopens in its previous position).
 @MainActor
 final class LLMServicesWindowController {
     private var window: NSWindow?

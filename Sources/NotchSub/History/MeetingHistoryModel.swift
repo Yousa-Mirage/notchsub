@@ -4,8 +4,8 @@ import GRDB
 import Observation
 import UniformTypeIdentifiers
 
-/// 会议记录窗口的状态：会话列表（随检索词过滤）、选中会话的逐句记录、音频回放。
-/// 列表和逐句记录都用 `ValueObservation` 跟踪数据库，收听中的会议会实时更新。
+/// State of the meeting records window: the session list (filtered by the search term), the selected session's per-sentence records, and audio playback.
+/// Both the list and the per-sentence records track the database with `ValueObservation`, so a meeting being listened to updates live.
 @MainActor
 @Observable
 final class MeetingHistoryModel {
@@ -16,7 +16,7 @@ final class MeetingHistoryModel {
 
     let database: AppDatabase
     let audioDirectory: URL
-    /// 正在记录的会话（不能删除）。
+    /// The session currently being recorded (cannot be deleted).
     let activeSessionId: () -> UUID?
 
     var query = "" { didSet { if query != oldValue { observeSessions(debounce: true) } } }
@@ -58,7 +58,7 @@ final class MeetingHistoryModel {
         stopPlayback()
     }
 
-    // MARK: - 观察数据库
+    // MARK: - Observing the database
 
     private func observeSessions(debounce: Bool) {
         sessionsTask?.cancel()
@@ -107,7 +107,7 @@ final class MeetingHistoryModel {
         }
     }
 
-    // MARK: - 操作
+    // MARK: - Actions
 
     func isActive(_ session: MeetingSession) -> Bool {
         activeSessionId() == session.id
@@ -176,12 +176,12 @@ final class MeetingHistoryModel {
         }
     }
 
-    // MARK: - 回放
+    // MARK: - Playback
 
-    /// 从某一时刻开始播放会话音频。
+    /// Plays the session audio starting from a given time.
     ///
-    /// 不用 `AVAudioPlayer`：ADTS 没有索引，它按码率估算时长和跳转位置，长录音里会跳偏。
-    /// `AVAudioFile` 会扫描全部帧，按帧号定位是精确的。
+    /// Does not use `AVAudioPlayer`: ADTS has no index, so it estimates duration and seek positions from the bitrate, which drifts on long recordings.
+    /// `AVAudioFile` scans all frames, so seeking by frame number is exact.
     func play(_ session: MeetingSession, fromMs milliseconds: Int = 0) {
         guard let url = audioURL(for: session) else { return }
         stopPlayback()
@@ -215,7 +215,7 @@ final class MeetingHistoryModel {
     }
 
     func stopPlayback() {
-        // 先换令牌，停止时触发的完成回调就不会误停下一次播放。
+        // Swap the token first, so the completion callback fired by stopping does not wrongly stop the next playback.
         playbackToken &+= 1
         playbackEngine?.stop()
         playbackEngine = nil

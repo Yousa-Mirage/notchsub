@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Üst kenarı ekrana yapışık, üst köşeleri içbükey, alt köşeleri yuvarlak çentik şekli.
+/// Notch shape with its top edge flush to the screen, concave top corners, and rounded bottom corners.
 struct NotchShape: Shape {
     var earRadius: CGFloat
     var bottomRadius: CGFloat
@@ -57,7 +57,7 @@ struct NotchRootView: View {
                     .frame(width: size.width, height: size.height, alignment: .top)
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
 
-                // Açıkken çentiğin kendisine tıklamak bölmeyi kapatır.
+                // When open, clicking the notch itself closes the pane.
                 Color.clear
                     .frame(width: state.geometry.notchSize.width, height: state.geometry.notchSize.height)
                     .contentShape(Rectangle())
@@ -87,7 +87,7 @@ private struct ExpandedContent: View {
     }
 }
 
-// MARK: - Üst bar
+// MARK: - Top bar
 
 private struct HeaderBar: View {
     let store: SubtitleStore
@@ -110,7 +110,7 @@ private struct HeaderBar: View {
             }
             Spacer(minLength: 8)
             HStack(spacing: 4) {
-                // LLM 翻译：本地显示芯片图标，网络服务显示云图标（文字会发出这台 Mac）。
+                // LLM translation: local shows a chip icon, network services show a cloud icon (text leaves this Mac).
                 if let profile = store.llmProfile {
                     Image(systemName: profile.isLocal ? "cpu" : "cloud.fill")
                         .font(.system(size: 9, weight: .semibold))
@@ -195,7 +195,7 @@ private struct LevelMeter: View {
     }
 }
 
-// MARK: - Altyazılar
+// MARK: - Subtitles
 
 private struct SubtitleBody: View {
     let store: SubtitleStore

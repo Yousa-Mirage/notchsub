@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NotchSub
 
-/// 用假的 URLProtocol 拦截请求：按 host 区分各个测试（测试会并行运行），记录收到的请求。
+/// Intercepts requests with a fake URLProtocol: tests are told apart by host (they run in parallel), and the received requests are recorded.
 final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     struct Reply {
         var status = 200
@@ -13,7 +13,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) private static var replies: [String: Reply] = [:]
     nonisolated(unsafe) private static var requests: [String: [(URLRequest, Data?)]] = [:]
 
-    /// 返回一个只属于调用方的 host 和配置好的 session。
+    /// Returns a host that belongs only to the caller, and a configured session.
     static func session(reply: Reply) -> (host: String, session: URLSession) {
         let host = "stub-\(UUID().uuidString.lowercased()).test"
         lock.withLock { replies[host] = reply }
@@ -217,7 +217,7 @@ private let request = LLMRequest(
         #expect(payload["max_tokens"] as? Int == 200)
         #expect(payload["stream"] as? Bool == true)
         #expect((payload["output_config"] as? [String: String]) == ["effort": "low"])
-        // 2026-10-21 版本会拒绝 temperature，必须不发送。
+        // The 2026-10-21 version rejects temperature, so it must not be sent.
         #expect(payload["temperature"] == nil)
         #expect(payload["fallbacks"] == nil)
     }

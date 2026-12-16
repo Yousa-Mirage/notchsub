@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 会议记录窗口：左边会议列表（可检索），右边逐句原文/译文。
+/// Meeting records window: the meeting list (searchable) on the left, per-sentence source/translation on the right.
 struct MeetingHistoryView: View {
     @Bindable var model: MeetingHistoryModel
 
@@ -242,7 +242,7 @@ private struct LineRow: View {
     }
 }
 
-/// 会议记录窗口（首次打开时创建，关闭后保留，下次打开恢复原位）。
+/// Meeting records window (created on first open, kept after closing, restored in place on the next open).
 @MainActor
 final class MeetingHistoryWindowController {
     private var window: NSWindow?

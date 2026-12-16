@@ -34,7 +34,7 @@ import Testing
         let file = try AVAudioFile(forReading: url)
         #expect(file.fileFormat.sampleRate == 16000)
         #expect(file.fileFormat.channelCount == 1)
-        // ADTS 不记录编码器延迟，解码长度会多出不到 0.2 s。
+        // ADTS does not record the encoder delay, so the decoded length is less than 0.2 s longer.
         let seconds = Double(file.length) / file.fileFormat.sampleRate
         #expect(seconds >= 2.0 && seconds < 2.25)
     }
@@ -70,7 +70,7 @@ import Testing
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = try AppDatabase.inMemory()
-        // 模拟崩溃：编码器写了一部分，从未关闭文件，会话也没结束。
+        // Simulates a crash: the encoder wrote part of the audio, the file was never closed, and the session never ended.
         let url = directory.appendingPathComponent("crashed.aac")
         let writer = try SessionAudioWriter(url: url)
         for _ in 0 ..< 20 { writer.append(tone(seconds: 0.1)) }
@@ -82,7 +82,7 @@ import Testing
         }
         let orphan = directory.appendingPathComponent("orphan.aac")
         FileManager.default.createFile(atPath: orphan.path, contents: Data([0]))
-        // 等编码队列写完（不关闭）。
+        // Wait for the encoding queue to finish writing (without closing).
         await withCheckedContinuation { continuation in
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { continuation.resume() }
         }

@@ -1,24 +1,24 @@
 import AVFoundation
 import Foundation
 
-/// 把收听时的 16 kHz 单声道音频边录边编码成 AAC 存档。
+/// Encodes the 16 kHz mono audio captured while listening into an AAC archive as it is recorded.
 ///
-/// 用 ADTS（`.aac`）而不是 `.m4a`：m4a 要在关闭时写入索引，崩溃后整个文件读不出来；
-/// ADTS 每帧自带帧头，异常退出时已写入的部分仍能播放。
-/// 代价是解码出的音频比实际开头多约 0.13 s 的编码器延迟，回放会议时可以忽略。
+/// Uses ADTS (`.aac`) rather than `.m4a`: m4a writes its index on close, so after a crash the whole file is unreadable;
+/// ADTS carries a header on every frame, so the part already written stays playable after an abnormal exit.
+/// The cost is about 0.13 s of extra encoder delay at the start of the decoded audio, which is negligible when replaying a meeting.
 ///
-/// 编码在自己的串行队列上进行，不占用音频采集队列。可以在任意线程调用。
+/// Encoding runs on its own serial queue and does not occupy the audio capture queue. Can be called from any thread.
 final class SessionAudioWriter: @unchecked Sendable {
     static let fileExtension = "aac"
     static let bitRate = 32_000
 
     let url: URL
     private let queue = DispatchQueue(label: "notchsub.audio-archive", qos: .utility)
-    // 以下状态只在 `queue` 上访问。
+    // The state below is accessed only on `queue`.
     private var file: AVAudioFile?
     private var failed = false
 
-    /// 写入失败时调用一次（在编码队列上）。
+    /// Called once when a write fails (on the encoding queue).
     var onError: (@Sendable (String) -> Void)?
 
     init(url: URL, sampleRate: Double = SystemAudioCapture.targetSampleRate) throws {
@@ -56,7 +56,7 @@ final class SessionAudioWriter: @unchecked Sendable {
         }
     }
 
-    /// 写完排队的音频并关闭文件；`completion` 在编码队列上调用。
+    /// Finishes writing the queued audio and closes the file; `completion` is called on the encoding queue.
     func close(completion: (@Sendable () -> Void)? = nil) {
         queue.async { [self] in
             file?.close()
@@ -65,7 +65,7 @@ final class SessionAudioWriter: @unchecked Sendable {
         }
     }
 
-    /// 关闭并等待完成（测试和自测用）。
+    /// Closes and waits for completion (for tests and self-tests).
     func finish() async {
         await withCheckedContinuation { continuation in
             close { continuation.resume() }

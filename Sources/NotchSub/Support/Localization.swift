@@ -1,7 +1,7 @@
 import Foundation
 
-/// Arayüz metinleri. Anahtarlar İngilizcedir; çeviriler `Resources/Localization/<dil>.lproj` içindedir
-/// ve macOS'un sistem diline göre otomatik seçilir.
+/// UI strings. Keys are English; translations live in `Resources/Localization/<lang>.lproj`
+/// and are selected automatically based on the macOS system language.
 func L(_ key: String) -> String {
     NSLocalizedString(key, comment: "")
 }

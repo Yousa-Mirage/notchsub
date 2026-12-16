@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NotchSub
 
-/// 假的 provider：按用户消息的最后一行决定输出，记录收到的请求。
+/// A fake provider: decides its output from the last line of the user message, and records the requests it receives.
 private final class FakeProvider: LLMProvider, @unchecked Sendable {
     var delay: Duration = .zero
     var stopReason: String? = "end_turn"
@@ -82,7 +82,7 @@ private final class PartialLog: @unchecked Sendable {
         _ = await translate(translator, "Three.")
         _ = await translate(translator, "Four.")
         let last = try #require(provider.requests.last?.messages.first?.content)
-        // contextSize = 2：只带最近两句。
+        // contextSize = 2: only the two most recent sentences are included.
         #expect(last == """
             Earlier in the meeting (context only, do not translate again):
             - Two.
@@ -112,7 +112,7 @@ private final class PartialLog: @unchecked Sendable {
             group.addTask { try? await Task.sleep(for: .milliseconds(400)) }
         }
         #expect(log.values == ["<a>", "<b>", "<c>", "<d>"])
-        // 串行时每句都能看到前一句的译文。
+        // When run serially, each sentence can see the previous sentence's translation.
         let contexts = provider.requests.map { $0.messages[0].content }
         #expect(contexts[3].contains("→ <c>"))
     }

@@ -1,23 +1,23 @@
 import AppKit
 import SwiftUI
 
-/// Paneli konumlandırır, fareyi izler ve bölmeyi açıp kapatır.
+/// Positions the panel, tracks the mouse, and opens/closes the pane.
 @MainActor
 final class NotchWindowController {
     let state = NotchState()
     var onExpand: (() -> Void)?
     var onCollapse: (() -> Void)?
-    /// `true` döndüğü sürece dışarı tıklanınca bölme kapanmaz.
+    /// While this returns `true`, clicking outside does not close the pane.
     var shouldStayOpen: () -> Bool = { false }
-    /// 当前的显示模式（由 AppDelegate 接到设置上）。改了之后调用 `relayout()`。
+    /// The current display mode (wired to the settings by AppDelegate). Call `relayout()` after changing it.
     var displayMode: () -> DisplayMode = { .auto }
 
     private let panel = NotchPanel()
     private var timer: Timer?
     private var clickMonitor: Any?
-    /// 在线屏幕的缓存，每次布局时刷新；悬停检测每秒 30 次，不必每次都问 NSScreen。
+    /// Cache of online screens, refreshed on every layout; hover detection runs 30 times per second, so there is no need to ask NSScreen each time.
     private var displays: [DisplayInfo] = []
-    /// 面板当前所在屏的 UUID。
+    /// UUID of the screen the panel is currently on.
     private var currentDisplay: String?
     private var fontSize = 17.0
     private var showOriginal = true
@@ -46,14 +46,14 @@ final class NotchWindowController {
         layout()
     }
 
-    /// 显示模式改变后立即重新布局。
+    /// Re-lays out immediately after the display mode changes.
     func relayout() {
         layout()
     }
 
-    /// 按显示模式选屏并摆放面板。屏幕插拔、分辨率变化时也会调用：当前屏消失就换到回退屏，
-    /// 固定的屏接回来就移回去。
-    /// - Parameter followingMouse: `followMouse` 模式下改按鼠标位置选屏（展开时），否则留在当前屏。
+    /// Picks a screen for the display mode and places the panel. Also called when screens are plugged/unplugged or the resolution changes: if the current screen disappears, move to the fallback screen,
+    /// and move back once the fixed screen is reconnected.
+    /// - Parameter followingMouse: In `followMouse` mode, pick the screen by mouse position (when expanding); otherwise stay on the current screen.
     private func layout(followingMouse: Bool = false) {
         displays = DisplayInfo.connected()
         guard let display = DisplayResolver.resolve(
@@ -67,7 +67,7 @@ final class NotchWindowController {
         currentDisplay = display.uuid
         let geometry = NotchGeometry(display: display)
         if state.geometry != geometry { state.geometry = geometry }
-        // 展开尺寸取决于刘海尺寸，换屏后要重算。
+        // The expanded size depends on the notch size, so recompute after switching screens.
         state.expandedSize = NotchState.expandedSize(
             notch: geometry.notchSize, fontSize: fontSize, showOriginal: showOriginal
         )
@@ -79,16 +79,16 @@ final class NotchWindowController {
         )
     }
 
-    // MARK: - Fare takibi
+    // MARK: - Mouse tracking
 
     private func startTracking() {
-        // Tıklayarak açma: panel kapalıyken tıklamalar menü çubuğuna gider, global izleyici yakalar.
-        // (Fare tıklamalarını izlemek erişilebilirlik izni gerektirmez.)
+        // Click to open: while the panel is closed, clicks go to the menu bar, and the global monitor catches them.
+        // (Monitoring mouse clicks does not require accessibility permission.)
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
             MainActor.assumeIsolated { self?.handleClick(at: NSEvent.mouseLocation) }
         }
 
-        // Üzerine gelince çentiği hafifçe büyüt: tıklanabilir olduğunu belli et.
+        // Slightly enlarge the notch on hover to show that it is clickable.
         timer?.invalidate()
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateHover() }
@@ -97,7 +97,7 @@ final class NotchWindowController {
         self.timer = timer
     }
 
-    /// `followMouse` 模式下每块屏的刘海位置都是热区：返回热区包含该点的屏。其他模式只有当前屏有热区。
+    /// In `followMouse` mode the notch position on every screen is a hot zone: returns the screen whose hot zone contains the point. In other modes only the current screen has a hot zone.
     private func otherHotZoneDisplay(at point: CGPoint) -> DisplayInfo? {
         guard displayMode() == .followMouse else { return nil }
         return displays.first { $0.uuid != currentDisplay && NotchGeometry(display: $0).hotZoneContains(point) }
@@ -110,7 +110,7 @@ final class NotchWindowController {
             if state.geometry.hotZoneContains(mouse) {
                 hovering = true
             } else if let display = otherHotZoneDisplay(at: mouse) {
-                // 跟随鼠标：先把收起的刘海挪到这块屏上，悬停效果才看得见。
+                // Follow mouse: first move the collapsed notch to this screen so the hover effect is visible.
                 place(on: display)
                 hovering = true
             }
@@ -122,7 +122,7 @@ final class NotchWindowController {
         if !state.isExpanded {
             if state.geometry.hotZoneContains(point) || otherHotZoneDisplay(at: point) != nil { expand() }
         } else if let display = otherHotZoneDisplay(at: point) {
-            // 跟随鼠标：展开时点另一块屏的刘海，把面板挪过去。
+            // Follow mouse: when expanding, clicking the notch on another screen moves the panel there.
             place(on: display)
         } else if !panel.frame.contains(point), !shouldStayOpen() {
             collapse(userInitiated: false)

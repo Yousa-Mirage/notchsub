@@ -30,7 +30,7 @@ import WhisperKit
     @Test func flagsLowConfidenceAndRepetition() throws {
         #expect(try #require(clean("maybe words", noSpeech: 0.8, logprob: -1)).flags == [.lowConfidence])
         #expect(try #require(clean("la la la la", compression: 3)).flags == [.repetitive])
-        // 只有一项超阈值不算低置信度。
+        // Only one item over the threshold does not count as low confidence.
         #expect(try #require(clean("quiet but sure", noSpeech: 0.8, logprob: -0.2)).flags.isEmpty)
     }
 }

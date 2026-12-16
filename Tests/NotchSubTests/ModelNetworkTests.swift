@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import NotchSub
 
-/// 真实联网下载最小的模型到临时目录。默认跳过：`NOTCHSUB_NETWORK_TESTS=1 swift test --filter ModelNetworkTests`
-/// 可用 `NOTCHSUB_TEST_ENDPOINT=https://hf-mirror.com` 指定下载源。
+/// Downloads the smallest model over the real network into a temporary directory. Skipped by default: `NOTCHSUB_NETWORK_TESTS=1 swift test --filter ModelNetworkTests`
+/// Set the download source with `NOTCHSUB_TEST_ENDPOINT=https://hf-mirror.com`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["NOTCHSUB_NETWORK_TESTS"] == "1"), .serialized)
 struct ModelNetworkTests {
     private let variant = "openai_whisper-tiny"
@@ -25,7 +25,7 @@ struct ModelNetworkTests {
         defer { fake.remove() }
         let storage = fake.storage
 
-        // 先开始再取消：留下不完整的模型。
+        // Start, then cancel: leaves an incomplete model behind.
         let started = Progress()
         let task = Task {
             try await ModelHub.download(variant: variant, storage: storage, endpoint: endpoint) { progress in
@@ -37,7 +37,7 @@ struct ModelNetworkTests {
         _ = try? await task.value
         #expect(storage.completeFolder(for: variant) == nil)
 
-        // 继续下载到完成，分词器一起放进模型文件夹。
+        // Resume downloading to completion; the tokenizer is placed into the model folder as well.
         let folder = try await ModelHub.download(variant: variant, storage: storage, endpoint: endpoint) { _ in }
         #expect(folder.standardizedFileURL == storage.folder(for: variant).standardizedFileURL)
         #expect(storage.completeFolder(for: variant) != nil)

@@ -1,12 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// 模型管理页：已下载的模型、可下载的模型、下载源、导入和清理。在设置窗口里以表单（sheet）打开。
+/// Model management page: downloaded models, downloadable models, download endpoint, import, and cleanup. Opened as a sheet in the Settings window.
 struct ModelsSettingsView: View {
     @Bindable var settings: AppSettings
     let manager: ModelManager
     let store: SubtitleStore
-    /// 当前模型之前没加载成功（比如离线），在这里下载完成后用它重新加载。
+    /// If the current model failed to load earlier (e.g. offline), reload it after the download finishes here.
     var onModelChanged: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -47,7 +47,7 @@ struct ModelsSettingsView: View {
                 }
             }
         }
-        // 引擎自己下载完当前模型后，列表里的状态跟着更新（下载过程中不扫）。
+        // After the engine finishes downloading the current model itself, update the status in the list (not scanned while downloading).
         .onChange(of: store.engineState) { _, state in
             if case .downloading = state { return }
             manager.refresh()
@@ -81,7 +81,7 @@ struct ModelsSettingsView: View {
         }
     }
 
-    // MARK: - 分区
+    // MARK: - Sections
 
     private var overviewSection: some View {
         Section {
@@ -166,7 +166,7 @@ struct ModelsSettingsView: View {
         }
     }
 
-    // MARK: - 行
+    // MARK: - Rows
 
     private func row(_ variant: String, model: InstalledModel?) -> some View {
         let status = effectiveStatus(variant)
@@ -271,9 +271,9 @@ struct ModelsSettingsView: View {
         }
     }
 
-    // MARK: - 操作
+    // MARK: - Actions
 
-    /// 当前模型如果正由引擎自己下载（启动时发现没下载），也显示成下载中（这种下载不能在这里取消）。
+    /// If the current model is being downloaded by the engine itself (found not downloaded at launch), also show it as downloading (this download cannot be cancelled here).
     private func effectiveStatus(_ variant: String) -> ModelManager.Status {
         if variant == settings.modelVariant, !manager.isDownloading(variant),
            case let .downloading(fraction) = store.engineState {

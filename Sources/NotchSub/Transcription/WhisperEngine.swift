@@ -9,15 +9,15 @@ enum EngineState: Equatable {
     case failed(String)
 }
 
-/// WhisperKit sarmalayıcısı: modeli indirir, yükler ve ses parçalarını yazıya döker.
+/// WhisperKit wrapper: downloads and loads the model and transcribes audio chunks.
 final class WhisperEngine: @unchecked Sendable {
     private var whisper: WhisperKit?
     private(set) var loadedVariant: String?
 
-    /// 推理耗时统计，供 `--selftest` 计算实时率和引擎占用率。
+    /// Inference timing statistics, used by `--selftest` to compute the real-time factor and engine utilization.
     struct Stats: Sendable {
         var calls = 0
-        /// 送进模型的音频总时长（滑动窗口会重复计算同一段音频）。
+        /// Total duration of audio fed to the model (the sliding window counts the same audio repeatedly).
         var audioSeconds: Double = 0
         var computeSeconds: Double = 0
     }
@@ -34,7 +34,7 @@ final class WhisperEngine: @unchecked Sendable {
         return base
     }()
 
-    /// - Parameter endpoint: Hugging Face 下载源（可以是镜像），本地没有模型时从这里下载。
+    /// - Parameter endpoint: Hugging Face download source (may be a mirror), used to download the model when it is not available locally.
     func load(
         variant: String,
         endpoint: String = ModelHub.defaultEndpoint,
@@ -45,11 +45,11 @@ final class WhisperEngine: @unchecked Sendable {
         do {
             let folder: URL
             let storage = ModelStorage(base: Self.modelsBase)
-            // Daha önce indirilmiş model klasörü (çevrimdışı açılış için ağa gitmeden kullanılır).
-            // 判断规则和模型管理共用 `ModelStorage`：下载中断留下的不完整模型不算。
+            // Previously downloaded model folder (used without touching the network so the app can start offline).
+            // The rule is shared with model management via `ModelStorage`: an incomplete model left by an interrupted download does not count.
             if let local = storage.completeFolder(for: variant) {
                 folder = local
-                // 用镜像时，WhisperKit 自己下载分词器会绕过镜像，先用镜像把它放进模型文件夹。
+                // With a mirror, WhisperKit downloading the tokenizer itself would bypass the mirror, so first put it into the model folder via the mirror.
                 if endpoint != ModelHub.defaultEndpoint {
                     await ModelHub.prefetchTokenizer(into: local, variant: variant, endpoint: endpoint)
                 }
@@ -81,7 +81,7 @@ final class WhisperEngine: @unchecked Sendable {
         var language: String?
     }
 
-    /// - Parameter language: Whisper dil kodu; `nil` ise dil otomatik algılanır.
+    /// - Parameter language: Whisper language code; if `nil`, the language is auto-detected.
     func transcribe(_ samples: [Float], language: String?) async throws -> Output {
         guard let whisper else { return Output(segments: [], language: nil) }
         let options = DecodingOptions(

@@ -1,30 +1,30 @@
 import Foundation
 import os
 
-/// 用 LLM 翻译已确认的句子。
+/// Translates confirmed sentences with an LLM.
 ///
-/// - 上下文：每句附带最近几句原文和译文，改善代词、术语的一致性（这是相对 Apple 翻译的主要优势）。
-/// - 顺序：按提交顺序开始，最多 `maxConcurrency` 个同时在途；前一句的译文好了才会进入后一句的上下文。
-/// - 流式：边生成边回调，刘海里的译文逐步更新。
-/// - 超时：整句超过 `timeout` 就失败，由调用方回退到 Apple 翻译。
-/// - 缓存：同一句原文、同样的上下文直接复用结果。
+/// - Context: each sentence carries the last few source sentences and translations, improving consistency of pronouns and terminology (the main advantage over Apple translation).
+/// - Order: requests start in submission order, with at most `maxConcurrency` in flight; a sentence's translation must finish before it enters the context of the next one.
+/// - Streaming: callbacks fire as text is generated, so the translation in the notch updates progressively.
+/// - Timeout: a sentence fails if it exceeds `timeout`; the caller then falls back to Apple translation.
+/// - Cache: the same source sentence with the same context reuses the previous result.
 ///
-/// `submit` 应在同一线程按句子顺序调用（`AppController` 在主线程调用）；回调在任意线程。
+/// `submit` must be called on a single thread in sentence order (`AppController` calls it on the main thread); callbacks arrive on arbitrary threads.
 final class LLMTranslator: @unchecked Sendable {
     struct Settings: Sendable {
-        /// 引擎 id，写进 `translations.engine`，例如 `llm:<profile id>`。
+        /// Engine id, written to `translations.engine`, e.g. `llm:<profile id>`.
         var engineID: String
         var model: String
-        /// 目标语言代码（写进数据库）和英文名（写进提示词）。
+        /// Target language code (written to the database) and English name (written into the prompt).
         var targetCode: String
         var targetName: String
-        /// 说话语言的英文名；自动识别时为 `nil`。
+        /// English name of the spoken language; `nil` when auto-detected.
         var sourceName: String?
         var maxConcurrency = 2
         var timeout: Duration = .seconds(10)
         var contextSize = 4
         var temperature: Double? = 0.3
-        /// 启用的术语。每次请求只放进在当前句或上下文里出现过的那些。
+        /// Enabled glossary terms. Each request includes only those that appear in the current sentence or its context.
         var glossary: [GlossaryEntry] = []
     }
 
@@ -54,7 +54,7 @@ final class LLMTranslator: @unchecked Sendable {
 
     private static let cacheLimit = 300
 
-    /// 已提交句子的原文和（完成后的）译文，作为后续句子的上下文。
+    /// Source text and (once finished) translation of submitted sentences, used as context for later sentences.
     private final class Entry: @unchecked Sendable {
         let original: String
         var translation: String?
@@ -102,7 +102,7 @@ final class LLMTranslator: @unchecked Sendable {
             next.completion(result)
             startNext()
         }
-        // 并发上限大于 1 时，一次可以启动多个。
+        // With a concurrency limit above 1, several can be started at once.
         startNext()
     }
 
@@ -158,7 +158,7 @@ final class LLMTranslator: @unchecked Sendable {
         }
     }
 
-    // MARK: - 提示词（纯函数，便于测试）
+    // MARK: - Prompt (pure functions, easy to test)
 
     static func systemPrompt(settings: Settings, glossary: [GlossaryEntry]? = nil) -> String {
         let glossary = glossary ?? settings.glossary
@@ -189,7 +189,7 @@ final class LLMTranslator: @unchecked Sendable {
         return message
     }
 
-    /// 在当前句或上下文原文里出现（不区分大小写）的术语。
+    /// Glossary terms that appear (case-insensitively) in the current sentence or the context source text.
     static func relevantGlossary(_ glossary: [GlossaryEntry], text: String, context: [(String, String?)]) -> [GlossaryEntry] {
         guard !glossary.isEmpty else { return [] }
         let haystack = ([text] + context.map(\.0)).joined(separator: "\n")
@@ -200,14 +200,14 @@ final class LLMTranslator: @unchecked Sendable {
         LLMRequest(
             system: systemPrompt(settings: settings, glossary: relevantGlossary(settings.glossary, text: text, context: context)),
             messages: [LLMMessage(role: .user, content: userMessage(text: text, context: context))],
-            // 推理模型（以及总是先思考的 Claude）需要额外的输出空间。
+            // Reasoning models (and Claude, which always thinks first) need extra output space.
             maxOutputTokens: 1024,
             temperature: settings.temperature
         )
     }
 
-    /// 去掉推理模型的 `<think>…</think>`、首尾空白和包裹整句的引号。
-    /// 流式过程中（`final == false`）思考还没结束时返回空串，避免把思考内容显示出来。
+    /// Strips a reasoning model's `<think>…</think>`, leading/trailing whitespace, and quotes wrapping the whole sentence.
+    /// While streaming (`final == false`), returns an empty string if thinking has not finished, so the thinking text is never shown.
     static func clean(_ raw: String, final: Bool) -> String {
         var text = raw
         while let open = text.range(of: "<think>") {
@@ -222,7 +222,7 @@ final class LLMTranslator: @unchecked Sendable {
         let pairs: [(Character, Character)] = [("\"", "\""), ("“", "”"), ("「", "」"), ("『", "』"), ("'", "'")]
         for (open, close) in pairs where text.count >= 2 && text.first == open && text.last == close {
             let inner = text.dropFirst().dropLast()
-            // 只去掉包裹整句的那一对，句中还有同样的引号时保留。
+            // Strip only the pair wrapping the whole sentence; keep identical quotes inside the sentence.
             if !inner.contains(open) && !inner.contains(close) {
                 text = String(inner).trimmingCharacters(in: .whitespacesAndNewlines)
             }
@@ -236,7 +236,7 @@ final class LLMTranslator: @unchecked Sendable {
             .joined(separator: "\u{2}")
     }
 
-    /// 语言代码的英文名，用在提示词里（`zh-Hans` → "Chinese (Simplified)"）。
+    /// English name of a language code, used in the prompt (`zh-Hans` → "Chinese (Simplified)").
     static func englishName(for code: String) -> String {
         Locale(identifier: "en").localizedString(forIdentifier: code) ?? code
     }

@@ -15,17 +15,17 @@ enum AudioCaptureError: LocalizedError {
     }
 }
 
-/// Mikrofonu değil, yalnızca bilgisayarın çaldığı sesi (tüm uygulamalar) yakalar.
-/// Core Audio Process Tap (macOS 14.2+) + özel bir aggregate device kullanır.
-/// Çıkış: 16 kHz mono Float32 örnekler (Whisper'ın beklediği biçim).
+/// Captures only the sound the computer plays (all apps), not the microphone.
+/// Uses a Core Audio Process Tap (macOS 14.2+) plus a private aggregate device.
+/// Output: 16 kHz mono Float32 samples (the format Whisper expects).
 final class SystemAudioCapture: @unchecked Sendable {
     static let targetSampleRate: Double = 16_000
 
-    /// Ses işleme kuyruğunda çağrılır.
+    /// Called on the audio processing queue.
     var onSamples: (([Float]) -> Void)?
-    /// RMS seviyesi (0...1), ses işleme kuyruğunda çağrılır.
+    /// RMS level (0...1), called on the audio processing queue.
     var onLevel: ((Float) -> Void)?
-    /// Varsayılan çıkış aygıtı değişince (ör. kulaklık takıldı) çağrılır.
+    /// Called when the default output device changes (e.g. headphones plugged in).
     var onDefaultOutputChanged: (() -> Void)?
 
     private let queue = DispatchQueue(label: "notchsub.audio", qos: .userInteractive)
@@ -84,7 +84,7 @@ final class SystemAudioCapture: @unchecked Sendable {
     }
 
     private func createTapAndAggregate() throws {
-        // Tüm sistem sesini yakala (hiçbir süreci hariç tutma). Mikrofon dahil değildir.
+        // Capture all system audio (exclude no process). The microphone is not included.
         let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
         description.uuid = UUID()
         description.name = "NotchSub System Audio"
@@ -157,7 +157,7 @@ final class SystemAudioCapture: @unchecked Sendable {
         else { return }
         mono.frameLength = AVAudioFrameCount(frames)
 
-        // Kanalları tek kanala indir.
+        // Downmix the channels to mono.
         let channelCount = Int(sourceFormat.channelCount)
         let out = mono.floatChannelData![0]
         let scale = 1 / Float(channelCount)
@@ -182,7 +182,7 @@ final class SystemAudioCapture: @unchecked Sendable {
         }
         onLevel?(sqrt(sumSquares / Float(frames)))
 
-        // 16 kHz'e dönüştür.
+        // Convert to 16 kHz.
         let ratio = outputFormat.sampleRate / monoFormat.sampleRate
         let capacity = AVAudioFrameCount(Double(frames) * ratio) + 64
         guard let converted = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity) else { return }

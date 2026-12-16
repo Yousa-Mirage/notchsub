@@ -1,20 +1,20 @@
 import Foundation
 import WhisperKit
 
-/// 开发工具：`NotchSub --selftest <音频文件> [选项]`
+/// Development tool: `NotchSub --selftest <audio file> [options]`
 ///
-/// 按实时速度把音频文件送进流式转写，打印临时（~）和确认（✓）结果，最后输出延迟和推理统计。
-/// 不经过扬声器，也不需要录音权限。
+/// Feeds the audio file into streaming transcription at real-time speed, prints tentative (~) and confirmed (✓) results, and finally outputs latency and inference statistics.
+/// Bypasses the speakers and needs no recording permission.
 enum SelfTest {
     struct Options {
         var path: String
         var variant = ModelOption.default.variant
-        /// Whisper 语言代码；`nil` 表示自动识别。
+        /// Whisper language code; `nil` means auto-detect.
         var language: String? = "en"
-        /// 送入速度倍数。1 为实时；大于 1 可以快速试跑，但延迟数字不再代表真实情况。
+        /// Feed speed multiplier. 1 is real time; above 1 allows a quick trial run, but the latency numbers no longer reflect reality.
         var speed: Double = 1
         var outPath: String?
-        /// 把结果写进这个 SQLite 数据库（用来验证落库流程）。
+        /// Write results into this SQLite database (to verify the persistence flow).
         var databasePath: String?
 
         static let usage = """
@@ -27,12 +27,12 @@ enum SelfTest {
         兼容旧写法：NotchSub --selftest <音频文件> <模型变体>
         """
 
-        /// 解析 `--selftest` 之后的参数。
+        /// Parses the arguments after `--selftest`.
         static func parse(_ args: [String]) -> Options? {
             guard let path = args.first, !path.hasPrefix("--") else { return nil }
             var options = Options(path: path)
             var rest = args.dropFirst()
-            // 旧写法：第二个位置参数是模型变体。
+            // Old form: the second positional argument is the model variant.
             if let first = rest.first, !first.hasPrefix("--") {
                 options.variant = first
                 rest = rest.dropFirst()
@@ -56,7 +56,7 @@ enum SelfTest {
 
     private struct Record {
         var segment: TranscriptSegment
-        /// 从开始送入音频算起的确认时刻（秒）。
+        /// Confirmation time (seconds) measured from when audio feeding started.
         var confirmedAt: Double
     }
 
@@ -71,7 +71,7 @@ enum SelfTest {
         let engine = WhisperEngine()
         let clock = ContinuousClock()
         let loadStart = clock.now
-        // 和应用共用设置里的下载源（镜像）。
+        // Share the download endpoint (mirror) from the app's settings.
         let endpoint = ModelHub.endpoint(from: UserDefaults.standard.string(forKey: "modelEndpoint") ?? "")
         await engine.load(variant: options.variant, endpoint: endpoint) { state in print("[engine]", state) }
         let loadSeconds = seconds(loadStart.duration(to: clock.now))
@@ -136,7 +136,7 @@ enum SelfTest {
         let language = options.language
         let task = Task.detached { await transcriber.run(language: language, events: events) }
 
-        // 模拟实时采集：每段音频在"播放完"之后才进入缓冲区。最后补 2 秒静音，让最后一句正常收尾。
+        // Simulate live capture: each audio chunk enters the buffer only after it has "finished playing". Pad with 2 seconds of silence at the end so the last sentence wraps up normally.
         let silence = [Float](repeating: 0, count: Int(2 * sampleRate))
         let stream = samples + silence
         var fed = 0
@@ -155,7 +155,7 @@ enum SelfTest {
         recorder?.end()
         await recorder?.flush()
 
-        // 句尾音频到达缓冲区的时刻 → 确认时刻
+        // Time the end-of-sentence audio reaches the buffer → confirmation time
         let records = log.records
         let latencies = records.map { record -> Double in
             let end = min(max(record.segment.end, 0), audioSeconds)

@@ -1,11 +1,11 @@
 import Foundation
 
-/// Anthropic Messages API（Claude）。Swift 没有官方 SDK，直接用 HTTP 请求。
+/// Anthropic Messages API (Claude). Swift has no official SDK, so it uses direct HTTP requests.
 ///
-/// - API 版本 `2026-10-21`：这个版本不接受 `temperature`，所以从不发送。
-/// - `effort`：翻译这类短任务用 `low` 压延迟。
-/// - 拒答：`stop_reason: "refusal"` 原样上报，由调用方回退（翻译回退到 Apple 翻译）。
-///   开启 `serverSideFallback` 时，服务端会先自动换模型重试（beta，只有 Anthropic 官方 API 支持）。
+/// - API version `2026-10-21`: this version does not accept `temperature`, so it is never sent.
+/// - `effort`: short tasks such as translation use `low` to cut latency.
+/// - Refusal: `stop_reason: "refusal"` is reported as is, and the caller falls back (translation falls back to Apple translation).
+///   With `serverSideFallback` on, the server first retries with another model (beta, supported only by the official Anthropic API).
 struct AnthropicProvider: LLMProvider {
     static let apiVersion = "2026-10-21"
     static let fallbackBeta = "server-side-fallback-2026-07-01"
@@ -86,7 +86,7 @@ struct AnthropicProvider: LLMProvider {
             case "message_start":
                 state.inputTokens = event.message?.usage?.input_tokens
             case "content_block_delta":
-                // 只取正文；思考内容（`thinking_delta`）不输出。
+                // Take only the body text; thinking content (`thinking_delta`) is not emitted.
                 if event.delta?.type == "text_delta", let text = event.delta?.text, !text.isEmpty {
                     continuation.yield(.delta(text))
                 }
@@ -99,7 +99,7 @@ struct AnthropicProvider: LLMProvider {
             case "error":
                 throw LLMError.http(status: 200, message: event.error?.message ?? "未知错误")
             default:
-                break // ping、content_block_start/stop 等
+                break // ping, content_block_start/stop, etc.
             }
             return true
         } endOfStream: { continuation in

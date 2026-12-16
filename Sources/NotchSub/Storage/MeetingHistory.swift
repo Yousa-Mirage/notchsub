@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// 会议列表的一行：会话本身 + 句子数 + 第一句（预览用）。
+/// One row of the meeting list: the session itself + sentence count + first sentence (for preview).
 struct SessionSummary: Identifiable, Equatable, Sendable, FetchableRecord {
     var session: MeetingSession
     var segmentCount: Int
@@ -16,7 +16,7 @@ struct SessionSummary: Identifiable, Equatable, Sendable, FetchableRecord {
     }
 }
 
-/// 会议记录里的一句：原文 + 最新的一份译文。
+/// One sentence in a meeting record: the source text + its latest translation.
 struct TranscriptLine: Identifiable, Equatable, Sendable {
     var segment: SegmentRecord
     var translation: TranslationRecord?
@@ -24,14 +24,14 @@ struct TranscriptLine: Identifiable, Equatable, Sendable {
     var id: UUID { segment.id }
 }
 
-/// 检索结果：命中的会话和句子。
+/// A search result: the matching session and sentence.
 struct SearchHits: Equatable, Sendable {
     var sessionIds: Set<UUID> = []
     var segmentIds: Set<UUID> = []
 }
 
 extension AppDatabase {
-    /// 所有会话，新的在前。`only` 不为 `nil` 时只返回其中的会话。
+    /// All sessions, newest first. When `only` is not `nil`, returns only those sessions.
     static func sessionSummaries(_ db: Database, only ids: Set<UUID>? = nil) throws -> [SessionSummary] {
         var sql = """
             SELECT sessions.*,
@@ -50,7 +50,7 @@ extension AppDatabase {
         return try SessionSummary.fetchAll(db, sql: sql, arguments: arguments)
     }
 
-    /// 一场会议的全部句子（按时间），每句带最新的一份译文。
+    /// All sentences of a meeting (in time order), each with its latest translation.
     static func transcript(_ db: Database, sessionId: UUID) throws -> [TranscriptLine] {
         let segments = try SegmentRecord
             .filter(Column("sessionId") == sessionId.uuidString)
@@ -67,14 +67,14 @@ extension AppDatabase {
         return segments.map { TranscriptLine(segment: $0, translation: latest[$0.id]) }
     }
 
-    /// 在原文和译文里检索。不少于 3 个字符用 FTS5（trigram），更短的用 LIKE。
-    /// 空检索词返回 `nil`（不过滤）。
+    /// Searches source text and translations. Terms of at least 3 characters use FTS5 (trigram); shorter ones use LIKE.
+    /// An empty search term returns `nil` (no filtering).
     static func search(_ db: Database, _ query: String) throws -> SearchHits? {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return nil }
         let rows: [Row]
         if term.unicodeScalars.count >= 3 {
-            // 整个检索词作为一个 FTS5 字符串（双引号内的双引号要写两遍），按子串匹配。
+            // The whole search term becomes one FTS5 string (double quotes inside double quotes must be doubled), matched as a substring.
             let pattern = "\"" + term.replacingOccurrences(of: "\"", with: "\"\"") + "\""
             rows = try Row.fetchAll(db, sql: """
                 SELECT segments.id, segments.sessionId FROM segments
@@ -108,7 +108,7 @@ extension AppDatabase {
         return hits
     }
 
-    /// 删除会话（句子、译文级联删除）及其音频存档。
+    /// Deletes a session (its sentences and translations cascade) and its audio archive.
     func deleteSession(_ session: MeetingSession, audioDirectory: URL = AppPaths.sessions) throws {
         _ = try writer.write { try session.delete($0) }
         if let name = session.audioPath {
@@ -124,8 +124,8 @@ extension AppDatabase {
         }
     }
 
-    /// 把整个数据库备份成一个独立的 SQLite 文件（`VACUUM INTO`，不影响正在进行的记录）。
-    /// 目标文件已存在时先删除（保存面板已经确认过覆盖）。
+    /// Backs up the whole database into a standalone SQLite file (`VACUUM INTO`; does not affect an ongoing recording).
+    /// An existing target file is deleted first (the save panel has already confirmed the overwrite).
     func backup(to url: URL) throws {
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
@@ -134,7 +134,7 @@ extension AppDatabase {
     }
 }
 
-/// 把会议记录导出成 Markdown 或 SRT 字幕。被标记的句子（疑似幻觉等）默认不导出。
+/// Exports a meeting record as Markdown or SRT subtitles. Flagged sentences (suspected hallucinations, etc.) are not exported by default.
 enum TranscriptExporter {
     static func markdown(
         session: MeetingSession,
@@ -181,7 +181,7 @@ enum TranscriptExporter {
         return dateText(session.startedAt, timeZone: timeZone)
     }
 
-    /// 适合做文件名的默认名称，例如 `2026-12-17 14-05`。
+    /// A default name suitable for a file name, for example `2026-12-17 14-05`.
     static func fileName(for session: MeetingSession, timeZone: TimeZone = .current) -> String {
         if let title = session.title, !title.isEmpty {
             return title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
@@ -193,7 +193,7 @@ enum TranscriptExporter {
         return formatter.string(from: session.startedAt)
     }
 
-    /// `mm:ss`，超过一小时或 `withHours` 时为 `h:mm:ss`。
+    /// `mm:ss`, or `h:mm:ss` beyond one hour or when `withHours` is set.
     static func clock(_ milliseconds: Int, withHours: Bool) -> String {
         let total = max(0, milliseconds) / 1000
         let (h, m, s) = (total / 3600, total / 60 % 60, total % 60)

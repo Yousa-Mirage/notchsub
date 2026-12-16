@@ -1,11 +1,11 @@
 import Foundation
 import FoundationModels
 
-/// 系统自带的设备端模型（Apple Intelligence）。零配置、完全离线，上下文较小，适合逐句翻译。
+/// The built-in on-device system model (Apple Intelligence). Zero configuration, fully offline, small context; suited to sentence-by-sentence translation.
 struct AppleOnDeviceProvider: LLMProvider {
     static let modelID = "apple-on-device"
 
-    /// 不可用时返回原因，可用时返回 `nil`。
+    /// Returns the reason if unavailable, `nil` if available.
     static var unavailableReason: String? {
         switch SystemLanguageModel.default.availability {
         case .available:
@@ -25,7 +25,7 @@ struct AppleOnDeviceProvider: LLMProvider {
         return [LLMModelInfo(id: Self.modelID, displayName: "Apple Intelligence")]
     }
 
-    /// 设备端模型没有多轮消息接口：把之前的消息并入同一段提示词。
+    /// The on-device model has no multi-turn message interface: earlier messages are merged into a single prompt.
     static func prompt(for messages: [LLMMessage]) -> String {
         guard messages.count > 1 else { return messages.first?.content ?? "" }
         return messages.map { "\($0.role == .user ? "User" : "Assistant"): \($0.content)" }.joined(separator: "\n\n")
@@ -38,7 +38,7 @@ struct AppleOnDeviceProvider: LLMProvider {
                     if let reason = Self.unavailableReason { throw LLMError.unavailable(reason) }
                     let session = LanguageModelSession(instructions: request.system.isEmpty ? nil : request.system)
                     let options = GenerationOptions(temperature: request.temperature, maximumResponseTokens: request.maxOutputTokens)
-                    // 快照是累积的全文，这里换算成增量。
+                    // Snapshots are cumulative full text; convert them to increments here.
                     var emitted = ""
                     for try await snapshot in session.streamResponse(to: Self.prompt(for: request.messages), options: options) {
                         let text = snapshot.content

@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// 术语表里的一条：固定译法。
+/// One glossary entry: a fixed translation.
 struct GlossaryTerm: Codable, Identifiable, Sendable, Equatable, FetchableRecord, PersistableRecord, UppercaseUUIDRecord {
     static let databaseTableName = "glossary_terms"
 
@@ -31,7 +31,7 @@ extension AppDatabase {
         }
     }
 
-    /// 用编辑后的列表整体替换术语表。原文或译文为空的行丢弃，首尾空白去掉。
+    /// Replaces the whole glossary with the edited list. Rows with an empty source or target are dropped, and leading/trailing whitespace is trimmed.
     func replaceGlossary(with terms: [GlossaryTerm]) throws {
         try writer.write { db in
             try GlossaryTerm.deleteAll(db)

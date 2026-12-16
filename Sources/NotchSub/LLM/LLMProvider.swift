@@ -1,36 +1,36 @@
 import Foundation
 
-/// 通用 LLM 接口。翻译、摘要等调用方只依赖这个协议，不关心是哪家的模型、本地还是网络。
+/// Generic LLM interface. Callers such as translation and summarization depend only on this protocol, regardless of whose model it is or whether it is local or remote.
 protocol LLMProvider: Sendable {
-    /// 列出可用模型（用于设置页的下拉选择和"测试连接"）。
+    /// Lists available models (used for the dropdown in Settings and "Test connection").
     func listModels() async throws -> [LLMModelInfo]
-    /// 流式生成。取消迭代（或取消所在的 Task）会中止请求。
+    /// Streaming generation. Cancelling the iteration (or the enclosing Task) aborts the request.
     func stream(_ request: LLMRequest) -> AsyncThrowingStream<LLMEvent, Error>
 }
 
-/// 接入方式。
+/// Integration type.
 enum LLMProviderKind: String, Codable, Sendable, CaseIterable {
-    /// `POST {baseURL}/chat/completions`：Ollama、LM Studio、llama.cpp、vLLM、OpenAI、DeepSeek、OpenRouter……
+    /// `POST {baseURL}/chat/completions`: Ollama, LM Studio, llama.cpp, vLLM, OpenAI, DeepSeek, OpenRouter...
     case openAICompatible
-    /// Anthropic Messages API（Claude），直接用 HTTP 请求。
+    /// Anthropic Messages API (Claude), via direct HTTP requests.
     case anthropic
-    /// 系统自带的设备端模型（FoundationModels，需开启 Apple Intelligence）。
+    /// The built-in on-device system model (FoundationModels; requires Apple Intelligence to be enabled).
     case appleOnDevice
 }
 
-/// 调用一个 provider 所需的全部配置（来自 LLM profile，密钥从钥匙串取出后填入）。
+/// All configuration needed to call a provider (from an LLM profile; the key is read from the keychain and filled in).
 struct LLMConfiguration: Sendable, Equatable {
     var kind: LLMProviderKind
     var baseURL: URL?
     var model: String
     var apiKey: String?
-    /// 额外请求头（例如 OpenRouter 的 `HTTP-Referer`、自建代理的鉴权头）。
+    /// Extra request headers (e.g. OpenRouter's `HTTP-Referer`, auth headers for self-hosted proxies).
     var headers: [String: String] = [:]
-    /// 两次收到数据之间允许的最长间隔。
+    /// Maximum allowed interval between two chunks of received data.
     var timeout: TimeInterval = 30
-    /// Anthropic：`output_config.effort`（`low`…`max`），`nil` 表示不发送。
+    /// Anthropic: `output_config.effort` (`low`…`max`); `nil` means do not send it.
     var effort: String?
-    /// Anthropic：遇到拒答时由服务端自动换模型重试（`fallbacks: "default"`，beta）。
+    /// Anthropic: on refusal, the server automatically retries with another model (`fallbacks: "default"`, beta).
     var serverSideFallback = false
 }
 
@@ -44,7 +44,7 @@ struct LLMRequest: Sendable, Equatable {
     var system: String
     var messages: [LLMMessage]
     var maxOutputTokens: Int
-    /// 部分提供方不接受（Anthropic 的 2026-10-21 版本会直接报错），由适配器决定是否发送。
+    /// Some providers do not accept it (Anthropic's 2026-10-21 version errors out outright), so the adapter decides whether to send it.
     var temperature: Double?
 }
 
@@ -64,11 +64,11 @@ struct LLMModelInfo: Sendable, Equatable, Identifiable {
 }
 
 enum LLMError: LocalizedError, Equatable {
-    /// 服务端返回了非 2xx 状态码。
+    /// The server returned a non-2xx status code.
     case http(status: Int, message: String)
-    /// 模型拒绝回答（Anthropic 的 `stop_reason: "refusal"`、Apple 的安全限制等）。
+    /// The model refused to answer (Anthropic's `stop_reason: "refusal"`, Apple's safety restrictions, etc.).
     case refused(String?)
-    /// 设备端模型不可用（未开启 Apple Intelligence、设备不支持、模型未就绪）。
+    /// The on-device model is unavailable (Apple Intelligence not enabled, device unsupported, model not ready).
     case unavailable(String)
     case invalidConfiguration(String)
     case invalidResponse(String)
@@ -87,7 +87,7 @@ enum LLMError: LocalizedError, Equatable {
 }
 
 extension LLMProvider {
-    /// 等待完整输出。遇到拒答时抛出 `LLMError.refused`。
+    /// Waits for the complete output. Throws `LLMError.refused` on refusal.
     func complete(_ request: LLMRequest) async throws -> String {
         var text = ""
         for try await event in stream(request) {

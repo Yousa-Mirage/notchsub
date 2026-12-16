@@ -1,4 +1,4 @@
-// Uygulama ikonunu çizer: swift design/make-icon.swift <çıktı.png>
+// Draws the app icon: swift design/make-icon.swift <output.png>
 import AppKit
 
 let size: CGFloat = 1024
@@ -19,17 +19,17 @@ func capsule(_ rect: CGRect) -> CGPath {
     CGPath(roundedRect: rect, cornerWidth: rect.height / 2, cornerHeight: rect.height / 2, transform: nil)
 }
 
-// macOS ikon ızgarası: 824 pt gövde, 100 pt kenar boşluğu.
+// macOS icon grid: 824 pt body, 100 pt margin.
 let body = CGRect(x: 100, y: 100, width: 824, height: 824)
 let squircle = CGPath(roundedRect: body, cornerWidth: 185, cornerHeight: 185, transform: nil)
 
-// Gölge
+// Shadow
 ctx.saveGState()
 ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: color(0x000000, 0.35))
 ctx.addPath(squircle); ctx.setFillColor(color(0x000000)); ctx.fillPath()
 ctx.restoreGState()
 
-// Arka plan degradesi
+// Background gradient
 ctx.saveGState()
 ctx.addPath(squircle); ctx.clip()
 let bg = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
@@ -37,13 +37,13 @@ let bg = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
                     locations: [0, 0.5, 1])!
 ctx.drawLinearGradient(bg, start: CGPoint(x: 250, y: 924), end: CGPoint(x: 780, y: 100),
                        options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-// Üstten yumuşak ışık
+// Soft light from the top
 let glow = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
                       colors: [color(0xFFFFFF, 0.28), color(0xFFFFFF, 0)] as CFArray, locations: [0, 1])!
 ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 512, y: 980), startRadius: 0,
                        endCenter: CGPoint(x: 512, y: 980), endRadius: 620, options: [])
 
-// Çentikten sarkan panel: üst kenara yapışık, içbükey kulaklı, alt köşeleri yuvarlak.
+// Panel hanging from the notch: attached to the top edge, concave ears, rounded bottom corners.
 let panelW: CGFloat = 580, panelH: CGFloat = 430, ear: CGFloat = 44, bottomR: CGFloat = 100
 let left = 512 - panelW / 2, right = 512 + panelW / 2, top: CGFloat = 924, bottom = top - panelH
 let panel = CGMutablePath()
@@ -61,10 +61,10 @@ ctx.saveGState()
 ctx.setShadow(offset: CGSize(width: 0, height: -18), blur: 40, color: color(0x0B0820, 0.55))
 ctx.addPath(panel); ctx.setFillColor(color(0x07070C)); ctx.fillPath()
 ctx.restoreGState()
-// Panelin ince kenar parlaması
+// Thin edge glow of the panel
 ctx.addPath(panel); ctx.setStrokeColor(color(0xFFFFFF, 0.08)); ctx.setLineWidth(3); ctx.strokePath()
 
-// Canlı göstergesi + ses dalgası, ortada
+// Live indicator + sound wave, centered
 let waves: [CGFloat] = [18, 34, 52, 34, 18]
 let waveW: CGFloat = 11, gap: CGFloat = 11, dotSize: CGFloat = 30
 let groupW = dotSize + 26 + CGFloat(waves.count) * waveW + CGFloat(waves.count - 1) * gap
@@ -80,7 +80,7 @@ for (i, h) in waves.enumerated() {
     ctx.setFillColor(color(0xFFFFFF, 0.6)); ctx.fillPath()
 }
 
-// Altyazı satırları (ortalı): çeviri parlak degrade, asıl metin soluk
+// Subtitle lines (centered): translation bright gradient, source text faded
 let accent = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
                         colors: [color(0x5EEAD4), color(0x60A5FA), color(0xC084FC)] as CFArray,
                         locations: [0, 0.5, 1])!

@@ -2,9 +2,9 @@ import AppKit
 import Foundation
 import Observation
 
-/// Whisper 模型管理：扫描本地模型、读取远端目录、下载（可取消）、删除、导入和清理。
+/// Whisper model management: scans local models, reads the remote catalog, downloads (cancellable), deletes, imports, and cleans up.
 ///
-/// 只管 NotchSub 自己下载的 Whisper CoreML 模型。磁盘是唯一事实来源，每次操作后重新扫描。
+/// Only manages the Whisper CoreML models that NotchSub downloaded itself. The disk is the single source of truth; it is rescanned after every operation.
 @MainActor
 @Observable
 final class ModelManager {
@@ -17,10 +17,10 @@ final class ModelManager {
     enum Status: Equatable {
         case notDownloaded
         case downloading(Double)
-        /// 下载被取消或中断，可以继续下载或删除。
+        /// The download was cancelled or interrupted; it can be resumed or deleted.
         case incomplete
         case installed
-        /// 设置里选中的模型。
+        /// The model selected in Settings.
         case inUse
     }
 
@@ -29,7 +29,7 @@ final class ModelManager {
         var bytesPerSecond: Double?
     }
 
-    /// 下载一个变体；进度回调可能来自任意线程。测试时替换成假的。
+    /// Downloads one variant; the progress callback may come from any thread. Replaced with a fake in tests.
     typealias Downloader = @Sendable (
         _ variant: String, _ endpoint: String, _ progress: @escaping @Sendable (Progress) -> Void
     ) async throws -> Void
@@ -37,15 +37,15 @@ final class ModelManager {
 
     let storage: ModelStorage
     private(set) var installed: [InstalledModel] = []
-    /// 还没读取过远端目录时为 `nil`。
+    /// `nil` until the remote catalog has been read.
     private(set) var catalog: ModelHub.Catalog?
     private(set) var isFetchingCatalog = false
-    /// 由本管理器发起、正在进行的下载。
+    /// Downloads in progress that were started by this manager.
     private(set) var downloads: [String: DownloadProgress] = [:]
-    /// 每个模型最近一次操作的错误。
+    /// The most recent error for each model.
     var errors: [String: String] = [:]
     private(set) var isImporting = false
-    /// 下载成功后调用（参数是变体名）。
+    /// Called after a successful download (the argument is the variant name).
     var onDownloadFinished: ((String) -> Void)?
 
     private let selectedVariant: @MainActor () -> String
@@ -76,14 +76,14 @@ final class ModelManager {
 
     var selected: String { selectedVariant() }
 
-    // MARK: - 列表
+    // MARK: - Lists
 
-    /// 重新扫描磁盘。
+    /// Rescans the disk.
     func refresh() {
         installed = storage.scan()
     }
 
-    /// 读取远端目录；重复调用会取消上一次。返回的 Task 可以等待（测试用）。
+    /// Reads the remote catalog; repeated calls cancel the previous one. The returned Task can be awaited (for tests).
     @discardableResult
     func refreshCatalog() -> Task<Void, Never> {
         catalogTask?.cancel()
@@ -100,19 +100,19 @@ final class ModelManager {
         return task
     }
 
-    /// 可下载的变体：NotchSub 内置的几个在前，远端目录里的其余变体在后。连不上下载源时只有内置的。
+    /// Downloadable variants: the ones built into NotchSub first, then the remaining variants from the remote catalog. Only the built-in ones when the endpoint is unreachable.
     static func availableVariants(catalog: ModelHub.Catalog?) -> [String] {
         var seen = Set<String>()
         return (ModelOption.all.map(\.variant) + (catalog?.variants ?? [])).filter { seen.insert($0).inserted }
     }
 
-    /// 已在磁盘上的模型（包括不完整的）：当前使用的在最前。
+    /// Models on disk (including incomplete ones): the one currently in use comes first.
     var installedModels: [InstalledModel] {
         let selected = selected
         return installed.filter { $0.variant == selected } + installed.filter { $0.variant != selected }
     }
 
-    /// 还没下载的可用模型。
+    /// Available models not yet downloaded.
     var downloadableVariants: [String] {
         let present = Set(installed.map(\.variant))
         return Self.availableVariants(catalog: catalog).filter { !present.contains($0) }
@@ -129,7 +129,7 @@ final class ModelManager {
         return variant == selected ? .inUse : .installed
     }
 
-    /// 设置页模型下拉框的选项：完整下载的模型，加上当前选中的（即使还没下载或已被删），保证选中项总在列表里。
+    /// Options for the model picker in Settings: fully downloaded models plus the currently selected one (even if not yet downloaded or already deleted), so the selection is always in the list.
     static func pickerVariants(installed: [InstalledModel], selected: String) -> [String] {
         var list = installed.filter(\.isComplete).map(\.variant)
         if !list.contains(selected) { list.insert(selected, at: 0) }
@@ -138,12 +138,12 @@ final class ModelManager {
 
     var pickerVariants: [String] { Self.pickerVariants(installed: installed, selected: selected) }
 
-    /// 内置模型显示友好名称，其他显示变体名。
+    /// Built-in models show a friendly name; others show the variant name.
     static func displayName(for variant: String) -> String {
         ModelOption.all.first { $0.variant == variant }?.name ?? variant
     }
 
-    /// 设置页下拉框里的一行：内置模型是名称加说明，其他模型是变体名加大小；没下载的标出"未下载"。
+    /// One row in the Settings picker: built-in models show name plus description, others show variant name plus size; models not downloaded are marked "not downloaded".
     func pickerLabel(for variant: String) -> String {
         let name = Self.displayName(for: variant)
         guard let model = installed.first(where: { $0.variant == variant }), model.isComplete else {
@@ -157,7 +157,7 @@ final class ModelManager {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
-    // MARK: - 下载
+    // MARK: - Download
 
     func isDownloading(_ variant: String) -> Bool { tasks[variant] != nil }
 
@@ -184,13 +184,13 @@ final class ModelManager {
         }
     }
 
-    /// 取消下载；已下完的文件和未下完的分块留在磁盘上，可以继续下载或删除。
+    /// Cancels the download; fully downloaded files and unfinished chunks stay on disk and can be resumed or deleted.
     func cancelDownload(_ variant: String) {
         tasks[variant]?.cancel()
     }
 
     private func updateProgress(_ variant: String, fraction: Double, speed: Double?) {
-        // 下载结束后才到的进度更新直接丢掉。
+        // Drop progress updates that arrive after the download has finished.
         guard downloads[variant] != nil else { return }
         downloads[variant] = DownloadProgress(fraction: fraction, bytesPerSecond: speed)
     }
@@ -213,9 +213,9 @@ final class ModelManager {
         return false
     }
 
-    // MARK: - 删除和清理
+    // MARK: - Delete and cleanup
 
-    /// 正在使用或正在下载的模型不能删。
+    /// A model that is in use or downloading cannot be deleted.
     func canDelete(_ variant: String) -> Bool {
         variant != selected && tasks[variant] == nil
     }
@@ -228,7 +228,7 @@ final class ModelManager {
         errors[variant] = nil
     }
 
-    /// "清理未使用的模型"会删除的模型：除了保留的（当前使用、正在下载的）以外的全部，包括不完整的。
+    /// Models that "Clean up unused models" would delete: everything except the ones kept (currently in use, downloading), including incomplete ones.
     static func cleanupCandidates(installed: [InstalledModel], keeping: Set<String>) -> [InstalledModel] {
         installed.filter { !keeping.contains($0.variant) }
     }
@@ -237,7 +237,7 @@ final class ModelManager {
         Self.cleanupCandidates(installed: installed, keeping: Set(tasks.keys).union([selected]))
     }
 
-    /// 删除所有未使用的模型，返回释放的字节数。个别删除失败记进 `errors`，其余照删。
+    /// Deletes all unused models and returns the bytes freed. Individual failures are recorded in `errors`; the rest are still deleted.
     @discardableResult
     func cleanUp() -> Int64 {
         var freed: Int64 = 0
@@ -253,9 +253,9 @@ final class ModelManager {
         return freed
     }
 
-    // MARK: - 导入和 Finder
+    // MARK: - Import and Finder
 
-    /// 复制一个自定义模型文件夹进来（在后台线程复制），返回变体名。
+    /// Copies a custom model folder in (copied on a background thread) and returns the variant name.
     func importModel(from source: URL) async throws -> String {
         isImporting = true
         defer {
@@ -293,7 +293,7 @@ enum ModelManagerError: LocalizedError, Equatable {
     }
 }
 
-/// 下载进度回调很密，只在变化超过 0.5% 或隔了 0.2 秒时才更新界面。
+/// Download progress callbacks are very frequent; only update the UI when the change exceeds 0.5% or 0.2 seconds have passed.
 private final class ProgressThrottle: @unchecked Sendable {
     private let lock = NSLock()
     private var lastFraction = -1.0

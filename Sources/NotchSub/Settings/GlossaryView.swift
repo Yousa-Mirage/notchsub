@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 术语表编辑窗口。编辑在本地进行，点"保存"后整体写入数据库。
+/// Glossary editing window. Edits happen locally and are written to the database as a whole when "Save" is clicked.
 struct GlossaryView: View {
     let database: AppDatabase
     var onSaved: () -> Void

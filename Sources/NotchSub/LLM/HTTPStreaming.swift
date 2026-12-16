@@ -1,9 +1,9 @@
 import Foundation
 
-/// OpenAI 兼容接口和 Anthropic 接口共用的 HTTP 工具：发请求、检查状态码、逐行读 SSE。
+/// HTTP helpers shared by the OpenAI-compatible and Anthropic APIs: sending requests, checking status codes, reading SSE line by line.
 enum HTTPStreaming {
-    /// 发出请求并逐条产出 SSE 的 `data:` 内容。两家都把每个事件的 JSON 放在一行 `data:` 里，
-    /// 所以按行处理即可，`event:` 行和空行都忽略。
+    /// Sends the request and yields the `data:` content of each SSE event one by one. Both put each event's JSON on a single `data:` line,
+    /// so processing line by line suffices; `event:` lines and blank lines are ignored.
     static func dataLines(
         _ request: URLRequest,
         session: URLSession,
@@ -18,13 +18,13 @@ enum HTTPStreaming {
                     var ended = false
                     for try await line in bytes.lines {
                         guard let data = sseData(line) else { continue }
-                        // handle 返回 false 表示流已正常结束（例如 `[DONE]`）。
+                        // `handle` returning false means the stream ended normally (e.g. `[DONE]`).
                         if try !handle(data, continuation) {
                             ended = true
                             break
                         }
                     }
-                    // 有的服务端不发结束标记就断开连接，这时补发一个 finished。
+                    // Some servers close the connection without sending an end marker; emit a finished event in that case.
                     if !ended { endOfStream(continuation) }
                     continuation.finish()
                 } catch {
@@ -42,7 +42,7 @@ enum HTTPStreaming {
         return String(value)
     }
 
-    /// 非 2xx 时读出（最多 8 KB 的）响应体，提取错误信息后抛出。
+    /// On a non-2xx status, reads the response body (up to 8 KB), extracts the error message and throws it.
     static func check(_ response: URLResponse, body: URLSession.AsyncBytes) async throws {
         guard let http = response as? HTTPURLResponse else {
             throw LLMError.invalidResponse("不是 HTTP 响应")
@@ -64,8 +64,8 @@ enum HTTPStreaming {
         throw LLMError.http(status: http.statusCode, message: errorMessage(from: data))
     }
 
-    /// 兼容几种常见的错误格式：`{"error":{"message":…}}`（OpenAI、Anthropic）、`{"error":"…"}`（Ollama）、
-    /// `{"message":…}`、`{"detail":…}`；都不是就返回原文。
+    /// Handles several common error formats: `{"error":{"message":…}}` (OpenAI, Anthropic), `{"error":"…"}` (Ollama),
+    /// `{"message":…}`, `{"detail":…}`; if none match, returns the raw text.
     static func errorMessage(from data: Data) -> String {
         let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         if let error = object?["error"] as? [String: Any], let message = error["message"] as? String { return message }

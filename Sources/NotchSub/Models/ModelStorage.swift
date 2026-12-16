@@ -1,31 +1,31 @@
 import Foundation
 
-/// 磁盘上的一个 Whisper 模型（完整的或下了一半的）。
+/// A Whisper model on disk (complete or half-downloaded).
 struct InstalledModel: Identifiable, Hashable, Sendable {
     let variant: String
-    /// 模型文件夹（下载刚开始时可能还不存在，只有缓存里的分块）。
+    /// The model folder (may not exist yet right after a download starts, when only cached chunks exist).
     let folder: URL
-    /// 模型文件夹加上它的下载缓存（未下完的分块）在磁盘上占用的字节数。
+    /// Bytes on disk used by the model folder plus its download cache (unfinished chunks).
     let sizeBytes: Int64
-    /// 三个必需的 CoreML 模型齐全，且没有未下完的分块。
+    /// All three required CoreML models are present and there are no unfinished chunks.
     let isComplete: Bool
 
     var id: String { variant }
 }
 
-/// Whisper 模型的磁盘布局。磁盘是唯一事实来源：不另存清单，每次都重新扫描。
+/// Disk layout of Whisper models. The disk is the single source of truth: no separate manifest is kept, and it is rescanned every time.
 ///
-/// 沿用 WhisperKit 下载时的目录结构：
-/// - 模型：`<base>/models/argmaxinc/whisperkit-coreml/<变体>/`
-/// - 下载元数据和未下完的分块（`*.incomplete`）：`<仓库目录>/.cache/huggingface/download/<变体>/`
+/// Follows the directory structure WhisperKit uses when downloading:
+/// - Model: `<base>/models/argmaxinc/whisperkit-coreml/<variant>/`
+/// - Download metadata and unfinished chunks (`*.incomplete`): `<repo dir>/.cache/huggingface/download/<variant>/`
 ///
-/// 导入的自定义模型也放进仓库目录，和下载的模型一视同仁。
+/// Imported custom models are also placed in the repo directory and treated the same as downloaded ones.
 struct ModelStorage: Sendable {
     static let repo = "argmaxinc/whisperkit-coreml"
-    /// WhisperKit 加载时必需的三个 CoreML 模型。
+    /// The three CoreML models WhisperKit requires when loading.
     static let requiredComponents = ["AudioEncoder.mlmodelc", "TextDecoder.mlmodelc", "MelSpectrogram.mlmodelc"]
 
-    /// 应用数据目录（真实环境是 `WhisperEngine.modelsBase`，测试时传临时目录）。
+    /// App data directory (`WhisperEngine.modelsBase` in production; tests pass a temporary directory).
     let base: URL
 
     var repoFolder: URL {
@@ -44,7 +44,7 @@ struct ModelStorage: Sendable {
         downloadCacheFolder.appendingPathComponent(variant, isDirectory: true)
     }
 
-    /// 完整可用的模型文件夹；缺文件或还有未下完的分块时返回 `nil`。
+    /// The fully usable model folder; returns `nil` if files are missing or unfinished chunks remain.
     func completeFolder(for variant: String) -> URL? {
         guard Self.isValidVariantName(variant) else { return nil }
         let folder = folder(for: variant)
@@ -52,14 +52,14 @@ struct ModelStorage: Sendable {
         return folder
     }
 
-    /// 下载缓存里还有 `*.incomplete` 分块：下载被取消或中断过，模型不完整。
+    /// The download cache still has `*.incomplete` chunks: the download was cancelled or interrupted and the model is incomplete.
     func hasPendingDownload(_ variant: String) -> Bool {
         Self.files(under: cacheFolder(for: variant)).contains { $0.lastPathComponent.hasSuffix(".incomplete") }
     }
 
-    // MARK: - 扫描
+    // MARK: - Scan
 
-    /// 扫描仓库目录，按名字排序返回所有模型。只在缓存里有分块的（刚开始下载就中断的）也算作不完整的模型。
+    /// Scans the repo directory and returns all models sorted by name. A variant with only cached chunks (interrupted right after starting to download) also counts as an incomplete model.
     func scan() -> [InstalledModel] {
         var variants = Set(Self.subfolders(of: repoFolder))
         variants.formUnion(Self.subfolders(of: downloadCacheFolder).filter(hasPendingDownload))
@@ -76,9 +76,9 @@ struct ModelStorage: Sendable {
             .sorted { $0.variant.localizedStandardCompare($1.variant) == .orderedAscending }
     }
 
-    // MARK: - 删除
+    // MARK: - Delete
 
-    /// 删除模型文件夹和它的下载缓存。调用方负责检查模型是否正在使用。
+    /// Deletes the model folder and its download cache. The caller is responsible for checking that the model is not in use.
     func delete(_ variant: String) throws {
         guard Self.isValidVariantName(variant) else { throw ModelStorageError.invalidName(variant) }
         let fileManager = FileManager.default
@@ -87,9 +87,9 @@ struct ModelStorage: Sendable {
         }
     }
 
-    // MARK: - 导入
+    // MARK: - Import
 
-    /// 检查文件夹是不是可以直接加载的 WhisperKit 模型，不是就抛出说明缺了什么的错误。
+    /// Checks whether the folder is a WhisperKit model that can be loaded directly; if not, throws an error explaining what is missing.
     func validateImport(_ source: URL) throws {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: source.path, isDirectory: &isDirectory), isDirectory.boolValue else {
@@ -104,9 +104,9 @@ struct ModelStorage: Sendable {
         if !missing.isEmpty { throw ModelStorageError.missingComponents(missing) }
     }
 
-    /// 把自定义模型文件夹复制进仓库目录，返回它的变体名（文件夹名，重名时加 `-2`、`-3`…）。
+    /// Copies a custom model folder into the repo directory and returns its variant name (the folder name, with `-2`, `-3`… appended on a name clash).
     ///
-    /// 先复制到隐藏的临时文件夹再改名，复制到一半时扫描不会把它当成模型。
+    /// Copies to a hidden temporary folder first and then renames, so a scan never mistakes a half-copied folder for a model.
     @discardableResult
     func importModel(from source: URL) throws -> String {
         try validateImport(source)
@@ -124,7 +124,7 @@ struct ModelStorage: Sendable {
         return variant
     }
 
-    /// 由文件夹名得到一个不和已有模型（包括下了一半的）重名的变体名。
+    /// Derives a variant name from a folder name that doesn't clash with an existing model (including half-downloaded ones).
     func availableVariantName(for proposed: String) -> String {
         let name = Self.sanitizedName(proposed)
         let taken = Set(Self.subfolders(of: repoFolder)).union(Self.subfolders(of: downloadCacheFolder))
@@ -134,9 +134,9 @@ struct ModelStorage: Sendable {
         return "\(name)-\(index)"
     }
 
-    // MARK: - 工具
+    // MARK: - Utilities
 
-    /// 变体名必须是单个、非隐藏的路径组件，防止删除或导入时越出仓库目录。
+    /// The variant name must be a single, non-hidden path component, to prevent deleting or importing outside the repo directory.
     static func isValidVariantName(_ name: String) -> Bool {
         !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains(":")
     }
@@ -150,8 +150,8 @@ struct ModelStorage: Sendable {
         return cleaned.isEmpty ? "custom-model" : cleaned
     }
 
-    /// 文件夹里缺少的必需组件。一个 `.mlmodelc` 至少要有 `coremldata.bin` 和网络描述
-    /// （ML Program 的 `model.mil` 或旧格式的 `model.espresso.net`），只有空壳文件夹不算。
+    /// The required components missing from the folder. A `.mlmodelc` needs at least `coremldata.bin` and a network description
+    /// (`model.mil` for ML Program or `model.espresso.net` for the legacy format); an empty shell folder doesn't count.
     static func missingComponents(in folder: URL) -> [String] {
         let fileManager = FileManager.default
         return requiredComponents.filter { component in
@@ -161,7 +161,7 @@ struct ModelStorage: Sendable {
         }
     }
 
-    /// 非隐藏的子文件夹名。
+    /// Names of non-hidden subfolders.
     static func subfolders(of folder: URL) -> [String] {
         let contents = (try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
@@ -171,7 +171,7 @@ struct ModelStorage: Sendable {
             .map(\.lastPathComponent)
     }
 
-    /// 文件夹下所有普通文件（递归，包括隐藏文件）。
+    /// All regular files under the folder (recursive, including hidden files).
     static func files(under folder: URL) -> [URL] {
         guard let enumerator = FileManager.default.enumerator(
             at: folder, includingPropertiesForKeys: [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey]
@@ -180,7 +180,7 @@ struct ModelStorage: Sendable {
             .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
     }
 
-    /// 文件夹在磁盘上实际占用的字节数；不存在时为 0。
+    /// Bytes the folder actually occupies on disk; 0 if it doesn't exist.
     static func allocatedSize(of folder: URL) -> Int64 {
         files(under: folder).reduce(Int64(0)) { total, file in
             let values = try? file.resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey])

@@ -1,21 +1,21 @@
 import Foundation
 import Observation
 
-/// Ses → yazı → çeviri → arayüz akışını yönetir.
+/// Manages the audio → text → translation → UI flow.
 @MainActor
 final class AppController {
     let settings: AppSettings
     let store = SubtitleStore()
     let translator = AppleTranslator()
-    /// 会议记录数据库；打开失败时为 `nil`（字幕照常工作，只是不保存）。
+    /// Meeting-notes database; `nil` if it failed to open (subtitles still work, they just are not saved).
     let database: AppDatabase?
     private let recorder: MeetingRecorder?
-    /// LLM 服务配置；数据库打不开时为 `nil`（只能用 Apple 翻译）。
+    /// LLM service profiles; `nil` if the database cannot be opened (only Apple translation is available).
     let profileStore: LLMProfileStore?
     private var llmTranslator: LLMTranslator?
-    /// 正在用 LLM 流式翻译的字幕行；完成后移除，迟到的流式片段不会覆盖最终译文。
+    /// Subtitle lines currently being translated by the LLM via streaming; removed once done, so late streaming chunks never overwrite the final translation.
     private var streamingLines: Set<UUID> = []
-    /// 本次配置下是否已经提示过 LLM 翻译失败（只提示一次，免得刷屏）。
+    /// Whether an LLM translation failure has already been reported for the current configuration (reported only once to avoid spamming).
     private var reportedLLMFailure = false
 
     private let engine = WhisperEngine()
@@ -24,10 +24,10 @@ final class AppController {
     private lazy var transcriber = StreamingTranscriber(engine: engine, buffer: buffer)
     private var transcriptionTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
-    /// 当前临时结果（带时间戳），停止收听时把它作为最后一句保存。
+    /// Current partial result (with timestamps); saved as the last sentence when listening stops.
     private var partialSegment: TranscriptSegment?
 
-    /// 正在记录的会话 id（会议记录窗口里不能删除它）。
+    /// Id of the session being recorded (it cannot be deleted from the meeting-notes window).
     nonisolated var activeSessionId: UUID? { recorder?.currentSession?.id }
 
     init(settings: AppSettings) {
@@ -91,7 +91,7 @@ final class AppController {
         }
     }
 
-    // MARK: - Dinleme
+    // MARK: - Listening
 
     func startListening() {
         store.wantsListening = true
@@ -112,8 +112,8 @@ final class AppController {
     private func startCapture() {
         guard !store.isCapturing else { return }
         buffer.clear()
-        // 换模型、换输出设备时会重启采集，但仍属于同一个会话。
-        // 在采集开始前创建会话，让会话起点、音频存档开头和转写缓冲区的样本计数严格对齐。
+        // Switching models or output devices restarts capture, but it remains the same session.
+        // Create the session before capture starts so the session start, the audio archive start and the transcription buffer sample count line up exactly.
         recorder?.begin(
             originSeconds: Double(buffer.totalCount()) / SystemAudioCapture.targetSampleRate,
             sourceLanguage: settings.source == .auto ? nil : settings.source.code,
@@ -139,7 +139,7 @@ final class AppController {
         buffer.clear()
         store.isCapturing = false
         store.level = 0
-        // Ekranda yarım kalan metni kesin satıra taşı.
+        // Move the half-finished text on screen to a final line.
         if let partial = partialSegment {
             confirm(partial)
         }
@@ -175,10 +175,10 @@ final class AppController {
         }
     }
 
-    // MARK: - Altyazı akışı
+    // MARK: - Subtitle flow
 
     private func updatePartial(_ segment: TranscriptSegment?) {
-        // 被标记的临时结果不显示（停止收听时仍会作为最后一句保存）。
+        // A flagged partial result is not shown (it is still saved as the last sentence when listening stops).
         let visible = segment?.flags.isEmpty ?? true
         let text = visible ? segment?.text ?? "" : ""
         let language = segment?.language
@@ -200,7 +200,7 @@ final class AppController {
 
     private func confirm(_ segment: TranscriptSegment) {
         guard segment.flags.isEmpty else {
-            // 疑似幻觉等：只保存，不显示也不翻译。
+            // Suspected hallucination etc.: only save, neither show nor translate.
             recorder?.record(segment)
             if partialSegment?.text == segment.text {
                 partialSegment = nil
@@ -213,7 +213,7 @@ final class AppController {
             ? translator.differsFromTarget(detectedLanguage: segment.language)
             : translator.needsTranslation(detectedLanguage: segment.language)
         var line = SubtitleLine(original: text, translation: nil, needsTranslation: needs)
-        // Geçici çeviri aynı metne aitse, kesin çeviri gelene kadar onu göster.
+        // If the partial translation belongs to the same text, show it until the final translation arrives.
         if needs, store.partialOriginal == text { line.translation = store.partialTranslation }
         store.appendConfirmed(line)
         if store.partialOriginal == text {
@@ -267,7 +267,7 @@ final class AppController {
                         )
                     }
                 case let .failure(error):
-                    // 超时、出错、拒答：回退到 Apple 翻译（数据库里记下实际用的引擎）。
+                    // Timeout, error, or refusal: fall back to Apple translation (the database records the engine actually used).
                     if !self.reportedLLMFailure {
                         self.reportedLLMFailure = true
                         self.store.errorMessage = "LLM 翻译失败，已改用 Apple 翻译：\(error.localizedDescription)"
@@ -278,7 +278,7 @@ final class AppController {
         }
     }
 
-    // MARK: - Ayar değişiklikleri
+    // MARK: - Settings changes
 
     func languagesChanged() {
         translator.cancelPartial()
@@ -287,12 +287,12 @@ final class AppController {
         if store.isCapturing { startTranscription() }
     }
 
-    /// 翻译引擎或 LLM 服务配置改了。
+    /// The translation engine or the LLM service configuration changed.
     func translationEngineChanged() {
         configureLLM()
     }
 
-    /// 按当前设置创建 LLM 翻译器。选中的 profile 不存在或配置有误时回到 Apple 翻译。
+    /// Creates the LLM translator from the current settings. Falls back to Apple translation if the selected profile does not exist or is misconfigured.
     private func configureLLM() {
         llmTranslator = nil
         store.llmProfile = nil
@@ -312,7 +312,7 @@ final class AppController {
                 targetName: LLMTranslator.englishName(for: settings.target.code),
                 sourceName: source == .auto ? nil : LLMTranslator.englishName(for: source.code),
                 maxConcurrency: profile.maxConcurrency,
-                // 本地模型首个请求可能要先加载模型，给更长的时间。
+                // The first request to a local model may need to load the model first, so allow more time.
                 timeout: .seconds(profile.isLocal ? 20 : 10),
                 glossary: (try? database?.glossary(enabledOnly: true))?
                     .map { LLMTranslator.GlossaryEntry(source: $0.source, target: $0.target) } ?? []

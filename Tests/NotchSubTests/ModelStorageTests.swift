@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NotchSub
 
-/// 在临时目录里伪造 WhisperKit 模型文件夹，不碰真实的模型目录。
+/// Fakes a WhisperKit model folder in a temporary directory, without touching the real model directory.
 struct FakeModels {
     let base: URL
     var storage: ModelStorage { ModelStorage(base: base) }
@@ -15,7 +15,7 @@ struct FakeModels {
 
     func remove() { try? FileManager.default.removeItem(at: base) }
 
-    /// 写一个模型文件夹；`components` 默认是三个必需组件，`weightBytes` 控制大小。
+    /// Writes a model folder; `components` defaults to the three required components, and `weightBytes` controls the size.
     @discardableResult
     static func writeModel(
         at folder: URL,
@@ -39,7 +39,7 @@ struct FakeModels {
         try Self.writeModel(at: storage.folder(for: variant), components: components, weightBytes: weightBytes)
     }
 
-    /// 模拟下载中断：缓存里留下一个 `.incomplete` 分块。
+    /// Simulates an interrupted download: leaves an `.incomplete` chunk in the cache.
     func writeIncompleteChunk(_ variant: String, bytes: Int = 32 * 1024) throws {
         let folder = storage.cacheFolder(for: variant).appendingPathComponent("TextDecoder.mlmodelc/weights", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -55,7 +55,7 @@ struct FakeModels {
         try fake.installModel("openai_whisper-base", components: ["AudioEncoder.mlmodelc", "MelSpectrogram.mlmodelc"])
         try fake.installModel("openai_whisper-tiny")
         try fake.writeIncompleteChunk("openai_whisper-tiny")
-        // 刚开始下载就中断：只有缓存里的分块，没有模型文件夹。
+        // Interrupted right after starting: only the cached chunk exists, no model folder.
         try fake.writeIncompleteChunk("openai_whisper-medium")
 
         let models = fake.storage.scan()
@@ -101,7 +101,7 @@ struct FakeModels {
         let byName = Dictionary(uniqueKeysWithValues: fake.storage.scan().map { ($0.variant, $0.sizeBytes) })
         let big = try #require(byName["big"])
         let small = try #require(byName["small"])
-        // 3 个 1 MB 的权重，加上小文件按块对齐。
+        // Three 1 MB weights, plus small files aligned to blocks.
         #expect(big >= 3_000_000 && big < 3_200_000)
         #expect(small >= 530_000 && small < 700_000)
     }
@@ -136,7 +136,7 @@ struct FakeModels {
         #expect(second == "my-whisper-2")
         #expect(fake.storage.completeFolder(for: first) != nil)
         #expect(fake.storage.completeFolder(for: second) != nil)
-        // 原文件夹保留，临时文件夹不残留。
+        // The original folder is kept and the temporary folder does not linger.
         #expect(FileManager.default.fileExists(atPath: source.path))
         #expect(fake.storage.scan().map(\.variant) == ["my-whisper", "my-whisper-2"])
     }

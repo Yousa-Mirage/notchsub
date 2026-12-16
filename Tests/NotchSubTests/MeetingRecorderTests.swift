@@ -28,7 +28,7 @@ import Testing
         #expect(sessions.count == 1)
         #expect(sessions[0].endedAt != nil)
         #expect(sessions[0].asrModel == "small")
-        // 时间相对会话开始（originSeconds = 100）。
+        // Times are relative to the session start (originSeconds = 100).
         #expect(segments.map(\.startMs) == [500, 2000])
         #expect(segments.map(\.endMs) == [1250, 3000])
         #expect(segments[1].flags == [.possibleHallucination])
@@ -68,7 +68,7 @@ import Testing
         recorder.begin(originSeconds: 0, sourceLanguage: nil, targetLanguage: nil, asrEngine: "whisper", asrModel: nil)
         recorder.record(segment("kept", 0, 1), at: Date(timeIntervalSince1970: 2_000))
         await recorder.flush()
-        // 另一个从未写入句子的会话（模拟异常退出）。
+        // Another session that never had a sentence written (simulates an abnormal exit).
         let empty = MeetingRecorder(database: database)
         empty.begin(originSeconds: 0, sourceLanguage: nil, targetLanguage: nil, asrEngine: "whisper", asrModel: nil)
         await empty.flush()

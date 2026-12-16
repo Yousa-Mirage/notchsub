@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NotchSub tek satır kurulum:
+# NotchSub one-line install:
 #   curl -fsSL https://wutlu.github.io/notchsub/install.sh | bash
 set -euo pipefail
 

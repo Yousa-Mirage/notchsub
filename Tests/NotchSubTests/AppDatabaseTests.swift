@@ -43,7 +43,7 @@ import Testing
             #expect(segmentCount == 1)
             let texts = try TranslationRecord.fetchAll(db).map(\.text)
             #expect(texts == ["你好，世界"])
-            // UUID 以大写字符串存储，外键可以直接用 SQL 关联。
+            // UUIDs are stored as uppercase strings, so foreign keys can be joined directly in SQL.
             let stored = try String.fetchOne(db, sql: "SELECT sessionId FROM segments")
             #expect(stored == session.id.uuidString)
         }
@@ -111,7 +111,7 @@ import Testing
             #expect(zh == 1)
             let en = try Int.fetchOne(db, sql: "SELECT count(*) FROM segments_fts WHERE segments_fts MATCH ?", arguments: ["\"illing serv\""])
             #expect(en == 1)
-            // trigram 无法匹配少于 3 个字符的检索词，搜索功能需要对短词改用 LIKE。
+            // trigram cannot match search terms shorter than 3 characters, so search must fall back to LIKE for short terms.
             let short = try Int.fetchOne(db, sql: "SELECT count(*) FROM translations_fts WHERE translations_fts MATCH ?", arguments: ["\"迁移\""])
             #expect(short == 0)
         }
@@ -125,7 +125,7 @@ import Testing
         let mode = try database.writer.read { try String.fetchOne($0, sql: "PRAGMA journal_mode") }
         #expect(mode == "wal")
         _ = try makeSession(database)
-        // 重新打开时迁移不会重复执行。
+        // Migrations are not run again on reopen.
         let reopened = try AppDatabase.openOnDisk(at: directory.appendingPathComponent("test.sqlite"))
         let sessionCount = try reopened.writer.read { try MeetingSession.fetchCount($0) }
         #expect(sessionCount == 1)

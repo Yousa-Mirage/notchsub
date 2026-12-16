@@ -6,7 +6,7 @@ import Testing
 @Suite struct MeetingHistoryTests {
     private let utc = TimeZone(identifier: "UTC")!
 
-    /// 两场会议：第一场两句（第二句被标记），第一句有两份译文；第二场一句中文。
+    /// Two meetings: the first has two sentences (the second is flagged) and the first sentence has two translations; the second has one Chinese sentence.
     private func populated() async throws -> (AppDatabase, MeetingSession, MeetingSession) {
         let database = try AppDatabase.inMemory()
         let recorder = MeetingRecorder(database: database)
@@ -48,14 +48,14 @@ import Testing
     }
 
     @Test(arguments: [
-        ("billing", true, false),   // FTS，英文原文
-        ("BILLING", true, false),   // 不区分大小写
-        ("计费服务", true, false),   // FTS，命中译文
-        ("迁移", true, false),       // 两个字：LIKE 兜底
+        ("billing", true, false),   // FTS, English source text
+        ("BILLING", true, false),   // case-insensitive
+        ("计费服务", true, false),   // FTS, matches a translation
+        ("迁移", true, false),       // two characters: LIKE fallback
         ("发布", false, true),
-        ("100%", false, true),      // FTS 里的特殊字符
-        ("0%", false, true),        // LIKE 里转义 %
-        ("_", false, false),        // LIKE 里转义 _
+        ("100%", false, true),      // special characters in FTS
+        ("0%", false, true),        // escaping % in LIKE
+        ("_", false, false),        // escaping _ in LIKE
         ("\"quote", false, false),
         ("nothing here", false, false),
     ])

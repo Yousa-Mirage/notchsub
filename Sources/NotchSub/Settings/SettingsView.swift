@@ -6,7 +6,7 @@ struct SettingsView: View {
     @Bindable var settings: AppSettings
     let store: SubtitleStore
     let translator: AppleTranslator
-    /// LLM 服务列表；数据库打不开时为 `nil`（只能用 Apple 翻译）。
+    /// The LLM service list; `nil` when the database can't be opened (only Apple translation is available).
     var llmServices: LLMServicesModel?
     var onLanguagesChanged: () -> Void
     var onTranslationEngineChanged: () -> Void = {}
@@ -69,7 +69,7 @@ struct SettingsView: View {
             }
 
             Section(L("Speech recognition model (Whisper, on-device)")) {
-                // 只列已下载的模型（当前选中的即使不在磁盘上也保留），下载、删除在"管理模型"里。
+                // List only downloaded models (the currently selected one is kept even if not on disk); download and delete live in "Manage Models".
                 Picker(L("Model"), selection: $settings.modelVariant) {
                     ForEach(models.pickerVariants, id: \.self) { Text(models.pickerLabel(for: $0)).tag($0) }
                 }
@@ -120,7 +120,7 @@ struct SettingsView: View {
         .onChange(of: settings.fontSize) { onAppearanceChanged() }
         .onChange(of: settings.showOriginal) { onAppearanceChanged() }
         .onChange(of: settings.displayMode) { onAppearanceChanged() }
-        // 引擎自己下载完当前模型后重新扫描，下拉框里才会显示它的大小（下载过程中不扫）。
+        // After the engine finishes downloading the current model itself, rescan so the picker can show its size (not scanned while downloading).
         .onChange(of: store.engineState) { _, state in
             if case .downloading = state { return }
             models.refresh()
@@ -136,7 +136,7 @@ struct SettingsView: View {
         }
     }
 
-    /// Seçili dil listede yoksa (ör. desteklenmeyen sistem dili) yine de göster.
+    /// Show the selected language even if it is not in the list (e.g. an unsupported system language).
     private var targetOptions: [LanguageOption] {
         let list = translator.targetLanguages
         return list.contains(settings.target) ? list : [settings.target] + list

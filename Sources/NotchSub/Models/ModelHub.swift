@@ -1,14 +1,14 @@
 import Foundation
 import WhisperKit
 
-/// 和 Hugging Face（或镜像）打交道的部分：下载源、模型目录、下载和分词器预取。
+/// Everything that talks to Hugging Face (or a mirror): download endpoint, model catalog, downloads, and tokenizer prefetch.
 enum ModelHub {
     static let defaultEndpoint = Constants.defaultRemoteEndpoint
-    /// 国内常用的 Hugging Face 镜像。
+    /// A Hugging Face mirror commonly used in mainland China.
     static let mirrorEndpoint = "https://hf-mirror.com"
 
-    /// 把用户填写的下载源整理成 WhisperKit 能用的地址：空的用官方地址，缺协议补 `https://`，去掉结尾的 `/`。
-    /// 无法解析的地址返回 `nil`（WhisperKit 内部会强制解包 URL，不能把坏地址传进去）。
+    /// Normalizes the user-entered download endpoint into an address WhisperKit can use: empty falls back to the official endpoint, a missing scheme gets `https://`, and a trailing `/` is removed.
+    /// Returns `nil` for an unparsable address (WhisperKit force-unwraps the URL internally, so a bad address must never be passed in).
     static func normalizedEndpoint(_ raw: String) -> String? {
         var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.isEmpty { return defaultEndpoint }
@@ -20,16 +20,16 @@ enum ModelHub {
         return value
     }
 
-    /// 实际使用的下载源：设置无效时退回官方地址。
+    /// The endpoint actually used: falls back to the official endpoint when the setting is invalid.
     static func endpoint(from setting: String) -> String {
         normalizedEndpoint(setting) ?? defaultEndpoint
     }
 
-    // MARK: - 下载
+    // MARK: - Download
 
-    /// 下载一个模型变体（已下载的文件会跳过，中断的分块会续传），然后预取分块器。返回模型文件夹。
+    /// Downloads one model variant (already downloaded files are skipped, interrupted chunks are resumed), then prefetches the tokenizer. Returns the model folder.
     ///
-    /// 取消调用它的 Task 即可取消下载；未下完的分块留在缓存里，下次继续。
+    /// Cancel the calling Task to cancel the download; unfinished chunks stay in the cache and resume next time.
     static func download(
         variant: String,
         storage: ModelStorage,
@@ -48,12 +48,12 @@ enum ModelHub {
         return folder
     }
 
-    // MARK: - 分词器
+    // MARK: - Tokenizer
 
-    /// WhisperKit 加载模型时会另外下载分词器，但那一步不走自定义下载源（只认 `HF_ENDPOINT` 环境变量），
-    /// 用镜像的用户会卡在这里。这里用同一个下载源，把分词器提前放进模型文件夹里 WhisperKit 会查找的位置
-    /// （`<模型>/models/openai/whisper-*/`），模型从此自带分词器，加载时不用联网，删模型时一起删掉。
-    /// 尽力而为：失败时什么都不做，交给 WhisperKit 自己下载。
+    /// WhisperKit downloads the tokenizer separately when loading a model, but that step ignores the custom endpoint (it only honors the `HF_ENDPOINT` environment variable),
+    /// so users on a mirror get stuck there. Here we use the same endpoint to put the tokenizer ahead of time where WhisperKit looks for it inside the model folder
+    /// (`<model>/models/openai/whisper-*/`); the model then carries its own tokenizer, loading needs no network, and deleting the model removes it too.
+    /// Best effort: on failure nothing happens and WhisperKit downloads it itself.
     static func prefetchTokenizer(into modelFolder: URL, variant: String, endpoint: String) async {
         guard let repoId = tokenizerRepo(for: variant), !hasTokenizer(in: modelFolder, variant: variant) else { return }
         let hub = HubApiWrapper(downloadBase: modelFolder, endpoint: endpoint)
@@ -70,8 +70,8 @@ enum ModelHub {
         return FileManager.default.fileExists(atPath: folder.appendingPathComponent("tokenizer.json").path)
     }
 
-    /// 由变体名推测 WhisperKit 会用的分词器仓库（对应 WhisperKit 内部的 `tokenizerNameForVariant`）。
-    /// 推测错了也无妨：WhisperKit 找不到时会自己下载。
+    /// Infers the tokenizer repo WhisperKit will use from the variant name (mirrors WhisperKit's internal `tokenizerNameForVariant`).
+    /// A wrong guess is harmless: WhisperKit downloads it itself if it can't find it.
     static func tokenizerRepo(for variant: String) -> String? {
         let name = variant.lowercased()
         if name.contains("large-v3") || name.contains("turbo") { return "openai/whisper-large-v3" }
@@ -83,18 +83,18 @@ enum ModelHub {
         return nil
     }
 
-    // MARK: - 模型目录
+    // MARK: - Model catalog
 
-    /// 远端模型目录：仓库里本机支持的变体，加上 WhisperKit 给这台 Mac 推荐的默认模型。
+    /// Remote model catalog: the variants in the repo that this machine supports, plus the default model WhisperKit recommends for this Mac.
     struct Catalog: Equatable, Sendable {
         var variants: [String]
         var recommended: String?
-        /// 没连上下载源，用的是内置列表。
+        /// Could not reach the endpoint; the built-in list is in use.
         var isFallback: Bool
     }
 
-    /// 从下载源读取 WhisperKit 的模型支持表（`config.json`）。连不上时 WhisperKit 会退回内置表，
-    /// 这时只列出 NotchSub 内置的几个模型，推荐模型仍按内置表给出。
+    /// Reads WhisperKit's model support table (`config.json`) from the endpoint. When unreachable, WhisperKit falls back to its built-in table,
+    /// so only the few models built into NotchSub are listed, and the recommended model still comes from the built-in table.
     static func fetchCatalog(storage: ModelStorage, endpoint: String, timeout: Duration = .seconds(20)) async -> Catalog {
         let deviceName = WhisperKit.deviceName()
         let remote = await withTimeout(timeout) {
@@ -108,7 +108,7 @@ enum ModelHub {
         return Catalog(variants: support.supported, recommended: support.default, isFallback: false)
     }
 
-    /// 超时返回 `nil`（并取消仍在进行的请求）。
+    /// Returns `nil` on timeout (and cancels the request still in flight).
     private static func withTimeout<T: Sendable>(
         _ timeout: Duration, _ operation: @escaping @Sendable () async -> T
     ) async -> T? {

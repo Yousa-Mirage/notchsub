@@ -5,7 +5,7 @@ struct SubtitleLine: Identifiable, Equatable {
     let id = UUID()
     var original: String
     var translation: String?
-    /// Konuşma dili hedef dille aynıysa çeviri gösterilmez.
+    /// No translation is shown if the spoken language is the same as the target language.
     var needsTranslation: Bool
 }
 
@@ -18,13 +18,13 @@ final class SubtitleStore {
     var partialNeedsTranslation = true
 
     var engineState: EngineState = .idle
-    /// Kullanıcı dinlemek istiyor (model hazır değilse hazır olunca başlar).
+    /// The user wants to listen (starts once the model is ready, if it is not yet).
     var wantsListening = false
-    /// Ses gerçekten yakalanıyor.
+    /// Audio is actually being captured.
     var isCapturing = false
     var level: Float = 0
     var errorMessage: String?
-    /// 当前 LLM 翻译服务；用 Apple 翻译时为 `nil`。用于显示"文字会发送到网络"的提示。
+    /// Current LLM translation service; `nil` when using Apple translation. Used to show the "text will be sent over the network" notice.
     var llmProfile: LLMProfile?
 
     func appendConfirmed(_ line: SubtitleLine) {

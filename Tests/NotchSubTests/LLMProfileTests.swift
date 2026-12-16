@@ -51,19 +51,19 @@ import Testing
         let database = try AppDatabase.inMemory()
         let secrets = InMemorySecretStore()
         let store = LLMProfileStore(database: database, secrets: secrets)
-        // 数据库里的时间精确到毫秒，用整秒的时间才能逐字段比较。
+        // Times in the database are precise to the millisecond; use whole-second times so fields can be compared one by one.
         var profile = LLMPreset.all.first { $0.id == "anthropic" }!.makeProfile(at: Date(timeIntervalSince1970: 1_800_000_000))
         profile.headers = ["X-Org": "team"]
         try store.save(profile, apiKey: "sk-ant-1")
         #expect(try store.profiles() == [profile])
         #expect(try store.apiKey(for: profile) == "sk-ant-1")
 
-        // 密钥不进数据库。
+        // The API key does not go into the database.
         let row = try await database.writer.read { try Row.fetchOne($0, sql: "SELECT * FROM llm_profiles") }
         #expect(row?.description.contains("sk-ant") == false)
         #expect(row?["headers"] as String? == #"{"X-Org":"team"}"#)
 
-        // apiKey 为 nil 不改动密钥，空字符串删除密钥。
+        // A nil apiKey leaves the key unchanged; an empty string deletes the key.
         profile.name = "Claude 2"
         try store.save(profile)
         #expect(try store.apiKey(for: profile) == "sk-ant-1")
@@ -81,7 +81,7 @@ import Testing
         let store = LLMProfileStore(database: try AppDatabase.inMemory(), secrets: InMemorySecretStore())
         let profile = LLMPreset.all.first { $0.id == "anthropic" }!.makeProfile()
         try store.save(profile)
-        // 没有密钥时 Anthropic 适配器拒绝创建。
+        // The Anthropic adapter refuses to be created without an API key.
         #expect(throws: LLMError.self) { try store.provider(for: profile) }
         try store.save(profile, apiKey: "k")
         let provider = try #require(try store.provider(for: profile) as? AnthropicProvider)

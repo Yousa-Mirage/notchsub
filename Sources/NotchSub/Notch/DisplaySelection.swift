@@ -1,15 +1,15 @@
 import AppKit
 
-/// 字幕面板显示在哪块屏幕上。
+/// Which screen the subtitle panel is shown on.
 enum DisplayMode: Hashable, Sendable {
-    /// 有刘海的屏优先，否则用主屏（原有行为）。
+    /// Prefer a screen with a notch, otherwise the main screen (the original behavior).
     case auto
-    /// 展开时跟随鼠标所在的屏；每块屏的刘海位置都能悬停/点击展开。
+    /// Follow the screen the mouse is on while expanded; the notch position on every screen can be hovered/clicked to expand.
     case followMouse
-    /// 固定在某块屏上，按显示器 UUID 识别。该屏不在线时按 `auto` 回退，接回后自动回到这块屏。
+    /// Pinned to a specific screen, identified by display UUID. Falls back as `auto` when that screen is offline and returns to it once reconnected.
     case fixed(String)
 
-    /// 存进 UserDefaults 的字符串："auto"、"followMouse"、"fixed:<UUID>"。
+    /// String stored in UserDefaults: "auto", "followMouse", "fixed:<UUID>".
     var storageValue: String {
         switch self {
         case .auto: "auto"
@@ -18,7 +18,7 @@ enum DisplayMode: Hashable, Sendable {
         }
     }
 
-    /// 解析 `storageValue`；无法识别的值一律当作 `auto`。
+    /// Parses `storageValue`; any unrecognized value is treated as `auto`.
     init(storageValue: String?) {
         switch storageValue {
         case "followMouse": self = .followMouse
@@ -29,26 +29,26 @@ enum DisplayMode: Hashable, Sendable {
     }
 }
 
-/// 一块屏幕的描述。和 NSScreen 解耦，选屏逻辑因此可以单元测试。
+/// Description of one screen. Decoupled from NSScreen so the screen-selection logic can be unit tested.
 struct DisplayInfo: Equatable, Sendable {
-    /// `CGDisplayCreateUUIDFromDisplayID` 得到的 UUID。插拔后不变（CGDirectDisplayID 会变）。
+    /// UUID from `CGDisplayCreateUUIDFromDisplayID`. Stable across plugging/unplugging (CGDirectDisplayID is not).
     var uuid: String
     var name: String
     var frame: CGRect
     var visibleFrame: CGRect
-    /// 刘海尺寸；没有刘海时为 nil。
+    /// Notch size; nil when there is no notch.
     var notchSize: CGSize?
     var isMain: Bool
 
     var hasNotch: Bool { notchSize != nil }
 }
 
-/// 按显示模式选屏。纯函数，不碰 NSScreen。
+/// Picks a screen for the display mode. A pure function that doesn't touch NSScreen.
 enum DisplayResolver {
     /// - Parameters:
-    ///   - mouse: 鼠标位置（全局坐标，同 `NSEvent.mouseLocation`）。
-    ///   - current: 面板当前所在屏的 UUID。`followMouse` 模式下只要这块屏还在线就留在原处，
-    ///     免得收起状态或展开中的面板随鼠标乱跳；传 nil 表示按鼠标重新选（展开时）。
+    ///   - mouse: Mouse position (global coordinates, same as `NSEvent.mouseLocation`).
+    ///   - current: UUID of the screen the panel is currently on. In `followMouse` mode the panel stays put as long as this screen is online,
+    ///     so a collapsed or expanding panel doesn't jump around with the mouse; pass nil to re-pick by mouse (when expanding).
     static func resolve(
         _ mode: DisplayMode, displays: [DisplayInfo], mouse: CGPoint, current: String? = nil
     ) -> DisplayInfo? {
@@ -63,16 +63,16 @@ enum DisplayResolver {
         }
     }
 
-    /// 有刘海的屏优先，其次主屏，再其次第一块屏。
+    /// Prefer a screen with a notch, then the main screen, then the first screen.
     static func automatic(_ displays: [DisplayInfo]) -> DisplayInfo? {
         displays.first(where: \.hasNotch) ?? displays.first(where: \.isMain) ?? displays.first
     }
 
-    /// 鼠标所在的屏。
+    /// The screen the mouse is on.
     ///
-    /// `NSEvent.mouseLocation` 的 y 在屏幕最上一行等于 `frame.maxY`，在最下一行略大于 `frame.minY`，
-    /// 所以先按 x ∈ [minX, maxX)、y ∈ (minY, maxY] 找（上下相邻的两块屏共用一条边时不会选错），
-    /// 找不到再放宽到闭区间。
+    /// `NSEvent.mouseLocation`'s y equals `frame.maxY` on the topmost row of the screen and is slightly greater than `frame.minY` on the bottom row,
+    /// so look first with x ∈ [minX, maxX), y ∈ (minY, maxY] (so two vertically adjacent screens sharing an edge are not mixed up),
+    /// and widen to closed intervals if nothing is found.
     static func display(at point: CGPoint, in displays: [DisplayInfo]) -> DisplayInfo? {
         displays.first { d in
             point.x >= d.frame.minX && point.x < d.frame.maxX && point.y > d.frame.minY && point.y <= d.frame.maxY
@@ -81,9 +81,9 @@ enum DisplayResolver {
 }
 
 extension NotchGeometry {
-    /// 无刘海屏上"假刘海"的宽度。
+    /// Width of the "fake notch" on screens without a notch.
     static let fakeNotchWidth: CGFloat = 180
-    /// 假刘海的最小高度；菜单栏隐藏时就用这个高度。
+    /// Minimum height of the fake notch; used when the menu bar is hidden.
     static let fallbackBarHeight: CGFloat = 24
 
     init(display: DisplayInfo) {
@@ -91,7 +91,7 @@ extension NotchGeometry {
             self.init(screenFrame: display.frame, notchSize: notch, hasNotch: true)
             return
         }
-        // 无刘海屏：菜单栏高度的假刘海。菜单栏隐藏时 visibleFrame 顶到屏幕顶端，差值为 0，回落到 24。
+        // Screen without a notch: a fake notch the height of the menu bar. With the menu bar hidden, visibleFrame reaches the top of the screen, the difference is 0, and it falls back to 24.
         let menuBar = display.frame.maxY - display.visibleFrame.maxY
         self.init(
             screenFrame: display.frame,
@@ -100,14 +100,14 @@ extension NotchGeometry {
         )
     }
 
-    /// 点是否落在热区内。包含上边缘：鼠标顶到屏幕最上一行时 y 等于 `frame.maxY`。
+    /// Whether the point lies inside the hot zone. Includes the top edge: when the mouse is at the topmost row of the screen, y equals `frame.maxY`.
     func hotZoneContains(_ point: CGPoint) -> Bool {
         hotZone.containsClosed(point)
     }
 }
 
 extension CGRect {
-    /// 闭区间版本的 `contains`（包含右边和上边）。
+    /// Closed-interval version of `contains` (includes the right and top edges).
     func containsClosed(_ point: CGPoint) -> Bool {
         point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY
     }
@@ -120,14 +120,14 @@ extension NSScreen {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
     }
 
-    /// 持久化用的屏幕标识。极少数情况下拿不到 UUID，退而用 display ID。
+    /// Screen identifier used for persistence. In rare cases no UUID is available, so fall back to the display ID.
     var displayUUID: String {
         guard let id = displayID else { return "unknown" }
         guard let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return "id-\(id)" }
         return CFUUIDCreateString(nil, uuid) as String
     }
 
-    /// 刘海尺寸；没有刘海时为 nil。
+    /// Notch size; nil when there is no notch.
     var notchSize: CGSize? {
         guard safeAreaInsets.top > 0, let left = auxiliaryTopLeftArea, let right = auxiliaryTopRightArea else {
             return nil
@@ -149,7 +149,7 @@ extension DisplayInfo {
         )
     }
 
-    /// 当前在线的所有屏幕。
+    /// All screens currently online.
     @MainActor
     static func connected() -> [DisplayInfo] {
         NSScreen.screens.map(DisplayInfo.init(screen:))
@@ -157,7 +157,7 @@ extension DisplayInfo {
 }
 
 extension AppSettings {
-    /// 切换显示模式；选固定屏时一并记下屏幕名字，屏幕断开后界面仍能显示它。
+    /// Switches the display mode; when a fixed screen is chosen, also records the screen name so the UI can still show it after the screen disconnects.
     func selectDisplay(_ mode: DisplayMode, among displays: [DisplayInfo]) {
         if case let .fixed(uuid) = mode, let display = displays.first(where: { $0.uuid == uuid }) {
             fixedDisplayName = display.name

@@ -2,7 +2,7 @@ import CoreGraphics
 import Testing
 @testable import NotchSub
 
-/// 测试用屏幕：内置刘海屏在原点，外接屏在右侧，另一块外接屏在内置屏上方。
+/// Test screens: the built-in notch screen at the origin, an external screen to its right, and another external screen above the built-in one.
 private enum Fixture {
     static let builtIn = DisplayInfo(
         uuid: "BUILTIN", name: "Built-in Retina Display",
@@ -19,7 +19,7 @@ private enum Fixture {
     static let above = DisplayInfo(
         uuid: "ABOVE", name: "LG UltraFine",
         frame: CGRect(x: 0, y: 982, width: 1920, height: 1080),
-        visibleFrame: CGRect(x: 0, y: 982, width: 1920, height: 1080), // 菜单栏隐藏
+        visibleFrame: CGRect(x: 0, y: 982, width: 1920, height: 1080), // menu bar hidden
         notchSize: nil, isMain: false
     )
     static let all = [builtIn, right, above]
@@ -64,7 +64,7 @@ private enum Fixture {
     @Test func fixedDisconnectedFallsBackToAuto() {
         let displays = [Fixture.builtIn, Fixture.above]
         #expect(DisplayResolver.resolve(.fixed("RIGHT"), displays: displays, mouse: mouse)?.uuid == "BUILTIN")
-        // 合盖只剩外接屏
+        // Lid closed: only the external screen remains
         #expect(DisplayResolver.resolve(.fixed("BUILTIN"), displays: [Fixture.right], mouse: mouse)?.uuid == "RIGHT")
     }
 
@@ -74,10 +74,10 @@ private enum Fixture {
     }
 
     @Test func followMouseTopEdge() {
-        // 鼠标顶到内置屏最上一行：y == maxY == 上方外接屏的 minY，应算内置屏。
+        // Mouse at the top row of the built-in screen: y == maxY == the minY of the external screen above, which should count as the built-in screen.
         let point = CGPoint(x: 756, y: 982)
         #expect(DisplayResolver.resolve(.followMouse, displays: Fixture.all, mouse: point)?.uuid == "BUILTIN")
-        // 最顶端那块屏的上边缘也要能选中
+        // The top edge of the topmost screen must also be selectable
         let top = CGPoint(x: 960, y: 2062)
         #expect(DisplayResolver.resolve(.followMouse, displays: Fixture.all, mouse: top)?.uuid == "ABOVE")
     }
@@ -86,7 +86,7 @@ private enum Fixture {
         let point = CGPoint(x: 2000, y: 700)
         let resolved = DisplayResolver.resolve(.followMouse, displays: Fixture.all, mouse: point, current: "ABOVE")
         #expect(resolved?.uuid == "ABOVE")
-        // 当前屏被拔掉：改用鼠标所在的屏
+        // The current screen was unplugged: fall back to the screen under the mouse
         let fallback = DisplayResolver.resolve(.followMouse, displays: [Fixture.builtIn, Fixture.right], mouse: point, current: "ABOVE")
         #expect(fallback?.uuid == "RIGHT")
     }
@@ -144,7 +144,7 @@ private enum Fixture {
     @Test func keepsDisconnectedFixedScreen() {
         let choices = DisplayChoice.screens([Fixture.builtIn], selected: .fixed("RIGHT"), savedName: "DELL U2720Q")
         #expect(choices.last == DisplayChoice(mode: .fixed("RIGHT"), title: "DELL U2720Q (Not Connected)"))
-        // 已连接的固定屏不重复列出
+        // A connected pinned screen is not listed twice
         let connected = DisplayChoice.screens(Fixture.all, selected: .fixed("RIGHT"), savedName: "DELL U2720Q")
         #expect(connected.count == 3)
     }

@@ -1,26 +1,26 @@
 import Foundation
 import WhisperKit
 
-/// Sürekli gelen sesi kayan bir pencereyle Whisper'a verir ve sonuçları
-/// "geçici" (hâlâ değişebilir) ve "kesin" (onaylanmış) olarak ayırır.
+/// Feeds continuously arriving audio to Whisper through a sliding window and splits the results
+/// into "partial" (may still change) and "final" (confirmed).
 ///
-/// Strateji:
-/// - Son onaylanan noktadan itibaren biriken ses her turda baştan yazıya dökülür.
-/// - Birden fazla segment varsa sonuncusu hariç hepsi onaylanır ve sesi tampondan atılır.
-/// - Sonda ≥0.6 sn sessizlik varsa ya da pencere 20 sn'yi aştıysa hepsi onaylanır.
-/// 已确认的一句话。`start`/`end` 是绝对时间（秒），从这个 `SampleBuffer` 创建起算。
+/// Strategy:
+/// - Audio accumulated since the last confirmed point is transcribed from the start on every round.
+/// - If there are multiple segments, all but the last are confirmed and their audio is dropped from the buffer.
+/// - If there is ≥0.6 s of trailing silence, or the window exceeds 20 s, everything is confirmed.
+/// A confirmed sentence. `start`/`end` are absolute times (seconds) counted from the creation of this `SampleBuffer`.
 struct TranscriptSegment: Sendable, Equatable {
     var text: String
     var language: String?
     var start: TimeInterval
     var end: TimeInterval
-    /// 被标记的片段（疑似幻觉、低置信度等）不在字幕里显示，但照常保存。
+    /// Flagged segments (suspected hallucination, low confidence, etc.) are not shown in the subtitles but are saved as usual.
     var flags: SegmentFlags = []
 }
 
 final class StreamingTranscriber: @unchecked Sendable {
     struct Events {
-        /// 临时结果；`nil` 表示清空。
+        /// Partial result; `nil` means clear.
         var partial: @Sendable (_ segment: TranscriptSegment?) -> Void
         var confirmed: @Sendable (_ segment: TranscriptSegment) -> Void
         var error: @Sendable (_ message: String) -> Void
@@ -62,7 +62,7 @@ final class StreamingTranscriber: @unchecked Sendable {
                 continue
             }
             lastTotal = total
-            // 窗口第一个样本的绝对时间：Whisper 给出的片段时间都相对于窗口开头。
+            // Absolute time of the window's first sample: segment times from Whisper are relative to the window start.
             let windowStart = Double(total - audio.count) / sampleRate
             func absolute(_ segment: CleanSegment, _ language: String?) -> TranscriptSegment {
                 TranscriptSegment(
@@ -74,7 +74,7 @@ final class StreamingTranscriber: @unchecked Sendable {
                 )
             }
 
-            // Konuşma yoksa bekleyen metni kesinleştir, sessiz sesi at.
+            // If there is no speech, confirm any pending text and drop the silent audio.
             guard EnergyVAD.hasVoice(audio) else {
                 flushPartial()
                 buffer.dropFirst(audio.count - Int(0.3 * sampleRate))
@@ -105,7 +105,7 @@ final class StreamingTranscriber: @unchecked Sendable {
 
             let silence = EnergyVAD.trailingSilence(audio)
             if silence >= finalizeSilenceSeconds || duration >= maxWindowSeconds {
-                // Cümle bitti: hepsini onayla.
+                // Sentence ended: confirm everything.
                 for segment in segments { events.confirmed(absolute(segment, detected)) }
                 pending = nil
                 events.partial(nil)
@@ -115,10 +115,10 @@ final class StreamingTranscriber: @unchecked Sendable {
                     : EnergyVAD.quietestPoint(in: audio, from: lastEnd - 0.4, to: lastEnd + 0.2)
                 buffer.dropFirst(min(endSample, audio.count))
             } else if segments.count >= 2 {
-                // Son segment hariç hepsini onayla.
+                // Confirm everything except the last segment.
                 let stable = segments.dropLast()
                 for segment in stable { events.confirmed(absolute(segment, detected)) }
-                // Zaman damgaları kelime sınırına tam oturmaz; sınır civarındaki en sessiz noktadan kes.
+                // Timestamps do not land exactly on word boundaries; cut at the quietest point near the boundary.
                 let cut = EnergyVAD.quietestPoint(
                     in: audio,
                     from: Double(min(stable.last!.end, segments.last!.start)) - 0.4,
@@ -136,7 +136,7 @@ final class StreamingTranscriber: @unchecked Sendable {
         }
     }
 
-    // MARK: - Temizlik ve halüsinasyon filtresi
+    // MARK: - Cleanup and hallucination filter
 
     struct CleanSegment: Equatable {
         var text: String
@@ -147,16 +147,16 @@ final class StreamingTranscriber: @unchecked Sendable {
 
     private static let specialTokens = try! NSRegularExpression(pattern: "<\\|[^|]*\\|>")
 
-    /// Whisper'ın sessizlik/müzikte sık uydurduğu kalıplar.
+    /// Patterns Whisper often makes up during silence/music.
     private static let hallucinations: Set<String> = [
         "thank you", "thanks for watching", "thank you for watching", "thank you very much",
         "please subscribe", "subtitles by the amaraorg community", "you", "bye",
         "altyazı mk", "izlediğiniz için teşekkürler", "teşekkürler",
     ]
 
-    /// 清理 Whisper 的输出片段。
-    /// 只丢弃没有内容的片段（空白、特殊 token、[Music] 这类注释、纯标点）；
-    /// 可疑但可能是真话的片段（"Thank you"、低置信度、重复）打上标记保留，由调用方决定是否显示。
+    /// Cleans up Whisper's output segments.
+    /// Only segments with no content are discarded (blank, special tokens, annotations like [Music], pure punctuation);
+    /// suspicious but possibly genuine segments ("Thank you", low confidence, repetition) are flagged and kept, and the caller decides whether to show them.
     static func clean(_ segment: TranscriptionSegment) -> CleanSegment? {
         var text = segment.text
         text = specialTokens.stringByReplacingMatches(
@@ -165,7 +165,7 @@ final class StreamingTranscriber: @unchecked Sendable {
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
 
-        // [Music], (applause), ♪ ... gibi açıklamalar
+        // Annotations such as [Music], (applause), ♪ ...
         if let first = text.first, let last = text.last,
            "[(*♪".contains(first), "])*♪".contains(last) { return nil }
         if text.allSatisfy({ $0.isPunctuation || $0.isWhitespace || $0 == "♪" }) { return nil }

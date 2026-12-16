@@ -2,13 +2,13 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// 设置页和菜单栏共用的显示位置选项。
+/// Display-location options shared by the Settings page and the menu bar.
 struct DisplayChoice: Identifiable, Equatable {
     let mode: DisplayMode
     let title: String
     var id: String { mode.storageValue }
 
-    /// 自动、跟随鼠标。
+    /// Auto, follow mouse.
     static var general: [DisplayChoice] {
         [
             DisplayChoice(mode: .auto, title: L("Automatic")),
@@ -16,10 +16,10 @@ struct DisplayChoice: Identifiable, Equatable {
         ]
     }
 
-    /// 在线的每块屏（标出刘海屏），再加上已选中但未连接的固定屏。
+    /// Every online screen (notch screens marked), plus the selected fixed screen if it is not connected.
     static func screens(_ displays: [DisplayInfo], selected: DisplayMode, savedName: String) -> [DisplayChoice] {
         var choices = displays.map { display in
-            // 两块同型号的屏名字相同，加序号区分。
+            // Two screens of the same model have the same name; add an index to tell them apart.
             var name = display.name
             let sameName = displays.filter { $0.name == display.name }
             if sameName.count > 1, let index = sameName.firstIndex(of: display) { name += " \(index + 1)" }
@@ -33,7 +33,7 @@ struct DisplayChoice: Identifiable, Equatable {
     }
 }
 
-/// 设置页"外观"里的"显示器"选择。
+/// The "Display" picker under Appearance in Settings.
 struct DisplayPicker: View {
     var settings: AppSettings
     @State private var displays = DisplayInfo.connected()

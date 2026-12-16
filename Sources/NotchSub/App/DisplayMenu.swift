@@ -1,6 +1,6 @@
 import AppKit
 
-/// 菜单栏里的"显示在 ▸"子菜单。每次打开前按当前在线的屏幕重建，勾选当前设置。
+/// The "Show on ▸" submenu in the menu bar. Rebuilt from the currently online screens each time before it opens, checking the current setting.
 @MainActor
 final class DisplayMenu: NSObject, NSMenuDelegate {
     let item = NSMenuItem(title: L("Show On"), action: nil, keyEquivalent: "")
@@ -8,7 +8,7 @@ final class DisplayMenu: NSObject, NSMenuDelegate {
     private let onChange: () -> Void
     private var displays: [DisplayInfo] = []
 
-    /// - Parameter onChange: 用户换了选项之后调用（用来立即重新布局）。
+    /// - Parameter onChange: Called after the user changes the option (to re-lay out immediately).
     init(settings: AppSettings, onChange: @escaping () -> Void) {
         self.settings = settings
         self.onChange = onChange

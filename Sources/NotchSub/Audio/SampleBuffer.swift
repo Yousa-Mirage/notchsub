@@ -1,10 +1,10 @@
 import Foundation
 
-/// Ses kuyruğundan yazılan, transkripsiyon döngüsünden okunan, kilitli örnek tamponu.
+/// A locked sample buffer written from the audio queue and read by the transcription loop.
 final class SampleBuffer: @unchecked Sendable {
     private let lock = NSLock()
     private var samples: [Float] = []
-    /// Şimdiye kadar eklenen toplam örnek sayısı (yeni ses gelip gelmediğini anlamak için).
+    /// Total number of samples appended so far (used to tell whether new audio has arrived).
     private var totalAppended = 0
     private let maxSamples: Int
 
@@ -22,7 +22,7 @@ final class SampleBuffer: @unchecked Sendable {
         }
     }
 
-    /// 至今追加的样本总数（`clear()` 不会清零），用来换算绝对时间。
+    /// Total number of samples appended so far (`clear()` does not reset it), used to convert to absolute time.
     func totalCount() -> Int {
         lock.lock()
         defer { lock.unlock() }
@@ -35,7 +35,7 @@ final class SampleBuffer: @unchecked Sendable {
         return (samples, totalAppended)
     }
 
-    /// Baştan `count` örneği atar (onaylanmış konuşma).
+    /// Drops the first `count` samples (the confirmed speech).
     func dropFirst(_ count: Int) {
         lock.lock()
         defer { lock.unlock() }
@@ -49,7 +49,7 @@ final class SampleBuffer: @unchecked Sendable {
     }
 }
 
-/// Basit enerji tabanlı ses etkinliği algılayıcı. Sistem sesi dijital ve temiz olduğu için yeterli.
+/// Simple energy-based voice activity detector. Sufficient because system audio is digital and clean.
 enum EnergyVAD {
     static let frameLength = 480 // 30 ms @ 16 kHz
     static let threshold: Float = 0.006
@@ -63,12 +63,12 @@ enum EnergyVAD {
         }
     }
 
-    /// En az ~150 ms sesli bölüm var mı?
+    /// Is there at least ~150 ms of voiced audio?
     static func hasVoice(_ samples: [Float]) -> Bool {
         frameEnergies(samples).filter { $0 > threshold }.count >= 5
     }
 
-    /// [from, to] saniye aralığında en düşük enerjili ~90 ms'lik pencerenin ortası (örnek indeksi).
+    /// Center (sample index) of the lowest-energy ~90 ms window within the [from, to] second range.
     static func quietestPoint(
         in samples: [Float],
         from: Double,
@@ -92,7 +92,7 @@ enum EnergyVAD {
         return (best + window / 2) * frameLength + frameLength / 2
     }
 
-    /// Sondaki kesintisiz sessizlik süresi (saniye).
+    /// Duration of the trailing uninterrupted silence (seconds).
     static func trailingSilence(_ samples: [Float], sampleRate: Double = SystemAudioCapture.targetSampleRate) -> Double {
         let energies = frameEnergies(samples)
         var silentFrames = 0

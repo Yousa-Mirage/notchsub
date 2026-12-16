@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Menü çubuğunun üstünde, çentiğin tam ortasında duran kenarlıksız panel.
+/// Borderless panel sitting above the menu bar, centered exactly on the notch.
 final class NotchPanel: NSPanel {
     init() {
         super.init(
@@ -24,24 +24,24 @@ final class NotchPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    // Menü çubuğunun üstüne yerleşebilmek için sistemin pencereyi aşağı itmesini engelle.
+    // Prevent the system from pushing the window down so it can sit above the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
         frameRect
     }
 }
 
-/// Etkin olmayan panelde ilk tıklamanın da butonlara ulaşması için.
+/// So that the first click on an inactive panel also reaches the buttons.
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// Bir ekranın çentik ölçüleri.
+/// Notch dimensions of a screen.
 struct NotchGeometry: Equatable {
     var screenFrame: CGRect
     var notchSize: CGSize
     var hasNotch: Bool
 
-    /// Fareyle açılmayı tetikleyen bölge.
+    /// Region that triggers expansion on mouse hover.
     var hotZone: CGRect {
         CGRect(
             x: screenFrame.midX - notchSize.width / 2 - 10,

@@ -2,13 +2,13 @@ import Foundation
 import Observation
 import WhisperKit
 
-/// Bir dil. `code` BCP-47 kimliğidir (ör. "en", "tr", "zh-Hant"); adlar sistem dilinde gösterilir.
+/// A language. `code` is a BCP-47 identifier (e.g. "en", "tr", "zh-Hant"); names are displayed in the system language.
 struct LanguageOption: Identifiable, Hashable {
     let code: String
     var id: String { code }
 
     var localeLanguage: Locale.Language { Locale.Language(identifier: code) }
-    /// Whisper'ın döndürdüğü kodla karşılaştırmak için yalın dil kodu ("zh-Hant" → "zh").
+    /// Bare language code for comparing with the code Whisper returns ("zh-Hant" → "zh").
     var baseCode: String { localeLanguage.languageCode?.identifier ?? code }
 
     var name: String {
@@ -23,7 +23,7 @@ struct LanguageOption: Identifiable, Hashable {
 
     static let auto = LanguageOption(code: "auto")
 
-    /// Whisper'ın tanıyabildiği tüm diller (~99), sistem dilinde alfabetik.
+    /// All languages Whisper can recognize (~99), alphabetical in the system language.
     static let spokenLanguages: [LanguageOption] = Constants.languageCodes
         .map { LanguageOption(code: $0) }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -32,7 +32,7 @@ struct LanguageOption: Identifiable, Hashable {
         LanguageOption(code: code)
     }
 
-    /// Mac'in birincil dili (ör. "tr", "en", "zh-Hans").
+    /// The Mac's primary language (e.g. "tr", "en", "zh-Hans").
     static var system: LanguageOption {
         let language = Locale.Language(identifier: Locale.preferredLanguages.first ?? "en")
         let code = language.languageCode?.identifier ?? "en"
@@ -43,7 +43,7 @@ struct LanguageOption: Identifiable, Hashable {
     }
 }
 
-/// Whisper model seçenekleri (argmaxinc/whisperkit-coreml deposundaki klasör adları).
+/// Whisper model options (folder names in the argmaxinc/whisperkit-coreml repo).
 struct ModelOption: Identifiable, Hashable {
     let variant: String
     let nameKey: String
@@ -80,21 +80,21 @@ final class AppSettings {
     var modelVariant: String { didSet { defaults.set(modelVariant, forKey: "modelVariant") } }
     var fontSize: Double { didSet { defaults.set(fontSize, forKey: "fontSize") } }
     var showOriginal: Bool { didSet { defaults.set(showOriginal, forKey: "showOriginal") } }
-    /// Dinleme sürerken dışarı tıklanınca bölme kapanmasın.
+    /// Don't close the pane when clicking outside while listening.
     var keepOpenWhileListening: Bool { didSet { defaults.set(keepOpenWhileListening, forKey: "keepOpenWhileListening") } }
-    /// 字幕显示在哪块屏幕上。
+    /// Which screen the subtitles are shown on.
     var displayMode: DisplayMode { didSet { defaults.set(displayMode.storageValue, forKey: "displayMode") } }
-    /// `fixed` 模式所选屏幕的名字。屏幕断开时界面显示为"名字（未连接）"。
+    /// Name of the screen chosen in `fixed` mode. When the screen is disconnected, the UI shows it as "name (not connected)".
     var fixedDisplayName: String { didSet { defaults.set(fixedDisplayName, forKey: "fixedDisplayName") } }
-    /// 收听时把会议音频存档为 AAC（约 14 MB/小时），供之后回放和重新转写。
+    /// While listening, archive the meeting audio as AAC (about 14 MB/hour) for later playback and re-transcription.
     var archiveAudio: Bool { didSet { defaults.set(archiveAudio, forKey: "archiveAudio") } }
-    /// 已确认句子的翻译引擎：`apple`，或某个 LLM profile 的 id。
+    /// Translation engine for confirmed sentences: `apple`, or the id of an LLM profile.
     var translationEngine: String { didSet { defaults.set(translationEngine, forKey: "translationEngine") } }
-    /// Whisper 模型的下载源（Hugging Face 或镜像，如 https://hf-mirror.com）；空字符串表示官方地址。
+    /// Download endpoint for Whisper models (Hugging Face or a mirror, e.g. https://hf-mirror.com); an empty string means the official address.
     var modelEndpoint: String { didSet { defaults.set(modelEndpoint, forKey: "modelEndpoint") } }
 
     private init() {
-        // Varsayılan: Mac'in dilinde altyazı. Sistem İngilizceyse kaynak dil otomatik algılanır.
+        // Default: subtitles in the Mac's language. If the system language is English, the source language is detected automatically.
         let system = LanguageOption.system
         defaults.register(defaults: [
             "sourceLanguage": system.baseCode == "en" ? LanguageOption.auto.code : "en",
@@ -123,7 +123,7 @@ final class AppSettings {
 
     static let appleTranslationEngine = "apple"
 
-    /// 选中的 LLM profile id；用 Apple 翻译时为 `nil`。
+    /// Id of the selected LLM profile; `nil` when using Apple translation.
     var translationProfileID: UUID? { UUID(uuidString: translationEngine) }
 
     var source: LanguageOption { LanguageOption.find(sourceLanguage) }

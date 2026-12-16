@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 编译并打包 build/NotchSub.app：./scripts/build-app.sh [--run]
+# Builds and packages build/NotchSub.app: ./scripts/build-app.sh [--run]
 #
-# 签名：环境变量 CODESIGN_IDENTITY 可指定证书（SHA-1 或名称）。
-# 未设置时自动使用钥匙串里第一张有效的 "Apple Development" 证书；找不到则用 ad-hoc 签名。
-# 用固定证书签名，"系统录音"权限才不会在每次重编译后失效。
+# Signing: the CODESIGN_IDENTITY environment variable can specify a certificate (SHA-1 or name).
+# If unset, the first valid "Apple Development" certificate in the keychain is used; if none is found, ad-hoc signing is used.
+# Signing with a fixed certificate keeps the "System Audio Recording" permission from being invalidated by every rebuild.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -26,11 +26,11 @@ cp "$BIN_DIR/NotchSub" "$APP/Contents/MacOS/NotchSub"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp -R Resources/Localization/*.lproj "$APP/Contents/Resources/"
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
-# SwiftPM 资源包（依赖库需要的文件）
+# SwiftPM resource bundles (files needed by dependency libraries)
 find "$BIN_DIR" -maxdepth 1 -name "*.bundle" -exec cp -R {} "$APP/Contents/Resources/" \;
 
-# 确认二进制记录的 SDK 版本正确
-# （下面几处 awk 不用 exit 提前退出：上游命令会因 SIGPIPE 失败，在 pipefail 下中断脚本）
+# Verify that the SDK version recorded in the binary is correct
+# (the awk calls below do not exit early: upstream commands would fail with SIGPIPE and abort the script under pipefail)
 LINKED_SDK="$(vtool -show-build "$APP/Contents/MacOS/NotchSub" | awk '$1 == "sdk" && !found {print $2; found = 1}')"
 if [[ "$LINKED_SDK" != "$SDK_VERSION" ]]; then
   echo "! 二进制记录的 SDK 版本是 $LINKED_SDK，当前 SDK 是 $SDK_VERSION：请把 Package.swift 里的 linkedSDKVersion 改成 $SDK_VERSION" >&2
