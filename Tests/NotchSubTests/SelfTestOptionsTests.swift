@@ -13,12 +13,13 @@ import Testing
 
     @Test func allFlags() throws {
         let options = try #require(SelfTest.Options.parse(
-            ["a.wav", "--model", "small", "--lang", "auto", "--speed", "2.5", "--out", "x.tsv"]
+            ["a.wav", "--model", "small", "--lang", "auto", "--speed", "2.5", "--out", "x.tsv", "--db", "m.sqlite"]
         ))
         #expect(options.variant == "small")
         #expect(options.language == nil)
         #expect(options.speed == 2.5)
         #expect(options.outPath == "x.tsv")
+        #expect(options.databasePath == "m.sqlite")
     }
 
     @Test func legacyPositionalVariant() throws {

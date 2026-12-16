@@ -7,6 +7,9 @@ final class AppController {
     let settings: AppSettings
     let store = SubtitleStore()
     let translator = AppleTranslator()
+    /// 会议记录数据库；打开失败时为 `nil`（字幕照常工作，只是不保存）。
+    let database: AppDatabase?
+    private let recorder: MeetingRecorder?
 
     private let engine = WhisperEngine()
     private let capture = SystemAudioCapture()
@@ -14,9 +17,25 @@ final class AppController {
     private lazy var transcriber = StreamingTranscriber(engine: engine, buffer: buffer)
     private var transcriptionTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
+    /// 当前临时结果（带时间戳），停止收听时把它作为最后一句保存。
+    private var partialSegment: TranscriptSegment?
 
     init(settings: AppSettings) {
         self.settings = settings
+
+        do {
+            let database = try AppDatabase.openOnDisk()
+            try database.closeUnfinishedSessions()
+            self.database = database
+            recorder = MeetingRecorder(database: database)
+        } catch {
+            database = nil
+            recorder = nil
+            store.errorMessage = "无法打开会议记录数据库：\(error.localizedDescription)"
+        }
+        recorder?.onError = { [weak store] message in
+            Task { @MainActor in store?.errorMessage = message }
+        }
 
         let buffer = buffer
         capture.onSamples = { samples in buffer.append(samples) }
@@ -66,6 +85,7 @@ final class AppController {
     func stopListening() {
         store.wantsListening = false
         stopCapture()
+        recorder?.end()
     }
 
     func toggleListening() {
@@ -82,6 +102,14 @@ final class AppController {
             return
         }
         store.isCapturing = true
+        // 换模型、换输出设备时会重启采集，但仍属于同一个会话。
+        recorder?.begin(
+            originSeconds: Double(buffer.totalCount()) / SystemAudioCapture.targetSampleRate,
+            sourceLanguage: settings.source == .auto ? nil : settings.source.code,
+            targetLanguage: settings.target.code,
+            asrEngine: "whisper",
+            asrModel: settings.modelVariant
+        )
         startTranscription()
     }
 
@@ -93,9 +121,10 @@ final class AppController {
         store.isCapturing = false
         store.level = 0
         // Ekranda yarım kalan metni kesin satıra taşı.
-        if !store.partialOriginal.isEmpty {
-            confirm(store.partialOriginal, language: nil)
+        if let partial = partialSegment, !store.partialOriginal.isEmpty {
+            confirm(partial)
         }
+        partialSegment = nil
         store.clearPartial()
     }
 
@@ -112,11 +141,11 @@ final class AppController {
         let language = settings.source == .auto ? nil : settings.source.code
         let transcriber = transcriber
         let events = StreamingTranscriber.Events(
-            partial: { [weak self] text, language in
-                Task { @MainActor in self?.updatePartial(text, language: language) }
+            partial: { [weak self] segment in
+                Task { @MainActor in self?.updatePartial(segment) }
             },
             confirmed: { [weak self] segment in
-                Task { @MainActor in self?.confirm(segment.text, language: segment.language) }
+                Task { @MainActor in self?.confirm(segment) }
             },
             error: { [weak self] message in
                 Task { @MainActor in self?.store.errorMessage = message }
@@ -129,8 +158,11 @@ final class AppController {
 
     // MARK: - Altyazı akışı
 
-    private func updatePartial(_ text: String, language: String?) {
+    private func updatePartial(_ segment: TranscriptSegment?) {
+        let text = segment?.text ?? ""
+        let language = segment?.language
         guard store.isCapturing || text.isEmpty else { return }
+        partialSegment = segment
         store.partialOriginal = text
         guard !text.isEmpty else {
             store.partialTranslation = nil
@@ -145,18 +177,33 @@ final class AppController {
         }
     }
 
-    private func confirm(_ text: String, language: String?) {
-        let needs = translator.needsTranslation(detectedLanguage: language)
+    private func confirm(_ segment: TranscriptSegment) {
+        let text = segment.text
+        let needs = translator.needsTranslation(detectedLanguage: segment.language)
         var line = SubtitleLine(original: text, translation: nil, needsTranslation: needs)
         // Geçici çeviri aynı metne aitse, kesin çeviri gelene kadar onu göster.
         if needs, store.partialOriginal == text { line.translation = store.partialTranslation }
         store.appendConfirmed(line)
-        if store.partialOriginal == text { store.clearPartial() }
-        guard needs else { return }
+        if store.partialOriginal == text {
+            store.clearPartial()
+            partialSegment = nil
+        }
         let id = line.id
+        let segmentId = recorder?.record(segment, id: id)
+        guard needs else { return }
+        let recorder = recorder
+        let target = translator.target.code
+        let requested = ContinuousClock.now
         translator.translate(text) { [weak store] translation in
             guard let translation else { return }
             store?.setTranslation(translation, for: id)
+            if let segmentId {
+                let elapsed = requested.duration(to: .now)
+                recorder?.recordTranslation(
+                    segmentId: segmentId, engine: "apple", targetLanguage: target, text: translation,
+                    latencyMs: Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
+                )
+            }
         }
     }
 

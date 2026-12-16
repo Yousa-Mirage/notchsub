@@ -22,6 +22,13 @@ final class SampleBuffer: @unchecked Sendable {
         }
     }
 
+    /// 至今追加的样本总数（`clear()` 不会清零），用来换算绝对时间。
+    func totalCount() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return totalAppended
+    }
+
     func snapshot() -> (samples: [Float], total: Int) {
         lock.lock()
         defer { lock.unlock() }

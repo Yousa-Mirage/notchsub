@@ -18,7 +18,8 @@ struct TranscriptSegment: Sendable, Equatable {
 
 final class StreamingTranscriber: @unchecked Sendable {
     struct Events {
-        var partial: @Sendable (_ text: String, _ language: String?) -> Void
+        /// 临时结果；`nil` 表示清空。
+        var partial: @Sendable (_ segment: TranscriptSegment?) -> Void
         var confirmed: @Sendable (_ segment: TranscriptSegment) -> Void
         var error: @Sendable (_ message: String) -> Void
     }
@@ -45,7 +46,7 @@ final class StreamingTranscriber: @unchecked Sendable {
             if let segment = pending {
                 events.confirmed(segment)
                 pending = nil
-                events.partial("", nil)
+                events.partial(nil)
             }
         }
 
@@ -104,7 +105,7 @@ final class StreamingTranscriber: @unchecked Sendable {
                 // Cümle bitti: hepsini onayla.
                 for segment in segments { events.confirmed(absolute(segment, detected)) }
                 pending = nil
-                events.partial("", nil)
+                events.partial(nil)
                 let lastEnd = Double(segments.last!.end)
                 let endSample = silence >= finalizeSilenceSeconds
                     ? audio.count - Int(0.2 * sampleRate)
@@ -123,11 +124,11 @@ final class StreamingTranscriber: @unchecked Sendable {
                 buffer.dropFirst(min(cut, audio.count))
                 let last = absolute(segments.last!, detected)
                 pending = last
-                events.partial(last.text, detected)
+                events.partial(last)
             } else {
                 let only = absolute(segments[0], detected)
                 pending = only
-                events.partial(only.text, detected)
+                events.partial(only)
             }
         }
     }

@@ -14,6 +14,8 @@ enum SelfTest {
         /// 送入速度倍数。1 为实时；大于 1 可以快速试跑，但延迟数字不再代表真实情况。
         var speed: Double = 1
         var outPath: String?
+        /// 把结果写进这个 SQLite 数据库（用来验证落库流程）。
+        var databasePath: String?
 
         static let usage = """
         用法：NotchSub --selftest <音频文件> [选项]
@@ -21,6 +23,7 @@ enum SelfTest {
           --lang <代码|auto>  源语言，默认 en；auto 为自动识别
           --speed <倍数>      送入速度，默认 1（实时）
           --out <文件.tsv>    把每句结果写成 TSV
+          --db <文件.sqlite>  把会话和每句结果写进这个数据库
         兼容旧写法：NotchSub --selftest <音频文件> <模型变体>
         """
 
@@ -43,6 +46,7 @@ enum SelfTest {
                     guard let speed = Double(value), speed > 0 else { return nil }
                     options.speed = speed
                 case "--out": options.outPath = value
+                case "--db": options.databasePath = value
                 default: return nil
                 }
             }
@@ -85,19 +89,37 @@ enum SelfTest {
         let chunkSeconds = Double(chunk) / sampleRate
         let speed = options.speed
 
+        let recorder: MeetingRecorder?
+        if let databasePath = options.databasePath {
+            do {
+                recorder = MeetingRecorder(database: try AppDatabase.openOnDisk(at: URL(fileURLWithPath: databasePath)))
+            } catch {
+                print("无法打开数据库 \(databasePath)：\(error.localizedDescription)")
+                return
+            }
+            recorder?.onError = { print("数据库错误：", $0) }
+            recorder?.begin(
+                originSeconds: 0, sourceLanguage: options.language, targetLanguage: nil,
+                asrEngine: "whisper", asrModel: options.variant
+            )
+        } else {
+            recorder = nil
+        }
+
         let buffer = SampleBuffer()
         let transcriber = StreamingTranscriber(engine: engine, buffer: buffer)
         let log = RecordLog()
         let t0 = clock.now
         let elapsed: @Sendable () -> Double = { seconds(t0.duration(to: clock.now)) }
         let events = StreamingTranscriber.Events(
-            partial: { text, _ in
-                guard !text.isEmpty else { return }
-                print(String(format: "%7.2f ~ ", elapsed()) + text)
+            partial: { segment in
+                guard let segment else { return }
+                print(String(format: "%7.2f ~ ", elapsed()) + segment.text)
             },
             confirmed: { segment in
                 let now = elapsed()
                 log.append(Record(segment: segment, confirmedAt: now))
+                recorder?.record(segment)
                 print(String(format: "%7.2f ✓ ", now) + "[\(segment.language ?? "?")] \(segment.text)")
             },
             error: { print("错误：", $0) }
@@ -121,6 +143,8 @@ enum SelfTest {
         task.cancel()
         await task.value
         let runSeconds = elapsed()
+        recorder?.end()
+        await recorder?.flush()
 
         // 句尾音频到达缓冲区的时刻 → 确认时刻
         let records = log.records
