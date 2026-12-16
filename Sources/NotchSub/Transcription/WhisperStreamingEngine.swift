@@ -12,6 +12,7 @@ final class WhisperStreamingEngine: TranscriptionEngine, @unchecked Sendable {
     typealias Events = TranscriptionEvents
 
     var engineID: String { WhisperEngine.engineID }
+    var modelID: String? { engine.loadedVariant }
 
     private let engine: WhisperEngine
     private let buffer: SampleBuffer
