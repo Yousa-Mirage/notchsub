@@ -89,3 +89,14 @@ import Testing
         #expect(provider.configuration.effort == "low")
     }
 }
+
+final class InMemorySecretStore: SecretStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var secrets: [String: String] = [:]
+
+    func secret(for account: String) throws -> String? { lock.withLock { secrets[account] } }
+
+    func setSecret(_ secret: String?, for account: String) throws {
+        lock.withLock { secrets[account] = secret?.isEmpty == false ? secret : nil }
+    }
+}

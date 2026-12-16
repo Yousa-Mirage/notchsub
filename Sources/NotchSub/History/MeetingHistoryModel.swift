@@ -52,12 +52,6 @@ final class MeetingHistoryModel {
         observeSessions(debounce: false)
     }
 
-    func stop() {
-        sessionsTask?.cancel()
-        transcriptTask?.cancel()
-        stopPlayback()
-    }
-
     // MARK: - Observing the database
 
     private func observeSessions(debounce: Bool) {

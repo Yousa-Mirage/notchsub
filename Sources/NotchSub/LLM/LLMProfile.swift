@@ -80,17 +80,16 @@ struct LLMPreset: Identifiable, Sendable {
     var kind: LLMProviderKind
     var baseURL: String?
     var model: String
-    var needsKey: Bool
 
     static let all: [LLMPreset] = [
-        .init(id: "ollama", name: "Ollama", kind: .openAICompatible, baseURL: "http://localhost:11434/v1", model: "", needsKey: false),
-        .init(id: "lmstudio", name: "LM Studio", kind: .openAICompatible, baseURL: "http://localhost:1234/v1", model: "", needsKey: false),
-        .init(id: "apple", name: "Apple Intelligence", kind: .appleOnDevice, baseURL: nil, model: AppleOnDeviceProvider.modelID, needsKey: false),
-        .init(id: "anthropic", name: "Claude (Anthropic)", kind: .anthropic, baseURL: AnthropicProvider.defaultBaseURL.absoluteString, model: AnthropicProvider.defaultModel, needsKey: true),
-        .init(id: "openai", name: "OpenAI", kind: .openAICompatible, baseURL: "https://api.openai.com/v1", model: "", needsKey: true),
-        .init(id: "deepseek", name: "DeepSeek", kind: .openAICompatible, baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat", needsKey: true),
-        .init(id: "openrouter", name: "OpenRouter", kind: .openAICompatible, baseURL: "https://openrouter.ai/api/v1", model: "", needsKey: true),
-        .init(id: "custom", name: "OpenAI-compatible", kind: .openAICompatible, baseURL: "http://", model: "", needsKey: false),
+        .init(id: "ollama", name: "Ollama", kind: .openAICompatible, baseURL: "http://localhost:11434/v1", model: ""),
+        .init(id: "lmstudio", name: "LM Studio", kind: .openAICompatible, baseURL: "http://localhost:1234/v1", model: ""),
+        .init(id: "apple", name: "Apple Intelligence", kind: .appleOnDevice, baseURL: nil, model: AppleOnDeviceProvider.modelID),
+        .init(id: "anthropic", name: "Claude (Anthropic)", kind: .anthropic, baseURL: AnthropicProvider.defaultBaseURL.absoluteString, model: AnthropicProvider.defaultModel),
+        .init(id: "openai", name: "OpenAI", kind: .openAICompatible, baseURL: "https://api.openai.com/v1", model: ""),
+        .init(id: "deepseek", name: "DeepSeek", kind: .openAICompatible, baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat"),
+        .init(id: "openrouter", name: "OpenRouter", kind: .openAICompatible, baseURL: "https://openrouter.ai/api/v1", model: ""),
+        .init(id: "custom", name: "OpenAI-compatible", kind: .openAICompatible, baseURL: "http://", model: ""),
     ]
 
     func makeProfile(at date: Date = Date()) -> LLMProfile {
@@ -155,17 +154,6 @@ struct KeychainSecretStore: SecretStore {
         item[kSecAttrLabel as String] = "NotchSub LLM API key"
         let added = SecItemAdd(item as CFDictionary, nil)
         guard added == errSecSuccess else { throw KeychainError(status: added) }
-    }
-}
-
-final class InMemorySecretStore: SecretStore, @unchecked Sendable {
-    private let lock = NSLock()
-    private var secrets: [String: String] = [:]
-
-    func secret(for account: String) throws -> String? { lock.withLock { secrets[account] } }
-
-    func setSecret(_ secret: String?, for account: String) throws {
-        lock.withLock { secrets[account] = secret?.isEmpty == false ? secret : nil }
     }
 }
 

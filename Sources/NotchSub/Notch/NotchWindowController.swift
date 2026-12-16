@@ -125,7 +125,7 @@ final class NotchWindowController {
             // Follow mouse: when expanding, clicking the notch on another screen moves the panel there.
             place(on: display)
         } else if !panel.frame.contains(point), !shouldStayOpen() {
-            collapse(userInitiated: false)
+            collapse()
         }
     }
 
@@ -138,14 +138,10 @@ final class NotchWindowController {
         onExpand?()
     }
 
-    func collapse(userInitiated: Bool) {
+    func collapse() {
         guard state.isExpanded else { return }
         state.isExpanded = false
         panel.ignoresMouseEvents = true
         onCollapse?()
-    }
-
-    func toggle() {
-        state.isExpanded ? collapse(userInitiated: true) : expand()
     }
 }

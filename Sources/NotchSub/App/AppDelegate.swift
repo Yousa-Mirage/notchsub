@@ -71,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     openSettings: { [weak self] in self?.settingsWindow.show() },
                     collapse: { [weak self] in
                         controller.stopListening()
-                        self?.notch.collapse(userInitiated: true)
+                        self?.notch.collapse()
                     },
                     clear: { controller.store.clearAll() }
                 )
@@ -125,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleListening() {
         if controller.store.wantsListening {
             controller.stopListening()
-            notch.collapse(userInitiated: false)
+            notch.collapse()
         } else {
             notch.expand()
             controller.startListening()

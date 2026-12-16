@@ -28,7 +28,6 @@ final class AppleTranslator {
 
     private(set) var configuration: TranslationSession.Configuration?
     private(set) var packStatus: PackStatus = .unknown
-    private(set) var isSessionActive = false
 
     private(set) var source: LanguageOption = .auto
     private(set) var target: LanguageOption = .system
@@ -125,8 +124,6 @@ final class AppleTranslator {
     }
 
     func run(session: TranslationSession) async {
-        isSessionActive = true
-        defer { isSessionActive = false }
         while !Task.isCancelled {
             let job: Job
             if !jobs.isEmpty {

@@ -28,10 +28,6 @@ struct LanguageOption: Identifiable, Hashable {
         .map { LanguageOption(code: $0) }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
-    static func find(_ code: String) -> LanguageOption {
-        LanguageOption(code: code)
-    }
-
     /// The Mac's primary language (e.g. "tr", "en", "zh-Hans").
     static var system: LanguageOption {
         let language = Locale.Language(identifier: Locale.preferredLanguages.first ?? "en")
@@ -126,6 +122,6 @@ final class AppSettings {
     /// Id of the selected LLM profile; `nil` when using Apple translation.
     var translationProfileID: UUID? { UUID(uuidString: translationEngine) }
 
-    var source: LanguageOption { LanguageOption.find(sourceLanguage) }
-    var target: LanguageOption { LanguageOption.find(targetLanguage) }
+    var source: LanguageOption { LanguageOption(code: sourceLanguage) }
+    var target: LanguageOption { LanguageOption(code: targetLanguage) }
 }

@@ -81,7 +81,7 @@ private struct ExpandedContent: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            HeaderBar(store: store, settings: settings, translator: translator, actions: actions)
+            HeaderBar(store: store, settings: settings, actions: actions)
             SubtitleBody(store: store, settings: settings, translator: translator, openSettings: actions.openSettings)
         }
     }
@@ -92,7 +92,6 @@ private struct ExpandedContent: View {
 private struct HeaderBar: View {
     let store: SubtitleStore
     let settings: AppSettings
-    let translator: AppleTranslator
     let actions: NotchActions
 
     var body: some View {
