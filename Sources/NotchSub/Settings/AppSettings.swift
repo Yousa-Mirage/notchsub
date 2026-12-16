@@ -82,6 +82,10 @@ final class AppSettings {
     var showOriginal: Bool { didSet { defaults.set(showOriginal, forKey: "showOriginal") } }
     /// Dinleme sürerken dışarı tıklanınca bölme kapanmasın.
     var keepOpenWhileListening: Bool { didSet { defaults.set(keepOpenWhileListening, forKey: "keepOpenWhileListening") } }
+    /// 字幕显示在哪块屏幕上。
+    var displayMode: DisplayMode { didSet { defaults.set(displayMode.storageValue, forKey: "displayMode") } }
+    /// `fixed` 模式所选屏幕的名字。屏幕断开时界面显示为"名字（未连接）"。
+    var fixedDisplayName: String { didSet { defaults.set(fixedDisplayName, forKey: "fixedDisplayName") } }
 
     private init() {
         // Varsayılan: Mac'in dilinde altyazı. Sistem İngilizceyse kaynak dil otomatik algılanır.
@@ -93,6 +97,8 @@ final class AppSettings {
             "fontSize": 17.0,
             "showOriginal": true,
             "keepOpenWhileListening": true,
+            "displayMode": DisplayMode.auto.storageValue,
+            "fixedDisplayName": "",
         ])
         sourceLanguage = defaults.string(forKey: "sourceLanguage")!
         targetLanguage = defaults.string(forKey: "targetLanguage")!
@@ -100,6 +106,8 @@ final class AppSettings {
         fontSize = defaults.double(forKey: "fontSize")
         showOriginal = defaults.bool(forKey: "showOriginal")
         keepOpenWhileListening = defaults.bool(forKey: "keepOpenWhileListening")
+        displayMode = DisplayMode(storageValue: defaults.string(forKey: "displayMode"))
+        fixedDisplayName = defaults.string(forKey: "fixedDisplayName") ?? ""
     }
 
     var source: LanguageOption { LanguageOption.find(sourceLanguage) }
