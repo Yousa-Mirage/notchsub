@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: SettingsWindowController!
     private var statusItem: NSStatusItem!
     private var listenMenuItem: NSMenuItem!
+    private var displayMenu: DisplayMenu!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let controller = controller
@@ -68,6 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         listenMenuItem = NSMenuItem(title: L("Start Subtitles"), action: #selector(toggleListening), keyEquivalent: "")
         listenMenuItem.target = self
         menu.addItem(listenMenuItem)
+        displayMenu = DisplayMenu(settings: settings) { [weak self] in self?.notch.relayout() }
+        menu.addItem(displayMenu.item)
         let settingsItem = NSMenuItem(title: L("Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)

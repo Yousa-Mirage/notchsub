@@ -59,3 +59,10 @@
 "~1.6 GB · highest quality" = "~1.6 GB · सर्वोच्च गुणवत्ता";
 "Small" = "Small";
 "~216 MB · fastest, lower quality" = "~216 MB · सबसे तेज़, कम गुणवत्ता";
+"Display" = "Display";
+"Automatic" = "Automatic";
+"Follow Mouse" = "Follow Mouse";
+"%@ (Notch)" = "%@ (Notch)";
+"%@ (Not Connected)" = "%@ (Not Connected)";
+"Unknown Display" = "Unknown Display";
+"Show On" = "Show On";

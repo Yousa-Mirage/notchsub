@@ -59,3 +59,10 @@
 "~1.6 GB · highest quality" = "約1.6 GB・最高品質";
 "Small" = "Small";
 "~216 MB · fastest, lower quality" = "約216 MB・最速、品質は低め";
+"Display" = "Display";
+"Automatic" = "Automatic";
+"Follow Mouse" = "Follow Mouse";
+"%@ (Notch)" = "%@ (Notch)";
+"%@ (Not Connected)" = "%@ (Not Connected)";
+"Unknown Display" = "Unknown Display";
+"Show On" = "Show On";

@@ -59,3 +59,10 @@
 "~1.6 GB · highest quality" = "~1,6 GB · en yüksek kalite";
 "Small" = "Small";
 "~216 MB · fastest, lower quality" = "~216 MB · en hızlı, daha düşük kalite";
+"Display" = "Display";
+"Automatic" = "Automatic";
+"Follow Mouse" = "Follow Mouse";
+"%@ (Notch)" = "%@ (Notch)";
+"%@ (Not Connected)" = "%@ (Not Connected)";
+"Unknown Display" = "Unknown Display";
+"Show On" = "Show On";

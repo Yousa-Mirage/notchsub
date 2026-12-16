@@ -59,3 +59,10 @@
 "~1.6 GB · highest quality" = "약 1.6GB · 최고 품질";
 "Small" = "Small";
 "~216 MB · fastest, lower quality" = "약 216MB · 가장 빠름, 낮은 품질";
+"Display" = "Display";
+"Automatic" = "Automatic";
+"Follow Mouse" = "Follow Mouse";
+"%@ (Notch)" = "%@ (Notch)";
+"%@ (Not Connected)" = "%@ (Not Connected)";
+"Unknown Display" = "Unknown Display";
+"Show On" = "Show On";

@@ -59,3 +59,10 @@
 "~1.6 GB · highest quality" = "約 1.6 GB · 最高品質";
 "Small" = "Small";
 "~216 MB · fastest, lower quality" = "約 216 MB · 最快，品質較低";
+"Display" = "顯示器";
+"Automatic" = "自動";
+"Follow Mouse" = "跟隨滑鼠";
+"%@ (Notch)" = "%@（瀏海螢幕）";
+"%@ (Not Connected)" = "%@（未連線）";
+"Unknown Display" = "未知顯示器";
+"Show On" = "顯示於";

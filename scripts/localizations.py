@@ -744,6 +744,19 @@ LANGS = {
     ],
 }
 
+# 按键名给出译文的追加字符串（新功能的字符串加在这里，不用改上面按位置对齐的列表）。
+# 某个语言没有译文时回退到英文，也就是键名本身。
+EXTRA_STRINGS = {
+    # 阶段 1：指定显示器
+    "Display": {"zh-Hans": "显示器", "zh-Hant": "顯示器"},
+    "Automatic": {"zh-Hans": "自动", "zh-Hant": "自動"},
+    "Follow Mouse": {"zh-Hans": "跟随鼠标", "zh-Hant": "跟隨滑鼠"},
+    "%@ (Notch)": {"zh-Hans": "%@（刘海屏）", "zh-Hant": "%@（瀏海螢幕）"},
+    "%@ (Not Connected)": {"zh-Hans": "%@（未连接）", "zh-Hant": "%@（未連線）"},
+    "Unknown Display": {"zh-Hans": "未知显示器", "zh-Hant": "未知顯示器"},
+    "Show On": {"zh-Hans": "显示在", "zh-Hant": "顯示於"},
+}
+
 
 def escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
@@ -760,13 +773,17 @@ def main() -> None:
                 raise SystemExit(f"{lang}: placeholder mismatch in {key!r} → {value!r}")
         folder = root / f"{lang}.lproj"
         folder.mkdir(parents=True, exist_ok=True)
-        lines = [f'"{escape(k)}" = "{escape(v)}";' for k, v in zip(KEYS, values)]
+        extra = [(k, t.get(lang, k)) for k, t in EXTRA_STRINGS.items()]
+        for key, value in extra:
+            if key.count("%@") != value.count("%@") or key.count("%d") != value.count("%d"):
+                raise SystemExit(f"{lang}: placeholder mismatch in {key!r} → {value!r}")
+        lines = [f'"{escape(k)}" = "{escape(v)}";' for k, v in list(zip(KEYS, values)) + extra]
         (folder / "Localizable.strings").write_text("\n".join(lines) + "\n", encoding="utf-8")
         (folder / "InfoPlist.strings").write_text(
             f'"{USAGE_KEY}" = "{escape(values[-1])}";\n"CFBundleDisplayName" = "NotchSub";\n',
             encoding="utf-8",
         )
-    print(f"✓ {len(LANGS)} languages × {len(KEYS)} strings")
+    print(f"✓ {len(LANGS)} languages × {len(KEYS) + len(EXTRA_STRINGS)} strings")
 
 
 if __name__ == "__main__":

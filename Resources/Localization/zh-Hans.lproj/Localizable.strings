@@ -59,3 +59,10 @@
 "~1.6 GB · highest quality" = "约 1.6 GB · 最高质量";
 "Small" = "Small";
 "~216 MB · fastest, lower quality" = "约 216 MB · 最快，质量较低";
+"Display" = "显示器";
+"Automatic" = "自动";
+"Follow Mouse" = "跟随鼠标";
+"%@ (Notch)" = "%@（刘海屏）";
+"%@ (Not Connected)" = "%@（未连接）";
+"Unknown Display" = "未知显示器";
+"Show On" = "显示在";

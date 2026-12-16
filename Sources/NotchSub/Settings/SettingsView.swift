@@ -52,6 +52,7 @@ struct SettingsView: View {
                 }
                 Toggle(L("Also show original text"), isOn: $settings.showOriginal)
                 Toggle(L("Stay open when clicking outside while listening"), isOn: $settings.keepOpenWhileListening)
+                DisplayPicker(settings: settings)
             }
 
             Section {
@@ -71,6 +72,7 @@ struct SettingsView: View {
         .onChange(of: settings.modelVariant) { onModelChanged() }
         .onChange(of: settings.fontSize) { onAppearanceChanged() }
         .onChange(of: settings.showOriginal) { onAppearanceChanged() }
+        .onChange(of: settings.displayMode) { onAppearanceChanged() }
         .task { await translator.refreshStatus() }
         .translationTask(downloadConfig) { session in
             try? await session.prepareTranslation()

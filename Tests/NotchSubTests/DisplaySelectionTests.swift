@@ -125,3 +125,27 @@ private enum Fixture {
         #expect(!geometry.hotZoneContains(CGPoint(x: midX + 200, y: 1440)))
     }
 }
+
+@Suite struct DisplayChoiceTests {
+    @Test func listsConnectedScreensAndMarksNotch() {
+        let choices = DisplayChoice.screens(Fixture.all, selected: .auto, savedName: "")
+        #expect(choices.map(\.mode) == [.fixed("BUILTIN"), .fixed("RIGHT"), .fixed("ABOVE")])
+        #expect(choices[0].title == "Built-in Retina Display (Notch)")
+        #expect(choices[1].title == "DELL U2720Q")
+    }
+
+    @Test func numbersScreensWithSameName() {
+        var twin = Fixture.right
+        twin.uuid = "TWIN"
+        let choices = DisplayChoice.screens([Fixture.right, twin], selected: .auto, savedName: "")
+        #expect(choices.map(\.title) == ["DELL U2720Q 1", "DELL U2720Q 2"])
+    }
+
+    @Test func keepsDisconnectedFixedScreen() {
+        let choices = DisplayChoice.screens([Fixture.builtIn], selected: .fixed("RIGHT"), savedName: "DELL U2720Q")
+        #expect(choices.last == DisplayChoice(mode: .fixed("RIGHT"), title: "DELL U2720Q (Not Connected)"))
+        // 已连接的固定屏不重复列出
+        let connected = DisplayChoice.screens(Fixture.all, selected: .fixed("RIGHT"), savedName: "DELL U2720Q")
+        #expect(connected.count == 3)
+    }
+}

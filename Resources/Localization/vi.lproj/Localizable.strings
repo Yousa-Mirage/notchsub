@@ -59,3 +59,10 @@
 "~1.6 GB · highest quality" = "~1,6 GB · chất lượng cao nhất";
 "Small" = "Small";
 "~216 MB · fastest, lower quality" = "~216 MB · nhanh nhất, chất lượng thấp hơn";
+"Display" = "Display";
+"Automatic" = "Automatic";
+"Follow Mouse" = "Follow Mouse";
+"%@ (Notch)" = "%@ (Notch)";
+"%@ (Not Connected)" = "%@ (Not Connected)";
+"Unknown Display" = "Unknown Display";
+"Show On" = "Show On";
