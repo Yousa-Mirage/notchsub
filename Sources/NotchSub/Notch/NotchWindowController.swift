@@ -11,6 +11,9 @@ final class NotchWindowController {
     var shouldStayOpen: () -> Bool = { false }
     /// The current display mode (wired to the settings by AppDelegate). Call `relayout()` after changing it.
     var displayMode: () -> DisplayMode = { .auto }
+    /// Subtitle font size and whether the original text is shown; they determine the pane size. Call `relayout()` after changing them.
+    var fontSize: () -> Double = { 17 }
+    var showOriginal: () -> Bool = { true }
 
     private let panel = NotchPanel()
     private var timer: Timer?
@@ -19,8 +22,6 @@ final class NotchWindowController {
     private var displays: [DisplayInfo] = []
     /// UUID of the screen the panel is currently on.
     private var currentDisplay: String?
-    private var fontSize = 17.0
-    private var showOriginal = true
 
     init<Content: View>(content: (NotchState) -> Content) {
         let hosting = FirstMouseHostingView(rootView: content(state))
@@ -34,19 +35,13 @@ final class NotchWindowController {
         }
     }
 
-    func show(fontSize: Double, showOriginal: Bool) {
-        updateSize(fontSize: fontSize, showOriginal: showOriginal)
+    func show() {
+        layout()
         panel.orderFrontRegardless()
         startTracking()
     }
 
-    func updateSize(fontSize: Double, showOriginal: Bool) {
-        self.fontSize = fontSize
-        self.showOriginal = showOriginal
-        layout()
-    }
-
-    /// Re-lays out immediately after the display mode changes.
+    /// Re-lays out immediately after the display mode or the appearance changes.
     func relayout() {
         layout()
     }
@@ -69,7 +64,7 @@ final class NotchWindowController {
         if state.geometry != geometry { state.geometry = geometry }
         // The expanded size depends on the notch size, so recompute after switching screens.
         state.expandedSize = NotchState.expandedSize(
-            notch: geometry.notchSize, fontSize: fontSize, showOriginal: showOriginal
+            notch: geometry.notchSize, fontSize: fontSize(), showOriginal: showOriginal()
         )
         let size = state.expandedSize
         let screen = geometry.screenFrame

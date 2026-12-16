@@ -116,9 +116,9 @@ final class AppController {
         // Create the session before capture starts so the session start, the audio archive start and the transcription buffer sample count line up exactly.
         recorder?.begin(
             originSeconds: Double(buffer.totalCount()) / SystemAudioCapture.targetSampleRate,
-            sourceLanguage: settings.source == .auto ? nil : settings.source.code,
+            sourceLanguage: settings.source.recognitionCode,
             targetLanguage: settings.target.code,
-            asrEngine: "whisper",
+            asrEngine: WhisperEngine.engineID,
             asrModel: settings.modelVariant,
             archiveAudio: settings.archiveAudio
         )
@@ -143,8 +143,7 @@ final class AppController {
         if let partial = partialSegment {
             confirm(partial)
         }
-        partialSegment = nil
-        store.clearPartial()
+        clearPartial()
     }
 
     private func restartCaptureIfNeeded() {
@@ -157,7 +156,7 @@ final class AppController {
 
     private func startTranscription() {
         transcriptionTask?.cancel()
-        let language = settings.source == .auto ? nil : settings.source.code
+        let language = settings.source.recognitionCode
         let transcriber = transcriber
         let events = StreamingTranscriber.Events(
             partial: { [weak self] segment in
@@ -202,10 +201,7 @@ final class AppController {
         guard segment.flags.isEmpty else {
             // Suspected hallucination etc.: only save, neither show nor translate.
             recorder?.record(segment)
-            if partialSegment?.text == segment.text {
-                partialSegment = nil
-                store.clearPartial()
-            }
+            if partialSegment?.text == segment.text { clearPartial() }
             return
         }
         let text = segment.text
@@ -216,10 +212,7 @@ final class AppController {
         // If the partial translation belongs to the same text, show it until the final translation arrives.
         if needs, store.partialOriginal == text { line.translation = store.partialTranslation }
         store.appendConfirmed(line)
-        if store.partialOriginal == text {
-            store.clearPartial()
-            partialSegment = nil
-        }
+        if store.partialOriginal == text { clearPartial() }
         let id = line.id
         let segmentId = recorder?.record(segment, id: id)
         guard needs else { return }
@@ -230,6 +223,11 @@ final class AppController {
         }
     }
 
+    private func clearPartial() {
+        partialSegment = nil
+        store.clearPartial()
+    }
+
     private func translateWithApple(_ text: String, lineID id: UUID, segmentId: UUID?) {
         let recorder = recorder
         let requested = ContinuousClock.now
@@ -238,7 +236,7 @@ final class AppController {
             store?.setTranslation(result.text, for: id)
             if let segmentId {
                 recorder?.recordTranslation(
-                    segmentId: segmentId, engine: "apple", targetLanguage: result.targetLanguage, text: result.text,
+                    segmentId: segmentId, engine: AppSettings.appleTranslationEngine, targetLanguage: result.targetLanguage, text: result.text,
                     latencyMs: requested.duration(to: .now).milliseconds
                 )
             }
@@ -303,13 +301,12 @@ final class AppController {
                 return
             }
             let provider = try profileStore.provider(for: profile)
-            let source = settings.source
             llmTranslator = LLMTranslator(provider: provider, settings: LLMTranslator.Settings(
                 engineID: profile.engineID,
-                model: profile.kind == .appleOnDevice ? AppleOnDeviceProvider.modelID : profile.model,
+                model: profile.effectiveModel,
                 targetCode: settings.target.code,
                 targetName: LLMTranslator.englishName(for: settings.target.code),
-                sourceName: source == .auto ? nil : LLMTranslator.englishName(for: source.code),
+                sourceName: settings.source.recognitionCode.map(LLMTranslator.englishName(for:)),
                 maxConcurrency: profile.maxConcurrency,
                 // The first request to a local model may need to load the model first, so allow more time.
                 timeout: .seconds(profile.isLocal ? 20 : 10),

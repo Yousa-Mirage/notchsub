@@ -2,18 +2,24 @@ import AppKit
 import SwiftUI
 import Translation
 
+/// What the settings window asks the app to do.
+struct SettingsActions {
+    var languagesChanged: () -> Void
+    var translationEngineChanged: () -> Void
+    var modelChanged: () -> Void
+    /// Font size, original-text visibility or display mode changed.
+    var appearanceChanged: () -> Void
+    var openLLMServices: () -> Void
+    var openGlossary: () -> Void
+}
+
 struct SettingsView: View {
     @Bindable var settings: AppSettings
     let store: SubtitleStore
     let translator: AppleTranslator
     /// The LLM service list; `nil` when the database can't be opened (only Apple translation is available).
     var llmServices: LLMServicesModel?
-    var onLanguagesChanged: () -> Void
-    var onTranslationEngineChanged: () -> Void = {}
-    var openLLMServices: () -> Void = {}
-    var openGlossary: () -> Void = {}
-    var onModelChanged: () -> Void
-    var onAppearanceChanged: () -> Void
+    let actions: SettingsActions
 
     @State private var downloadConfig: TranslationSession.Configuration?
     @State private var showingModels = false
@@ -58,8 +64,8 @@ struct SettingsView: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 HStack {
-                    Button(L("LLM Services…")) { openLLMServices() }
-                    Button(L("Glossary…")) { openGlossary() }
+                    Button(L("LLM Services…")) { actions.openLLMServices() }
+                    Button(L("Glossary…")) { actions.openGlossary() }
                 }
                 .disabled(llmServices == nil)
             }
@@ -109,20 +115,20 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: settings.sourceLanguage) { onLanguagesChanged() }
-        .onChange(of: settings.targetLanguage) { onLanguagesChanged() }
-        .onChange(of: settings.translationEngine) { onTranslationEngineChanged() }
-        .onChange(of: settings.modelVariant) { onModelChanged() }
-        .onChange(of: settings.fontSize) { onAppearanceChanged() }
-        .onChange(of: settings.showOriginal) { onAppearanceChanged() }
-        .onChange(of: settings.displayMode) { onAppearanceChanged() }
+        .onChange(of: settings.sourceLanguage) { actions.languagesChanged() }
+        .onChange(of: settings.targetLanguage) { actions.languagesChanged() }
+        .onChange(of: settings.translationEngine) { actions.translationEngineChanged() }
+        .onChange(of: settings.modelVariant) { actions.modelChanged() }
+        .onChange(of: settings.fontSize) { actions.appearanceChanged() }
+        .onChange(of: settings.showOriginal) { actions.appearanceChanged() }
+        .onChange(of: settings.displayMode) { actions.appearanceChanged() }
         // After the engine finishes downloading the current model itself, rescan so the picker can show its size (not scanned while downloading).
         .onChange(of: store.engineState) { _, state in
             if case .downloading = state { return }
             models.refresh()
         }
         .sheet(isPresented: $showingModels) {
-            ModelsSettingsView(settings: settings, manager: models, store: store, onModelChanged: onModelChanged)
+            ModelsSettingsView(settings: settings, manager: models, store: store, onModelChanged: actions.modelChanged)
         }
         .task { await translator.refreshStatus() }
         .translationTask(downloadConfig) { session in

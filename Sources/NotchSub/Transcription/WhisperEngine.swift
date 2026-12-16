@@ -11,6 +11,9 @@ enum EngineState: Equatable {
 
 /// WhisperKit wrapper: downloads and loads the model and transcribes audio chunks.
 final class WhisperEngine: @unchecked Sendable {
+    /// Recorded as `MeetingSession.asrEngine`.
+    static let engineID = "whisper"
+
     private var whisper: WhisperKit?
     private(set) var loadedVariant: String?
 

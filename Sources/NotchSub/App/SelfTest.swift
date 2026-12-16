@@ -106,7 +106,7 @@ enum SelfTest {
             recorder?.onError = { print("数据库错误：", $0) }
             recorder?.begin(
                 originSeconds: 0, sourceLanguage: options.language, targetLanguage: nil,
-                asrEngine: "whisper", asrModel: options.variant, archiveAudio: true
+                asrEngine: WhisperEngine.engineID, asrModel: options.variant, archiveAudio: true
             )
         } else {
             recorder = nil

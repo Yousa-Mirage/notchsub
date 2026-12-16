@@ -23,6 +23,9 @@ struct LanguageOption: Identifiable, Hashable {
 
     static let auto = LanguageOption(code: "auto")
 
+    /// The code passed to the recognizer and recorded with a session; `nil` for automatic detection.
+    var recognitionCode: String? { self == .auto ? nil : code }
+
     /// All languages Whisper can recognize (~99), alphabetical in the system language.
     static let spokenLanguages: [LanguageOption] = Constants.languageCodes
         .map { LanguageOption(code: $0) }

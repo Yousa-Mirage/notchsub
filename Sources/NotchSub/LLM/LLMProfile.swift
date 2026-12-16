@@ -56,11 +56,14 @@ struct LLMProfile: Codable, Identifiable, Sendable, Equatable, Hashable, Fetchab
         }
     }
 
+    /// The model actually requested; the Apple on-device model has a fixed id.
+    var effectiveModel: String { kind == .appleOnDevice ? AppleOnDeviceProvider.modelID : model }
+
     func configuration(apiKey: String?) -> LLMConfiguration {
         LLMConfiguration(
             kind: kind,
             baseURL: baseURL.flatMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) },
-            model: kind == .appleOnDevice ? AppleOnDeviceProvider.modelID : model,
+            model: effectiveModel,
             apiKey: apiKey,
             headers: headers,
             timeout: timeoutSeconds,

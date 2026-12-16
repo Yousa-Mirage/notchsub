@@ -41,12 +41,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 store: controller.store,
                 translator: controller.translator,
                 llmServices: llmServices,
-                onLanguagesChanged: { controller.languagesChanged() },
-                onTranslationEngineChanged: { controller.translationEngineChanged() },
-                openLLMServices: { self?.llmServicesWindow.show() },
-                openGlossary: { self?.glossaryWindow.show() },
-                onModelChanged: { controller.loadModel() },
-                onAppearanceChanged: { self?.notch.updateSize(fontSize: settings.fontSize, showOriginal: settings.showOriginal) }
+                actions: SettingsActions(
+                    languagesChanged: { controller.languagesChanged() },
+                    translationEngineChanged: { controller.translationEngineChanged() },
+                    modelChanged: { controller.loadModel() },
+                    appearanceChanged: { self?.notch.relayout() },
+                    openLLMServices: { self?.llmServicesWindow.show() },
+                    openGlossary: { self?.glossaryWindow.show() }
+                )
             )
         }
 
@@ -77,23 +79,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 )
             )
         }
+        let shouldStayOpen = { settings.keepOpenWhileListening && controller.store.wantsListening }
         notch.onExpand = { controller.startListening() }
-        notch.onCollapse = {
-            if !(settings.keepOpenWhileListening && controller.store.wantsListening) {
-                controller.stopListening()
-            }
-        }
-        notch.shouldStayOpen = { settings.keepOpenWhileListening && controller.store.wantsListening }
+        notch.onCollapse = { if !shouldStayOpen() { controller.stopListening() } }
+        notch.shouldStayOpen = shouldStayOpen
         notch.displayMode = { settings.displayMode }
-        notch.show(fontSize: settings.fontSize, showOriginal: settings.showOriginal)
+        notch.fontSize = { settings.fontSize }
+        notch.showOriginal = { settings.showOriginal }
+        notch.show()
 
         setupStatusItem()
         controller.bootstrap()
-        // Development: `open NotchSub.app --args --open` starts with the pane open.
-        if CommandLine.arguments.contains("--open") { notch.expand() }
-        if CommandLine.arguments.contains("--history") { historyWindow.show() }
-        if CommandLine.arguments.contains("--llm") { llmServicesWindow.show() }
-        if CommandLine.arguments.contains("--settings") { settingsWindow.show() }
+        // Development: e.g. `open NotchSub.app --args --open` starts with the pane open.
+        let launchActions: [String: () -> Void] = [
+            "--open": { [notch] in notch?.expand() },
+            "--history": { [historyWindow] in historyWindow?.show() },
+            "--llm": { [llmServicesWindow] in llmServicesWindow?.show() },
+            "--settings": { [settingsWindow] in settingsWindow?.show() },
+        ]
+        for argument in CommandLine.arguments { launchActions[argument]?() }
     }
 
     // MARK: - Menu bar
@@ -103,19 +107,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = NSImage(systemSymbolName: "captions.bubble", accessibilityDescription: "NotchSub")
 
         let menu = NSMenu()
-        listenMenuItem = NSMenuItem(title: L("Start Subtitles"), action: #selector(toggleListening), keyEquivalent: "")
-        listenMenuItem.target = self
-        menu.addItem(listenMenuItem)
+        menu.autoenablesItems = false
+        func addItem(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+            item.target = self
+            return item
+        }
+        listenMenuItem = addItem(L("Start Subtitles"), #selector(toggleListening))
         displayMenu = DisplayMenu(settings: settings) { [weak self] in self?.notch.relayout() }
         menu.addItem(displayMenu.item)
-        let historyItem = NSMenuItem(title: L("Meeting Records…"), action: #selector(openHistory), keyEquivalent: "")
-        historyItem.target = self
-        historyItem.isEnabled = controller.database != nil
-        menu.autoenablesItems = false
-        menu.addItem(historyItem)
-        let settingsItem = NSMenuItem(title: L("Settings…"), action: #selector(openSettings), keyEquivalent: ",")
-        settingsItem.target = self
-        menu.addItem(settingsItem)
+        addItem(L("Meeting Records…"), #selector(openHistory)).isEnabled = controller.database != nil
+        _ = addItem(L("Settings…"), #selector(openSettings), key: ",")
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: L("Quit NotchSub"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         menu.delegate = self
