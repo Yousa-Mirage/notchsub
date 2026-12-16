@@ -793,6 +793,83 @@ def escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
+# 阶段 4：模型管理（单独一个字典，和 EXTRA_STRINGS 一起输出）
+MODEL_STRINGS = {
+    "Manage Models…": {"zh-Hans": "管理模型…", "zh-Hant": "管理模型…"},
+    "Not downloaded": {"zh-Hans": "未下载", "zh-Hant": "未下載"},
+    "Done": {"zh-Hans": "完成", "zh-Hant": "完成"},
+    "Disk usage": {"zh-Hans": "磁盘占用", "zh-Hant": "磁碟佔用"},
+    "Clean Up Unused Models…": {"zh-Hans": "清理未使用的模型…", "zh-Hant": "清理未使用的模型…"},
+    "Import Model Folder…": {"zh-Hans": "导入模型文件夹…", "zh-Hant": "匯入模型檔案夾…"},
+    "Importing…": {"zh-Hans": "正在导入…", "zh-Hant": "正在匯入…"},
+    "Show in Finder": {"zh-Hans": "在访达中显示", "zh-Hant": "在 Finder 中顯示"},
+    "The first time a model is used, macOS compiles it for the Neural Engine. This can take a few minutes; later launches are fast.": {
+        "zh-Hans": "模型第一次使用时，macOS 要为神经网络引擎编译它，可能需要几分钟；之后启动就很快。",
+        "zh-Hant": "模型第一次使用時，macOS 要為神經網路引擎編譯它，可能需要幾分鐘；之後啟動就很快。",
+    },
+    "Downloaded": {"zh-Hans": "已下载", "zh-Hant": "已下載"},
+    "No models downloaded yet.": {"zh-Hans": "还没有下载任何模型。", "zh-Hant": "尚未下載任何模型。"},
+    "Available": {"zh-Hans": "可下载", "zh-Hant": "可下載"},
+    "Refresh": {"zh-Hans": "刷新", "zh-Hant": "重新整理"},
+    "Couldn’t reach the download source. Only the built-in models are listed.": {
+        "zh-Hans": "无法连接下载源，只列出内置的模型。",
+        "zh-Hant": "無法連線下載來源，只列出內建的模型。",
+    },
+    "Download Source": {"zh-Hans": "下载源", "zh-Hant": "下載來源"},
+    "Address": {"zh-Hans": "地址", "zh-Hant": "位址"},
+    "Hugging Face": {"zh-Hans": "Hugging Face", "zh-Hant": "Hugging Face"},
+    "This address is not valid. The official Hugging Face address will be used.": {
+        "zh-Hans": "这个地址无效，将使用 Hugging Face 官方地址。",
+        "zh-Hant": "這個位址無效，將使用 Hugging Face 官方位址。",
+    },
+    "If huggingface.co is slow or blocked, use a mirror such as https://hf-mirror.com. Leave empty for the official address.": {
+        "zh-Hans": "如果 huggingface.co 很慢或无法访问，可以使用镜像，例如 https://hf-mirror.com。留空则使用官方地址。",
+        "zh-Hant": "如果 huggingface.co 很慢或無法連線，可以使用鏡像，例如 https://hf-mirror.com。留空則使用官方位址。",
+    },
+    "Recommended for this Mac": {"zh-Hans": "推荐本机使用", "zh-Hant": "建議本機使用"},
+    "Incomplete": {"zh-Hans": "未下载完", "zh-Hant": "未下載完"},
+    "In Use": {"zh-Hans": "使用中", "zh-Hant": "使用中"},
+    "Resume": {"zh-Hans": "继续下载", "zh-Hant": "繼續下載"},
+    "Use": {"zh-Hans": "使用", "zh-Hant": "使用"},
+    "Delete “%@”?": {"zh-Hans": "删除“%@”？", "zh-Hant": "刪除「%@」？"},
+    "This frees %@ of disk space. Downloaded models can be downloaded again; imported models cannot.": {
+        "zh-Hans": "将释放 %@ 磁盘空间。下载的模型可以重新下载，导入的模型不能。",
+        "zh-Hant": "將釋放 %@ 磁碟空間。下載的模型可以重新下載，匯入的模型不能。",
+    },
+    "Delete %d unused models?": {"zh-Hans": "删除 %d 个未使用的模型？", "zh-Hant": "刪除 %d 個未使用的模型？"},
+    "This frees %@ of disk space. The model in use is kept.": {
+        "zh-Hans": "将释放 %@ 磁盘空间，正在使用的模型会保留。",
+        "zh-Hant": "將釋放 %@ 磁碟空間，正在使用的模型會保留。",
+    },
+    "This model is in use. Switch to another model before deleting it.": {
+        "zh-Hans": "这个模型正在使用，请先切换到其他模型再删除。",
+        "zh-Hant": "這個模型正在使用，請先切換到其他模型再刪除。",
+    },
+    "Cancel the download before deleting this model.": {
+        "zh-Hans": "请先取消下载，再删除这个模型。",
+        "zh-Hant": "請先取消下載，再刪除這個模型。",
+    },
+    "Import": {"zh-Hans": "导入", "zh-Hant": "匯入"},
+    "Choose a WhisperKit model folder containing AudioEncoder.mlmodelc, TextDecoder.mlmodelc and MelSpectrogram.mlmodelc.": {
+        "zh-Hans": "选择一个 WhisperKit 模型文件夹，里面要有 AudioEncoder.mlmodelc、TextDecoder.mlmodelc 和 MelSpectrogram.mlmodelc。",
+        "zh-Hant": "選擇一個 WhisperKit 模型檔案夾，裡面要有 AudioEncoder.mlmodelc、TextDecoder.mlmodelc 和 MelSpectrogram.mlmodelc。",
+    },
+    "Invalid model name: %@": {"zh-Hans": "无效的模型名称：%@", "zh-Hant": "無效的模型名稱：%@"},
+    "Choose a folder that contains a WhisperKit CoreML model.": {
+        "zh-Hans": "请选择包含 WhisperKit CoreML 模型的文件夹。",
+        "zh-Hant": "請選擇包含 WhisperKit CoreML 模型的檔案夾。",
+    },
+    "This folder is already in NotchSub’s models folder.": {
+        "zh-Hans": "这个文件夹已经在 NotchSub 的模型目录里。",
+        "zh-Hant": "這個檔案夾已經在 NotchSub 的模型目錄中。",
+    },
+    "This folder is not a complete WhisperKit model. Missing: %@": {
+        "zh-Hans": "这个文件夹不是完整的 WhisperKit 模型，缺少：%@",
+        "zh-Hant": "這個檔案夾不是完整的 WhisperKit 模型，缺少：%@",
+    },
+}
+
+
 def main() -> None:
     root = Path(__file__).resolve().parent.parent / "Resources" / "Localization"
     expected = len(KEYS) + 1
@@ -804,7 +881,7 @@ def main() -> None:
                 raise SystemExit(f"{lang}: placeholder mismatch in {key!r} → {value!r}")
         folder = root / f"{lang}.lproj"
         folder.mkdir(parents=True, exist_ok=True)
-        extra = [(k, t.get(lang, k)) for k, t in EXTRA_STRINGS.items()]
+        extra = [(k, t.get(lang, k)) for k, t in {**EXTRA_STRINGS, **MODEL_STRINGS}.items()]
         for key, value in extra:
             if key.count("%@") != value.count("%@") or key.count("%d") != value.count("%d"):
                 raise SystemExit(f"{lang}: placeholder mismatch in {key!r} → {value!r}")
@@ -814,7 +891,7 @@ def main() -> None:
             f'"{USAGE_KEY}" = "{escape(values[-1])}";\n"CFBundleDisplayName" = "NotchSub";\n',
             encoding="utf-8",
         )
-    print(f"✓ {len(LANGS)} languages × {len(KEYS) + len(EXTRA_STRINGS)} strings")
+    print(f"✓ {len(LANGS)} languages × {len(KEYS) + len({**EXTRA_STRINGS, **MODEL_STRINGS})} strings")
 
 
 if __name__ == "__main__":
