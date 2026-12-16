@@ -66,3 +66,6 @@
 "%@ (Not Connected)" = "%@（未连接）";
 "Unknown Display" = "未知显示器";
 "Show On" = "显示在";
+"Meeting Records" = "会议记录";
+"Save meeting audio" = "保存会议音频";
+"Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next session." = "音频以 AAC 格式保存在这台 Mac 上（每小时约 14 MB），用于回放或重新转写会议。从下一次收听开始生效。";

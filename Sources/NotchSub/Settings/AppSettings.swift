@@ -86,6 +86,8 @@ final class AppSettings {
     var displayMode: DisplayMode { didSet { defaults.set(displayMode.storageValue, forKey: "displayMode") } }
     /// `fixed` 模式所选屏幕的名字。屏幕断开时界面显示为"名字（未连接）"。
     var fixedDisplayName: String { didSet { defaults.set(fixedDisplayName, forKey: "fixedDisplayName") } }
+    /// 收听时把会议音频存档为 AAC（约 14 MB/小时），供之后回放和重新转写。
+    var archiveAudio: Bool { didSet { defaults.set(archiveAudio, forKey: "archiveAudio") } }
 
     private init() {
         // Varsayılan: Mac'in dilinde altyazı. Sistem İngilizceyse kaynak dil otomatik algılanır.
@@ -99,6 +101,7 @@ final class AppSettings {
             "keepOpenWhileListening": true,
             "displayMode": DisplayMode.auto.storageValue,
             "fixedDisplayName": "",
+            "archiveAudio": true,
         ])
         sourceLanguage = defaults.string(forKey: "sourceLanguage")!
         targetLanguage = defaults.string(forKey: "targetLanguage")!
@@ -108,6 +111,7 @@ final class AppSettings {
         keepOpenWhileListening = defaults.bool(forKey: "keepOpenWhileListening")
         displayMode = DisplayMode(storageValue: defaults.string(forKey: "displayMode"))
         fixedDisplayName = defaults.string(forKey: "fixedDisplayName") ?? ""
+        archiveAudio = defaults.bool(forKey: "archiveAudio")
     }
 
     var source: LanguageOption { LanguageOption.find(sourceLanguage) }

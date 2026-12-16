@@ -92,7 +92,11 @@ enum SelfTest {
         let recorder: MeetingRecorder?
         if let databasePath = options.databasePath {
             do {
-                recorder = MeetingRecorder(database: try AppDatabase.openOnDisk(at: URL(fileURLWithPath: databasePath)))
+                let url = URL(fileURLWithPath: databasePath)
+                recorder = MeetingRecorder(
+                    database: try AppDatabase.openOnDisk(at: url),
+                    audioDirectory: url.deletingLastPathComponent().appendingPathComponent("sessions", isDirectory: true)
+                )
             } catch {
                 print("无法打开数据库 \(databasePath)：\(error.localizedDescription)")
                 return
@@ -100,7 +104,7 @@ enum SelfTest {
             recorder?.onError = { print("数据库错误：", $0) }
             recorder?.begin(
                 originSeconds: 0, sourceLanguage: options.language, targetLanguage: nil,
-                asrEngine: "whisper", asrModel: options.variant
+                asrEngine: "whisper", asrModel: options.variant, archiveAudio: true
             )
         } else {
             recorder = nil
@@ -137,7 +141,9 @@ enum SelfTest {
         while fed < stream.count {
             let next = min(fed + chunk, stream.count)
             try? await clock.sleep(until: t0.advanced(by: .seconds(Double(next) / sampleRate / speed)))
-            buffer.append(Array(stream[fed ..< next]))
+            let piece = Array(stream[fed ..< next])
+            buffer.append(piece)
+            recorder?.appendAudio(piece)
             fed = next
         }
         try? await Task.sleep(for: .seconds(3))

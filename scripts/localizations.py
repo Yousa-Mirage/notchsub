@@ -755,6 +755,13 @@ EXTRA_STRINGS = {
     "%@ (Not Connected)": {"zh-Hans": "%@（未连接）", "zh-Hant": "%@（未連線）"},
     "Unknown Display": {"zh-Hans": "未知显示器", "zh-Hant": "未知顯示器"},
     "Show On": {"zh-Hans": "显示在", "zh-Hant": "顯示於"},
+    # 阶段 2：会议记录
+    "Meeting Records": {"zh-Hans": "会议记录", "zh-Hant": "會議記錄"},
+    "Save meeting audio": {"zh-Hans": "保存会议音频", "zh-Hant": "儲存會議音訊"},
+    "Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next session.": {
+        "zh-Hans": "音频以 AAC 格式保存在这台 Mac 上（每小时约 14 MB），用于回放或重新转写会议。从下一次收听开始生效。",
+        "zh-Hant": "音訊以 AAC 格式儲存在這台 Mac 上（每小時約 14 MB），用於回放或重新轉寫會議。從下一次收聽開始生效。",
+    },
 }
 
 

@@ -43,6 +43,13 @@ struct SettingsView: View {
                 LabeledContent(L("Status")) { Text(engineStatusText).foregroundStyle(.secondary) }
             }
 
+            Section(L("Meeting Records")) {
+                Toggle(L("Save meeting audio"), isOn: $settings.archiveAudio)
+                Text(L("Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next session."))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
             Section(L("Appearance")) {
                 LabeledContent(L("Text size")) {
                     HStack {

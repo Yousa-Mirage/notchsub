@@ -66,3 +66,6 @@
 "%@ (Not Connected)" = "%@ (Not Connected)";
 "Unknown Display" = "Unknown Display";
 "Show On" = "Show On";
+"Meeting Records" = "Meeting Records";
+"Save meeting audio" = "Save meeting audio";
+"Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next session." = "Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next session.";

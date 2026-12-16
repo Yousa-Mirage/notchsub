@@ -38,7 +38,11 @@ final class AppController {
         }
 
         let buffer = buffer
-        capture.onSamples = { samples in buffer.append(samples) }
+        let recorder = recorder
+        capture.onSamples = { samples in
+            buffer.append(samples)
+            recorder?.appendAudio(samples)
+        }
         capture.onLevel = { [weak store] level in
             Task { @MainActor in store?.level = level }
         }
@@ -95,6 +99,16 @@ final class AppController {
     private func startCapture() {
         guard !store.isCapturing else { return }
         buffer.clear()
+        // 换模型、换输出设备时会重启采集，但仍属于同一个会话。
+        // 在采集开始前创建会话，让会话起点、音频存档开头和转写缓冲区的样本计数严格对齐。
+        recorder?.begin(
+            originSeconds: Double(buffer.totalCount()) / SystemAudioCapture.targetSampleRate,
+            sourceLanguage: settings.source == .auto ? nil : settings.source.code,
+            targetLanguage: settings.target.code,
+            asrEngine: "whisper",
+            asrModel: settings.modelVariant,
+            archiveAudio: settings.archiveAudio
+        )
         do {
             try capture.start()
         } catch {
@@ -102,14 +116,6 @@ final class AppController {
             return
         }
         store.isCapturing = true
-        // 换模型、换输出设备时会重启采集，但仍属于同一个会话。
-        recorder?.begin(
-            originSeconds: Double(buffer.totalCount()) / SystemAudioCapture.targetSampleRate,
-            sourceLanguage: settings.source == .auto ? nil : settings.source.code,
-            targetLanguage: settings.target.code,
-            asrEngine: "whisper",
-            asrModel: settings.modelVariant
-        )
         startTranscription()
     }
 

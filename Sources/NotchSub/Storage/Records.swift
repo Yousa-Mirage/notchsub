@@ -51,7 +51,7 @@ struct MeetingSession: Codable, Identifiable, Sendable, Equatable, FetchableReco
     var asrEngine: String
     /// 模型名，例如 Whisper 变体。
     var asrModel: String?
-    /// 音频存档文件，相对于数据目录。
+    /// 音频存档的文件名（位于 `AppPaths.sessions`，见 `MeetingRecorder.audioURL(for:)`）。
     var audioPath: String?
     var notes: String?
 
