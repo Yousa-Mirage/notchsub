@@ -20,6 +20,8 @@ final class SubtitleStore {
     var partialNeedsTranslation = true
 
     var engineState: EngineState = .idle
+    /// Set when Apple Speech is selected but Whisper runs instead.
+    var transcriptionFallback: TranscriptionFallback?
     /// The user wants to listen (starts once the model is ready, if it is not yet).
     var wantsListening = false
     /// Audio is actually being captured.

@@ -77,6 +77,12 @@ final class WhisperEngine: @unchecked Sendable {
         }
     }
 
+    /// Releases the model (e.g. when Apple Speech takes over). A transcription already running keeps its reference until it returns.
+    func unload() {
+        whisper = nil
+        loadedVariant = nil
+    }
+
     struct Output {
         var segments: [TranscriptionSegment]
         var language: String?

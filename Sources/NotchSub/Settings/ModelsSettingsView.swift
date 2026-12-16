@@ -13,6 +13,7 @@ struct ModelsSettingsView: View {
     @State private var pendingDelete: InstalledModel?
     @State private var confirmingCleanup = false
     @State private var alertMessage: String?
+    private var speechAssets: SpeechAssetManager { .shared }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,6 +22,7 @@ struct ModelsSettingsView: View {
                 installedSection
                 availableSection
                 endpointSection
+                SpeechAssetSection(settings: settings, manager: speechAssets)
             }
             .formStyle(.grouped)
 
@@ -45,6 +47,9 @@ struct ModelsSettingsView: View {
                 case .failed, .idle: reload()
                 default: break
                 }
+            }
+            speechAssets.onInstalled = {
+                if case .failed = store.engineState { reload() }
             }
         }
         .confirmationDialog(

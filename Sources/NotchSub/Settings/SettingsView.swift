@@ -70,9 +70,15 @@ struct SettingsView: View {
                 .disabled(llmServices == nil)
             }
 
-            Section("Speech recognition model (Whisper, on-device)") {
+            Section("Speech recognition (on-device)") {
+                Picker("Speech recognition engine", selection: $settings.transcriptionEngine) {
+                    ForEach(TranscriptionEngineKind.allCases) { Text($0.name).tag($0) }
+                }
+                if let fallback = store.transcriptionFallback {
+                    Text(fallback.message).font(.callout).foregroundStyle(.secondary)
+                }
                 // List only downloaded models (the currently selected one is kept even if not on disk); download and delete live in "Manage Models".
-                Picker("Model", selection: $settings.modelVariant) {
+                Picker("Whisper model", selection: $settings.modelVariant) {
                     ForEach(models.pickerVariants, id: \.self) { Text(models.pickerLabel(for: $0)).tag($0) }
                 }
                 LabeledContent("Status") { Text(engineStatusText).foregroundStyle(.secondary) }
@@ -121,6 +127,7 @@ struct SettingsView: View {
         .onChange(of: settings.targetLanguage) { actions.languagesChanged() }
         .onChange(of: settings.translationEngine) { actions.translationEngineChanged() }
         .onChange(of: settings.modelVariant) { actions.modelChanged() }
+        .onChange(of: settings.transcriptionEngine) { actions.modelChanged() }
         .onChange(of: settings.fontSize) { actions.appearanceChanged() }
         .onChange(of: settings.showOriginal) { actions.appearanceChanged() }
         .onChange(of: settings.displayMode) { actions.appearanceChanged() }

@@ -48,7 +48,7 @@ The script signs the app with the first valid "Apple Development" certificate in
 |---|---|
 | `Sources/NotchSub/Notch` | Notch panel (NSPanel), shape, click handling, subtitle UI |
 | `Sources/NotchSub/Audio` | System audio capture (process tap), 16 kHz resampling, VAD |
-| `Sources/NotchSub/Transcription` | WhisperKit engine and streaming partial/confirmed segmentation |
+| `Sources/NotchSub/Transcription` | Transcription engines (WhisperKit with streaming partial/confirmed segmentation, Apple SpeechTranscriber) and the engine factory |
 | `Sources/NotchSub/Translation` | Apple Translation session |
 | `Sources/NotchSub/Pipeline` | Audio → text → translation → UI |
 | `Resources/Localizable.xcstrings` | All UI strings and their translations (String Catalog) |
@@ -64,7 +64,7 @@ say -o /tmp/t.aiff "Hello, this is a test."
 build/NotchSub.app/Contents/MacOS/NotchSub --selftest /tmp/t.aiff --out /tmp/t.tsv
 ```
 
-The file is fed in real time. At the end it prints per-sentence confirmation latency (median, P90), inference time and real-time factor. Options: `--model <variant>`, `--lang <code|auto>` (default `en`), `--speed <factor>`, `--out <file.tsv>`.
+The file is fed in real time. At the end it prints per-sentence confirmation latency (median, P90), inference time and real-time factor. Options: `--engine whisper|speech` (default `whisper`; `speech` is Apple's SpeechTranscriber, which falls back to Whisper for `--lang auto` or an unsupported language), `--model <variant>`, `--lang <code|auto>` (default `en`), `--speed <factor>`, `--out <file.tsv>`.
 
 ```bash
 build/NotchSub.app/Contents/MacOS/NotchSub --selftest meeting.m4a --lang auto --out baseline.tsv

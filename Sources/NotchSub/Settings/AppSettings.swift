@@ -106,6 +106,10 @@ final class AppSettings {
     var transcribeMicrophone: Bool { didSet { defaults.set(transcribeMicrophone, forKey: "transcribeMicrophone") } }
     /// Also show the "me" channel in the notch (it is always saved in the meeting records).
     var showMySpeech: Bool { didSet { defaults.set(showMySpeech, forKey: "showMySpeech") } }
+    /// Speech recognition engine. Apple Speech falls back to Whisper when the spoken language is automatic or unsupported.
+    var transcriptionEngine: TranscriptionEngineKind {
+        didSet { defaults.set(transcriptionEngine.rawValue, forKey: "transcriptionEngine") }
+    }
 
     /// - Parameter defaults: where settings are stored; tests pass a scratch suite.
     init(defaults: UserDefaults = .standard) {
@@ -139,6 +143,7 @@ final class AppSettings {
         modelEndpoint = defaults.string(forKey: Self.modelEndpointKey) ?? ""
         transcribeMicrophone = defaults.bool(forKey: "transcribeMicrophone")
         showMySpeech = defaults.bool(forKey: "showMySpeech")
+        transcriptionEngine = defaults.string(forKey: "transcriptionEngine").flatMap(TranscriptionEngineKind.init) ?? .default
     }
 
     static let appleTranslationEngine = "apple"

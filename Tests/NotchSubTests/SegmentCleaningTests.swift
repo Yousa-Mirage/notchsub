@@ -3,8 +3,8 @@ import WhisperKit
 @testable import NotchSub
 
 @Suite struct SegmentCleaningTests {
-    private func clean(_ text: String, noSpeech: Float = 0, logprob: Float = 0, compression: Float = 1) -> StreamingTranscriber.CleanSegment? {
-        StreamingTranscriber.clean(TranscriptionSegment(
+    private func clean(_ text: String, noSpeech: Float = 0, logprob: Float = 0, compression: Float = 1) -> WhisperStreamingEngine.CleanSegment? {
+        WhisperStreamingEngine.clean(TranscriptionSegment(
             start: 1, end: 2, text: text, avgLogprob: logprob, compressionRatio: compression, noSpeechProb: noSpeech
         ))
     }

@@ -18,20 +18,26 @@ final class AppController {
     /// Whether an LLM translation failure has already been reported for the current configuration (reported only once to avoid spamming).
     private var reportedLLMFailure = false
 
-    private let engine = WhisperEngine()
+    private let engines = TranscriptionEngineFactory()
     private let capture = SystemAudioCapture()
     private let buffer = SampleBuffer()
-    private lazy var transcriber: any TranscriptionEngine = StreamingTranscriber(engine: engine, buffer: buffer)
+    /// The engine for `transcriptionPlan`; `nil` while it is being prepared or if that failed.
+    private var transcriber: (any TranscriptionEngine)?
+    private var transcriptionPlan: TranscriptionPlan?
     private var transcriptionTask: Task<Void, Never>?
+    private var planTask: Task<Void, Never>?
+    /// Prepares the engine for `transcriptionPlan`; `nil` when done.
     private var loadTask: Task<Void, Never>?
     /// Current partial result (with timestamps); saved as the last sentence when listening stops.
     private var partialSegment: TranscriptSegment?
     /// Optional microphone "me" channel (see `MicrophoneChannel`).
-    private lazy var microphone = MicrophoneChannel(settings: settings, store: store, recorder: recorder) { [engine] buffer in
-        // Stage 7 plan: the "me" channel should use Apple's SpeechTranscriber (stage 5) so two Whisper pipelines don't share
-        // the Neural Engine. Until then it shares the loaded Whisper model; `WhisperEngine` serializes the two pipelines.
-        StreamingTranscriber(engine: engine, buffer: buffer)
+    private lazy var microphone = MicrophoneChannel(settings: settings, store: store, recorder: recorder) { [weak self, engines] buffer in
+        // Apple Speech when available, so two Whisper pipelines don't compete for the Neural Engine; otherwise it shares
+        // the system channel's Whisper model and `WhisperEngine` serializes the two pipelines.
+        engines.makeMicrophoneEngine(locale: self?.microphoneLocale, buffer: buffer)
     }
+    /// Apple Speech locale for the microphone channel (`nil`: share Whisper); set with the system plan in `loadModel()`.
+    private var microphoneLocale: Locale?
 
     /// Id of the session being recorded (it cannot be deleted from the meeting-notes window).
     nonisolated var activeSessionId: UUID? { recorder?.currentSession?.id }
@@ -77,22 +83,63 @@ final class AppController {
 
     // MARK: - Model
 
+    /// Prepares the transcription engine for the current settings (engine, spoken language, Whisper model).
+    /// Whisper is loaded only when it is selected or Apple Speech can't handle the spoken language.
     func loadModel() {
-        let variant = settings.modelVariant
-        guard engine.loadedVariant != variant else { return }
+        planTask?.cancel()
+        let request = TranscriptionEngineFactory.Request(settings: settings)
+        let engines = engines
+        planTask = Task { [weak self] in
+            let plan = await engines.plan(for: request)
+            let microphoneLocale = await engines.microphoneLocale(systemPlan: plan, language: request.language)
+            guard let self, !Task.isCancelled else { return }
+            store.transcriptionFallback = plan.fallback
+            self.microphoneLocale = microphoneLocale
+            if plan == transcriptionPlan, transcriber != nil || loadTask != nil {
+                // Same engine (ready or being prepared); only the language passed to it may have changed.
+                if transcriber != nil, store.isCapturing {
+                    startTranscription()
+                    microphone.engineChanged()
+                }
+                return
+            }
+            switchEngine(to: plan)
+        }
+    }
+
+    private func switchEngine(to plan: TranscriptionPlan) {
         let resume = store.wantsListening
         stopCapture()
         store.wantsListening = resume
         loadTask?.cancel()
-        let engine = engine
+        transcriber = nil
+        transcriptionPlan = plan
+        store.engineState = .loading
+        let engines = engines
+        let buffer = buffer
         let endpoint = ModelHub.endpoint(from: settings.modelEndpoint)
         loadTask = Task { [weak self] in
-            await engine.load(variant: variant, endpoint: endpoint) { state in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.store.engineState = state
-                    if state == .ready, self.store.wantsListening { self.startCapture() }
-                }
+            let result: Result<any TranscriptionEngine, Error>
+            do {
+                result = .success(try await engines.makeEngine(for: plan, buffer: buffer, endpoint: endpoint) { state in
+                    Task { @MainActor in
+                        guard let self, self.transcriber == nil else { return }
+                        self.store.engineState = state
+                    }
+                })
+            } catch {
+                result = .failure(error)
+            }
+            // A newer plan replaced this one.
+            guard let self, !Task.isCancelled else { return }
+            loadTask = nil
+            switch result {
+            case let .success(engine):
+                transcriber = engine
+                store.engineState = .ready
+                if store.wantsListening { startCapture() }
+            case let .failure(error):
+                store.engineState = .failed(error.localizedDescription)
             }
         }
     }
@@ -102,7 +149,7 @@ final class AppController {
     func startListening() {
         store.wantsListening = true
         store.errorMessage = nil
-        if store.engineState == .ready { startCapture() }
+        if transcriber != nil { startCapture() }
     }
 
     func stopListening() {
@@ -116,7 +163,7 @@ final class AppController {
     }
 
     private func startCapture() {
-        guard !store.isCapturing else { return }
+        guard !store.isCapturing, let transcriber else { return }
         buffer.clear()
         // Switching models or output devices restarts capture, but it remains the same session.
         // Create the session before capture starts so the session start, the audio archive start and the transcription buffer sample count line up exactly.
@@ -125,7 +172,7 @@ final class AppController {
             sourceLanguage: settings.source.recognitionCode,
             targetLanguage: settings.target.code,
             asrEngine: transcriber.engineID,
-            asrModel: settings.modelVariant,
+            asrModel: transcriber.modelID,
             archiveAudio: settings.archiveAudio
         )
         do {
@@ -165,8 +212,8 @@ final class AppController {
 
     private func startTranscription() {
         transcriptionTask?.cancel()
+        guard let transcriber else { return }
         let language = settings.source.recognitionCode
-        let transcriber = transcriber
         let events = TranscriptionEvents(
             partial: { [weak self] segment in
                 Task { @MainActor in self?.updatePartial(segment) }
@@ -291,10 +338,8 @@ final class AppController {
         translator.cancelPartial()
         translator.configure(source: settings.source, target: settings.target)
         configureLLM()
-        if store.isCapturing {
-            startTranscription()
-            microphone.languageChanged()
-        }
+        // The spoken language can change the engine (Apple Speech locale, or the Whisper fallback).
+        loadModel()
     }
 
     /// The translation engine or the LLM service configuration changed.

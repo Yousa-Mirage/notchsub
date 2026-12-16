@@ -65,9 +65,11 @@ final class MicrophoneChannel {
         echo.reset()
     }
 
-    /// The spoken language changed: restart transcription with it.
-    func languageChanged() {
-        if isRunning { startTranscription() }
+    /// The spoken language or the engine choice changed: restart transcription with a new engine.
+    func engineChanged() {
+        guard isRunning else { return }
+        engine = nil
+        startTranscription()
     }
 
     /// A confirmed system-audio sentence (session timeline). Earlier "me" sentences that repeat it are flagged as echo.

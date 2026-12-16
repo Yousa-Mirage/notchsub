@@ -9,6 +9,8 @@ enum SelfTest {
     struct Options {
         var path: String
         var variant = ModelOption.default.variant
+        /// Apple Speech falls back to Whisper for `--lang auto` or an unsupported language, like the app does.
+        var engine: TranscriptionEngineKind = .whisper
         /// Whisper language code; `nil` means auto-detect.
         var language: String? = "en"
         /// Feed speed multiplier. 1 is real time; above 1 allows a quick trial run, but the latency numbers no longer reflect reality.
@@ -19,6 +21,7 @@ enum SelfTest {
 
         static let usage = """
         用法：NotchSub --selftest <音频文件> [选项]
+          --engine <引擎>     whisper 或 speech（Apple SpeechTranscriber），默认 whisper
           --model <变体>      Whisper 模型变体，默认 \(ModelOption.default.variant)
           --lang <代码|auto>  源语言，默认 en；auto 为自动识别
           --speed <倍数>      送入速度，默认 1（实时）
@@ -41,6 +44,9 @@ enum SelfTest {
                 guard let value = rest.popFirst() else { return nil }
                 switch flag {
                 case "--model": options.variant = value
+                case "--engine":
+                    guard let engine = TranscriptionEngineKind(rawValue: value) else { return nil }
+                    options.engine = engine
                 case "--lang": options.language = value == "auto" ? nil : value
                 case "--speed":
                     guard let speed = Double(value), speed > 0 else { return nil }
@@ -68,18 +74,29 @@ enum SelfTest {
     }
 
     static func run(_ options: Options) async {
-        let engine = WhisperEngine()
+        let factory = TranscriptionEngineFactory()
+        let engine = factory.whisper
         let clock = ContinuousClock()
+        let request = TranscriptionEngineFactory.Request(
+            preference: options.engine, language: options.language, whisperVariant: options.variant
+        )
+        let plan = await factory.plan(for: request)
+        print("[plan]", plan)
+        if let fallback = plan.fallback { print("[plan]", fallback.message) }
+        let buffer = SampleBuffer()
         let loadStart = clock.now
         // Share the download endpoint (mirror) from the app's settings.
         let endpoint = ModelHub.endpoint(from: UserDefaults.standard.string(forKey: AppSettings.modelEndpointKey) ?? "")
-        await engine.load(variant: options.variant, endpoint: endpoint) { state in print("[engine]", state) }
-        let loadSeconds = loadStart.duration(to: clock.now).seconds
-        print(String(format: "[load] %.1f 秒", loadSeconds))
-        guard engine.loadedVariant != nil else {
-            print("模型加载失败")
+        let transcriber: any TranscriptionEngine
+        do {
+            transcriber = try await factory.makeEngine(for: plan, buffer: buffer, endpoint: endpoint) { state in print("[engine]", state) }
+        } catch {
+            print("引擎准备失败：\(error.localizedDescription)")
             return
         }
+        let loadSeconds = loadStart.duration(to: clock.now).seconds
+        print(String(format: "[load] %.1f 秒", loadSeconds))
+        let modelName = transcriber.modelID ?? "?"
 
         guard let samples = try? AudioProcessor.loadAudioAsFloatArray(fromPath: options.path) else {
             print("无法读取音频文件：\(options.path)")
@@ -106,14 +123,12 @@ enum SelfTest {
             recorder?.onError = { print("数据库错误：", $0) }
             recorder?.begin(
                 originSeconds: 0, sourceLanguage: options.language, targetLanguage: nil,
-                asrEngine: WhisperEngine.engineID, asrModel: options.variant, archiveAudio: true
+                asrEngine: transcriber.engineID, asrModel: transcriber.modelID, archiveAudio: true
             )
         } else {
             recorder = nil
         }
 
-        let buffer = SampleBuffer()
-        let transcriber = StreamingTranscriber(engine: engine, buffer: buffer)
         let log = RecordLog()
         let t0 = clock.now
         let elapsed: @Sendable () -> Double = { t0.duration(to: clock.now).seconds }
@@ -165,7 +180,7 @@ enum SelfTest {
         let stats = engine.stats
 
         print("\n—— 结果 ——")
-        print("模型：\(options.variant)，加载 \(format(loadSeconds)) 秒")
+        print("引擎：\(transcriber.engineID)，模型：\(modelName)，加载 \(format(loadSeconds)) 秒")
         print("音频：\(format(audioSeconds)) 秒，送入速度 \(format(speed))×，语言 \(language ?? "auto")，确认 \(records.count) 句")
         if !latencies.isEmpty {
             let sorted = latencies.sorted()

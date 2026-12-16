@@ -24,5 +24,11 @@ struct TranscriptionEvents: Sendable {
 protocol TranscriptionEngine: AnyObject, Sendable {
     /// Recorded as `MeetingSession.asrEngine`, e.g. "whisper".
     var engineID: String { get }
+    /// Recorded as `MeetingSession.asrModel`: the Whisper variant or the Apple Speech locale; `nil` if unknown.
+    var modelID: String? { get }
     func run(language: String?, events: TranscriptionEvents) async
+}
+
+extension TranscriptionEngine {
+    var modelID: String? { nil }
 }

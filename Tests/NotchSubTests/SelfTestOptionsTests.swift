@@ -9,6 +9,12 @@ import Testing
         #expect(options.language == "en")
         #expect(options.speed == 1)
         #expect(options.outPath == nil)
+        #expect(options.engine == .whisper)
+    }
+
+    @Test func engine() throws {
+        #expect(try #require(SelfTest.Options.parse(["a.wav", "--engine", "speech"])).engine == .speech)
+        #expect(try #require(SelfTest.Options.parse(["a.wav", "--engine", "whisper", "--lang", "auto"])).engine == .whisper)
     }
 
     @Test func allFlags() throws {
@@ -35,6 +41,8 @@ import Testing
         ["a.wav", "--speed", "fast"],
         ["a.wav", "--lang"],
         ["a.wav", "--bogus", "1"],
+        ["a.wav", "--engine", "apple"],
+        ["a.wav", "--engine"],
     ])
     func rejectsInvalid(_ args: [String]) {
         #expect(SelfTest.Options.parse(args) == nil)
