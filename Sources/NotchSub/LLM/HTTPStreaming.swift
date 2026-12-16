@@ -1,0 +1,101 @@
+import Foundation
+
+/// OpenAI 兼容接口和 Anthropic 接口共用的 HTTP 工具：发请求、检查状态码、逐行读 SSE。
+enum HTTPStreaming {
+    /// 发出请求并逐条产出 SSE 的 `data:` 内容。两家都把每个事件的 JSON 放在一行 `data:` 里，
+    /// 所以按行处理即可，`event:` 行和空行都忽略。
+    static func dataLines(
+        _ request: URLRequest,
+        session: URLSession,
+        handle: @escaping @Sendable (String, AsyncThrowingStream<LLMEvent, Error>.Continuation) throws -> Bool,
+        endOfStream: @escaping @Sendable (AsyncThrowingStream<LLMEvent, Error>.Continuation) -> Void
+    ) -> AsyncThrowingStream<LLMEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let (bytes, response) = try await session.bytes(for: request)
+                    try await check(response, body: bytes)
+                    var ended = false
+                    for try await line in bytes.lines {
+                        guard let data = sseData(line) else { continue }
+                        // handle 返回 false 表示流已正常结束（例如 `[DONE]`）。
+                        if try !handle(data, continuation) {
+                            ended = true
+                            break
+                        }
+                    }
+                    // 有的服务端不发结束标记就断开连接，这时补发一个 finished。
+                    if !ended { endOfStream(continuation) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: map(error))
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    static func sseData(_ line: String) -> String? {
+        guard line.hasPrefix("data:") else { return nil }
+        var value = line.dropFirst(5)
+        if value.first == " " { value = value.dropFirst() }
+        return String(value)
+    }
+
+    /// 非 2xx 时读出（最多 8 KB 的）响应体，提取错误信息后抛出。
+    static func check(_ response: URLResponse, body: URLSession.AsyncBytes) async throws {
+        guard let http = response as? HTTPURLResponse else {
+            throw LLMError.invalidResponse("不是 HTTP 响应")
+        }
+        guard !(200 ..< 300).contains(http.statusCode) else { return }
+        var data = Data()
+        for try await byte in body {
+            data.append(byte)
+            if data.count >= 8192 { break }
+        }
+        throw LLMError.http(status: http.statusCode, message: errorMessage(from: data))
+    }
+
+    static func check(_ response: URLResponse, data: Data) throws {
+        guard let http = response as? HTTPURLResponse else {
+            throw LLMError.invalidResponse("不是 HTTP 响应")
+        }
+        guard !(200 ..< 300).contains(http.statusCode) else { return }
+        throw LLMError.http(status: http.statusCode, message: errorMessage(from: data))
+    }
+
+    /// 兼容几种常见的错误格式：`{"error":{"message":…}}`（OpenAI、Anthropic）、`{"error":"…"}`（Ollama）、
+    /// `{"message":…}`、`{"detail":…}`；都不是就返回原文。
+    static func errorMessage(from data: Data) -> String {
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        if let error = object?["error"] as? [String: Any], let message = error["message"] as? String { return message }
+        if let message = object?["error"] as? String { return message }
+        if let message = object?["message"] as? String { return message }
+        if let message = object?["detail"] as? String { return message }
+        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? "（空响应）" : String(text.prefix(500))
+    }
+
+    static func jsonRequest(url: URL, method: String = "POST", body: [String: Any]?, headers: [String: String], timeout: TimeInterval) throws -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpMethod = method
+        if let body {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        return request
+    }
+
+    static func endpoint(_ base: URL?, _ path: String) throws -> URL {
+        guard let base, let scheme = base.scheme?.lowercased(), ["http", "https"].contains(scheme) else {
+            throw LLMError.invalidConfiguration("Base URL 必须以 http:// 或 https:// 开头")
+        }
+        return path.split(separator: "/").reduce(base) { $0.appendingPathComponent(String($1)) }
+    }
+
+    private static func map(_ error: Error) -> Error {
+        if let error = error as? URLError, error.code == .timedOut { return LLMError.timedOut }
+        return error
+    }
+}

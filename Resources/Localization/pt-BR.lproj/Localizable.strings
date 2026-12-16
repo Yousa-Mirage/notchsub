@@ -93,3 +93,6 @@
 "Stop listening before deleting this meeting." = "Stop listening before deleting this meeting.";
 "Auto" = "Auto";
 "Play from here" = "Play from here";
+"This Mac does not support Apple Intelligence." = "This Mac does not support Apple Intelligence.";
+"Apple Intelligence is turned off in System Settings." = "Apple Intelligence is turned off in System Settings.";
+"The on-device model is still downloading or preparing." = "The on-device model is still downloading or preparing.";

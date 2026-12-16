@@ -93,3 +93,6 @@
 "Stop listening before deleting this meeting." = "請先停止收聽，再刪除這場會議。";
 "Auto" = "自動";
 "Play from here" = "從這裡播放";
+"This Mac does not support Apple Intelligence." = "這台 Mac 不支援 Apple Intelligence。";
+"Apple Intelligence is turned off in System Settings." = "Apple Intelligence 在系統設定中已關閉。";
+"The on-device model is still downloading or preparing." = "裝置端模型仍在下載或準備中。";
