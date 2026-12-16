@@ -91,6 +91,8 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            MicrophoneSettingsSection(settings: settings)
+
             Section("Appearance") {
                 LabeledContent("Text size") {
                     HStack {

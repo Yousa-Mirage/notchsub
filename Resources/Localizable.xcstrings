@@ -261,6 +261,22 @@
         }
       }
     },
+    "Also show my speech in the notch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在刘海中也显示我说的话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在瀏海中也顯示我說的話"
+          }
+        }
+      }
+    },
     "Also show original text" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1751,6 +1767,22 @@
         }
       }
     },
+    "Microphone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麦克风"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麥克風"
+          }
+        }
+      }
+    },
     "Model" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2039,6 +2071,22 @@
         }
       }
     },
+    "NotchSub isn’t allowed to use the microphone. Turn it on in System Settings → Privacy & Security → Microphone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 没有使用麦克风的权限。请在系统设置 → 隐私与安全性 → 麦克风中打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 沒有使用麥克風的權限。請在系統設定 → 隱私權與安全性 → 麥克風中開啟。"
+          }
+        }
+      }
+    },
     "NotchSub only listens to audio your Mac plays — the microphone is never used. On first launch macOS asks for “System Audio Recording” permission. If you denied it, go to System Settings → Privacy & Security → Screen & System Audio Recording." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2115,6 +2163,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "裝置端"
+          }
+        }
+      }
+    },
+    "Open Microphone Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开麦克风设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開麥克風設定"
           }
         }
       }
@@ -3287,6 +3351,22 @@
         }
       }
     },
+    "Transcribe my microphone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转写我的麦克风"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉寫我的麥克風"
+          }
+        }
+      }
+    },
     "Translate sentences with" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3523,6 +3603,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待 Mac 上的語音…"
+          }
+        }
+      }
+    },
+    "While subtitles are on, your own speech is transcribed separately and saved in the meeting records as “Me”. Off by default; the microphone is not used otherwise." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启字幕时，你自己说的话会单独转写，并以“我”保存在会议记录中。默认关闭；关闭时不会使用麦克风。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟字幕時，你自己說的話會單獨轉寫，並以「我」儲存在會議記錄中。預設關閉；關閉時不會使用麥克風。"
+          }
+        }
+      }
+    },
+    "Your lines are marked “Me” and are not translated." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的话标为“我”，不翻译。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你說的話標為「我」，不翻譯。"
+          }
+        }
+      }
+    },
+    "Your Mac is playing through its built-in speakers. Use headphones so the microphone doesn’t pick up the other people; repeated lines are flagged as echo and hidden." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 正在用内置扬声器播放。请戴上耳机，以免麦克风收进对方的声音；重复的句子会被标记为回声并隐藏。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 正在用內建揚聲器播放。請戴上耳機，以免麥克風收進對方的聲音；重複的句子會被標記為回音並隱藏。"
           }
         }
       }
