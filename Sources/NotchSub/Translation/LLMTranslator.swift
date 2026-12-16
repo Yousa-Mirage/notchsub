@@ -148,8 +148,7 @@ final class LLMTranslator: @unchecked Sendable {
                 cacheOrder.append(key)
                 if cacheOrder.count > Self.cacheLimit { cache[cacheOrder.removeFirst()] = nil }
             }
-            let elapsed = started.duration(to: .now)
-            let ms = Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
+            let ms = started.duration(to: .now).milliseconds
             return .success(Success(text: text, engineID: settings.engineID, model: settings.model,
                                     targetLanguage: settings.targetCode, latencyMs: ms, fromCache: false))
         } catch {

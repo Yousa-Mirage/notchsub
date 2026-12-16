@@ -107,8 +107,7 @@ final class WhisperEngine: @unchecked Sendable {
         statsLock.withLock {
             _stats.calls += 1
             _stats.audioSeconds += Double(samples.count) / SystemAudioCapture.targetSampleRate
-            _stats.computeSeconds += Double(elapsed.components.seconds)
-                + Double(elapsed.components.attoseconds) / 1e18
+            _stats.computeSeconds += elapsed.seconds
         }
         return Output(
             segments: results.flatMap(\.segments),

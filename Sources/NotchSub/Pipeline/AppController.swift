@@ -237,10 +237,9 @@ final class AppController {
             guard let result else { return }
             store?.setTranslation(result.text, for: id)
             if let segmentId {
-                let elapsed = requested.duration(to: .now)
                 recorder?.recordTranslation(
                     segmentId: segmentId, engine: "apple", targetLanguage: result.targetLanguage, text: result.text,
-                    latencyMs: Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
+                    latencyMs: requested.duration(to: .now).milliseconds
                 )
             }
         }

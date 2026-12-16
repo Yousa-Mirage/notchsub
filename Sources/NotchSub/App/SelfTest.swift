@@ -74,7 +74,7 @@ enum SelfTest {
         // Share the download endpoint (mirror) from the app's settings.
         let endpoint = ModelHub.endpoint(from: UserDefaults.standard.string(forKey: "modelEndpoint") ?? "")
         await engine.load(variant: options.variant, endpoint: endpoint) { state in print("[engine]", state) }
-        let loadSeconds = seconds(loadStart.duration(to: clock.now))
+        let loadSeconds = loadStart.duration(to: clock.now).seconds
         print(String(format: "[load] %.1f 秒", loadSeconds))
         guard engine.loadedVariant != nil else {
             print("模型加载失败")
@@ -116,7 +116,7 @@ enum SelfTest {
         let transcriber = StreamingTranscriber(engine: engine, buffer: buffer)
         let log = RecordLog()
         let t0 = clock.now
-        let elapsed: @Sendable () -> Double = { seconds(t0.duration(to: clock.now)) }
+        let elapsed: @Sendable () -> Double = { t0.duration(to: clock.now).seconds }
         let events = StreamingTranscriber.Events(
             partial: { segment in
                 guard let segment else { return }
@@ -201,10 +201,6 @@ enum SelfTest {
                 print("写入 \(outPath) 失败：\(error.localizedDescription)")
             }
         }
-    }
-
-    private static func seconds(_ duration: Duration) -> Double {
-        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
     }
 
     private static func percentile(_ sorted: [Double], _ p: Double) -> Double {

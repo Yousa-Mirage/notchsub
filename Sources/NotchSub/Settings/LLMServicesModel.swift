@@ -118,21 +118,18 @@ final class LLMServicesModel {
             text: "Hi everyone, let's get started with the weekly sync.", context: [], settings: settings
         )
         let started = ContinuousClock.now
-        func ms(_ duration: Duration) -> Int {
-            Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
-        }
         do {
             var text = ""
             for try await event in provider.stream(request) {
                 switch event {
                 case let .delta(piece):
-                    if result.firstTokenMs == nil { result.firstTokenMs = ms(started.duration(to: .now)) }
+                    if result.firstTokenMs == nil { result.firstTokenMs = started.duration(to: .now).milliseconds }
                     text += piece
                 case let .finished(stopReason, _):
                     if stopReason == "refusal" { throw LLMError.refused(nil) }
                 }
             }
-            result.totalMs = ms(started.duration(to: .now))
+            result.totalMs = started.duration(to: .now).milliseconds
             result.output = LLMTranslator.clean(text, final: true)
         } catch {
             result.error = error.localizedDescription
