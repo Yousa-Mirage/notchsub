@@ -13,39 +13,31 @@ final class SampleBuffer: @unchecked Sendable {
     }
 
     func append(_ newSamples: [Float]) {
-        lock.lock()
-        defer { lock.unlock() }
-        samples.append(contentsOf: newSamples)
-        totalAppended += newSamples.count
-        if samples.count > maxSamples {
-            samples.removeFirst(samples.count - maxSamples)
+        lock.withLock {
+            samples.append(contentsOf: newSamples)
+            totalAppended += newSamples.count
+            if samples.count > maxSamples {
+                samples.removeFirst(samples.count - maxSamples)
+            }
         }
     }
 
     /// Total number of samples appended so far (`clear()` does not reset it), used to convert to absolute time.
     func totalCount() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return totalAppended
+        lock.withLock { totalAppended }
     }
 
     func snapshot() -> (samples: [Float], total: Int) {
-        lock.lock()
-        defer { lock.unlock() }
-        return (samples, totalAppended)
+        lock.withLock { (samples, totalAppended) }
     }
 
     /// Drops the first `count` samples (the confirmed speech).
     func dropFirst(_ count: Int) {
-        lock.lock()
-        defer { lock.unlock() }
-        samples.removeFirst(min(max(count, 0), samples.count))
+        lock.withLock { samples.removeFirst(min(max(count, 0), samples.count)) }
     }
 
     func clear() {
-        lock.lock()
-        defer { lock.unlock() }
-        samples.removeAll(keepingCapacity: true)
+        lock.withLock { samples.removeAll(keepingCapacity: true) }
     }
 }
 

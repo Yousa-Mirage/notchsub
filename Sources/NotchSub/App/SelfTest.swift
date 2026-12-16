@@ -72,7 +72,7 @@ enum SelfTest {
         let clock = ContinuousClock()
         let loadStart = clock.now
         // Share the download endpoint (mirror) from the app's settings.
-        let endpoint = ModelHub.endpoint(from: UserDefaults.standard.string(forKey: "modelEndpoint") ?? "")
+        let endpoint = ModelHub.endpoint(from: UserDefaults.standard.string(forKey: AppSettings.modelEndpointKey) ?? "")
         await engine.load(variant: options.variant, endpoint: endpoint) { state in print("[engine]", state) }
         let loadSeconds = loadStart.duration(to: clock.now).seconds
         print(String(format: "[load] %.1f 秒", loadSeconds))

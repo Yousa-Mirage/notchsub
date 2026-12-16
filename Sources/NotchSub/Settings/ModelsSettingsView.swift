@@ -190,7 +190,7 @@ struct ModelsSettingsView: View {
 
     private func caption(_ variant: String, model: InstalledModel?) -> String {
         var parts: [String] = []
-        let option = ModelOption.all.first { $0.variant == variant }
+        let option = ModelOption.find(variant)
         if option != nil { parts.append(variant) }
         if let model {
             parts.append(ModelManager.formatBytes(model.sizeBytes))

@@ -140,7 +140,7 @@ final class ModelManager {
 
     /// Built-in models show a friendly name; others show the variant name.
     static func displayName(for variant: String) -> String {
-        ModelOption.all.first { $0.variant == variant }?.name ?? variant
+        ModelOption.find(variant)?.name ?? variant
     }
 
     /// One row in the Settings picker: built-in models show name plus description, others show variant name plus size; models not downloaded are marked "not downloaded".
@@ -149,7 +149,7 @@ final class ModelManager {
         guard let model = installed.first(where: { $0.variant == variant }), model.isComplete else {
             return "\(name) — \(L("Not downloaded"))"
         }
-        if let option = ModelOption.all.first(where: { $0.variant == variant }) { return "\(name) — \(option.detail)" }
+        if let option = ModelOption.find(variant) { return "\(name) — \(option.detail)" }
         return "\(name) — \(Self.formatBytes(model.sizeBytes))"
     }
 

@@ -44,6 +44,8 @@ struct LanguageOption: Identifiable, Hashable {
 
 /// Whisper model options (folder names in the argmaxinc/whisperkit-coreml repo).
 struct ModelOption: Identifiable, Hashable {
+    static func find(_ variant: String) -> ModelOption? { all.first { $0.variant == variant } }
+
     let variant: String
     let nameKey: String
     let detailKey: String
@@ -90,7 +92,7 @@ final class AppSettings {
     /// Translation engine for confirmed sentences: `apple`, or the id of an LLM profile.
     var translationEngine: String { didSet { defaults.set(translationEngine, forKey: "translationEngine") } }
     /// Download endpoint for Whisper models (Hugging Face or a mirror, e.g. https://hf-mirror.com); an empty string means the official address.
-    var modelEndpoint: String { didSet { defaults.set(modelEndpoint, forKey: "modelEndpoint") } }
+    var modelEndpoint: String { didSet { defaults.set(modelEndpoint, forKey: Self.modelEndpointKey) } }
 
     private init() {
         // Default: subtitles in the Mac's language. If the system language is English, the source language is detected automatically.
@@ -117,10 +119,11 @@ final class AppSettings {
         fixedDisplayName = defaults.string(forKey: "fixedDisplayName") ?? ""
         archiveAudio = defaults.bool(forKey: "archiveAudio")
         translationEngine = defaults.string(forKey: "translationEngine") ?? AppSettings.appleTranslationEngine
-        modelEndpoint = defaults.string(forKey: "modelEndpoint") ?? ""
+        modelEndpoint = defaults.string(forKey: Self.modelEndpointKey) ?? ""
     }
 
     static let appleTranslationEngine = "apple"
+    nonisolated static let modelEndpointKey = "modelEndpoint"
 
     /// Id of the selected LLM profile; `nil` when using Apple translation.
     var translationProfileID: UUID? { UUID(uuidString: translationEngine) }

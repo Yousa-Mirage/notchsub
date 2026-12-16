@@ -1,13 +1,6 @@
 import Foundation
 import WhisperKit
 
-/// Feeds continuously arriving audio to Whisper through a sliding window and splits the results
-/// into "partial" (may still change) and "final" (confirmed).
-///
-/// Strategy:
-/// - Audio accumulated since the last confirmed point is transcribed from the start on every round.
-/// - If there are multiple segments, all but the last are confirmed and their audio is dropped from the buffer.
-/// - If there is ≥0.6 s of trailing silence, or the window exceeds 20 s, everything is confirmed.
 /// A confirmed sentence. `start`/`end` are absolute times (seconds) counted from the creation of this `SampleBuffer`.
 struct TranscriptSegment: Sendable, Equatable {
     var text: String
@@ -18,6 +11,13 @@ struct TranscriptSegment: Sendable, Equatable {
     var flags: SegmentFlags = []
 }
 
+/// Feeds continuously arriving audio to Whisper through a sliding window and splits the results
+/// into "partial" (may still change) and "final" (confirmed).
+///
+/// Strategy:
+/// - Audio accumulated since the last confirmed point is transcribed from the start on every round.
+/// - If there are multiple segments, all but the last are confirmed and their audio is dropped from the buffer.
+/// - If there is ≥0.6 s of trailing silence, or the window exceeds 20 s, everything is confirmed.
 final class StreamingTranscriber: @unchecked Sendable {
     struct Events {
         /// Partial result; `nil` means clear.
