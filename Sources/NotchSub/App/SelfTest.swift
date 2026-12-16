@@ -71,7 +71,9 @@ enum SelfTest {
         let engine = WhisperEngine()
         let clock = ContinuousClock()
         let loadStart = clock.now
-        await engine.load(variant: options.variant) { state in print("[engine]", state) }
+        // 和应用共用设置里的下载源（镜像）。
+        let endpoint = ModelHub.endpoint(from: UserDefaults.standard.string(forKey: "modelEndpoint") ?? "")
+        await engine.load(variant: options.variant, endpoint: endpoint) { state in print("[engine]", state) }
         let loadSeconds = seconds(loadStart.duration(to: clock.now))
         print(String(format: "[load] %.1f 秒", loadSeconds))
         guard engine.loadedVariant != nil else {

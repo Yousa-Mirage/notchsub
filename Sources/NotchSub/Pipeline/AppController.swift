@@ -70,8 +70,9 @@ final class AppController {
         store.wantsListening = resume
         loadTask?.cancel()
         let engine = engine
+        let endpoint = ModelHub.endpoint(from: settings.modelEndpoint)
         loadTask = Task { [weak self] in
-            await engine.load(variant: variant) { state in
+            await engine.load(variant: variant, endpoint: endpoint) { state in
                 Task { @MainActor in
                     guard let self else { return }
                     self.store.engineState = state

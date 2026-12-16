@@ -88,6 +88,8 @@ final class AppSettings {
     var fixedDisplayName: String { didSet { defaults.set(fixedDisplayName, forKey: "fixedDisplayName") } }
     /// 收听时把会议音频存档为 AAC（约 14 MB/小时），供之后回放和重新转写。
     var archiveAudio: Bool { didSet { defaults.set(archiveAudio, forKey: "archiveAudio") } }
+    /// Whisper 模型的下载源（Hugging Face 或镜像，如 https://hf-mirror.com）；空字符串表示官方地址。
+    var modelEndpoint: String { didSet { defaults.set(modelEndpoint, forKey: "modelEndpoint") } }
 
     private init() {
         // Varsayılan: Mac'in dilinde altyazı. Sistem İngilizceyse kaynak dil otomatik algılanır.
@@ -112,6 +114,7 @@ final class AppSettings {
         displayMode = DisplayMode(storageValue: defaults.string(forKey: "displayMode"))
         fixedDisplayName = defaults.string(forKey: "fixedDisplayName") ?? ""
         archiveAudio = defaults.bool(forKey: "archiveAudio")
+        modelEndpoint = defaults.string(forKey: "modelEndpoint") ?? ""
     }
 
     var source: LanguageOption { LanguageOption.find(sourceLanguage) }

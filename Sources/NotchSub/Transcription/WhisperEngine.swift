@@ -34,28 +34,28 @@ final class WhisperEngine: @unchecked Sendable {
         return base
     }()
 
-    private static let repo = ModelStorage.repo
-
-    /// Daha önce indirilmiş model klasörü (çevrimdışı açılış için ağa gitmeden kullanılır).
-    /// 判断规则和模型管理共用 `ModelStorage`：下载中断留下的不完整模型不算。
-    private static func localModelFolder(_ variant: String) -> URL? {
-        ModelStorage(base: modelsBase).completeFolder(for: variant)
-    }
-
-    func load(variant: String, onState: @escaping @Sendable (EngineState) -> Void) async {
+    /// - Parameter endpoint: Hugging Face 下载源（可以是镜像），本地没有模型时从这里下载。
+    func load(
+        variant: String,
+        endpoint: String = ModelHub.defaultEndpoint,
+        onState: @escaping @Sendable (EngineState) -> Void
+    ) async {
         whisper = nil
         loadedVariant = nil
         do {
             let folder: URL
-            if let local = Self.localModelFolder(variant) {
+            let storage = ModelStorage(base: Self.modelsBase)
+            // Daha önce indirilmiş model klasörü (çevrimdışı açılış için ağa gitmeden kullanılır).
+            // 判断规则和模型管理共用 `ModelStorage`：下载中断留下的不完整模型不算。
+            if let local = storage.completeFolder(for: variant) {
                 folder = local
+                // 用镜像时，WhisperKit 自己下载分词器会绕过镜像，先用镜像把它放进模型文件夹。
+                if endpoint != ModelHub.defaultEndpoint {
+                    await ModelHub.prefetchTokenizer(into: local, variant: variant, endpoint: endpoint)
+                }
             } else {
                 onState(.downloading(0))
-                folder = try await WhisperKit.download(
-                    variant: variant,
-                    downloadBase: Self.modelsBase,
-                    from: Self.repo
-                ) { progress in
+                folder = try await ModelHub.download(variant: variant, storage: storage, endpoint: endpoint) { progress in
                     onState(.downloading(progress.fractionCompleted))
                 }
             }
