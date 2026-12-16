@@ -203,15 +203,14 @@ final class AppController {
         let segmentId = recorder?.record(segment, id: id)
         guard needs else { return }
         let recorder = recorder
-        let target = translator.target.code
         let requested = ContinuousClock.now
-        translator.translate(text) { [weak store] translation in
-            guard let translation else { return }
-            store?.setTranslation(translation, for: id)
+        translator.translate(text) { [weak store] result in
+            guard let result else { return }
+            store?.setTranslation(result.text, for: id)
             if let segmentId {
                 let elapsed = requested.duration(to: .now)
                 recorder?.recordTranslation(
-                    segmentId: segmentId, engine: "apple", targetLanguage: target, text: translation,
+                    segmentId: segmentId, engine: "apple", targetLanguage: result.targetLanguage, text: result.text,
                     latencyMs: Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
                 )
             }
@@ -221,7 +220,7 @@ final class AppController {
     // MARK: - Ayar değişiklikleri
 
     func languagesChanged() {
-        translator.cancelPending()
+        translator.cancelPartial()
         translator.configure(source: settings.source, target: settings.target)
         if store.isCapturing { startTranscription() }
     }

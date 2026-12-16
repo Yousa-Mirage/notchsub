@@ -15,9 +15,15 @@ final class AppleTranslator {
         case unknown, installed, notInstalled, unsupported, sameLanguage
     }
 
+    /// 一次翻译的结果，附带实际使用的目标语言（翻译期间用户可能改了语言）。
+    struct Result: Equatable {
+        let text: String
+        let targetLanguage: String
+    }
+
     private struct Job {
         let text: String
-        let completion: (String?) -> Void
+        let completion: (Result?) -> Void
     }
 
     private(set) var configuration: TranslationSession.Configuration?
@@ -38,6 +44,8 @@ final class AppleTranslator {
         if source.baseCode == target.baseCode {
             configuration = nil
             packStatus = .sameLanguage
+            // 不再需要翻译：排队的任务不会再执行，直接以失败结束。
+            failPending()
             return
         }
         let newConfig = TranslationSession.Configuration(
@@ -85,19 +93,28 @@ final class AppleTranslator {
         return true
     }
 
-    func translate(_ text: String, completion: @escaping (String?) -> Void) {
+    /// 翻译一句已确认的话。不会丢弃：即使积压也按顺序逐句翻译，保证会议记录完整。
+    /// 换了目标语言时，尚未翻译的句子按新语言翻译（结果里带有实际目标语言）。
+    func translate(_ text: String, completion: @escaping (Result?) -> Void) {
         jobs.append(Job(text: text, completion: completion))
-        if jobs.count > 20 { jobs.removeFirst(jobs.count - 20) }
     }
 
     /// Geçici metin: yalnızca en sonuncusu çevrilir.
     func translatePartial(_ text: String, completion: @escaping (String?) -> Void) {
-        partialJob = Job(text: text, completion: completion)
+        partialJob = Job(text: text) { completion($0?.text) }
     }
 
-    func cancelPending() {
+    /// 放弃临时文本的翻译（换语言时调用）；已确认句子的翻译保留。
+    func cancelPartial() {
+        partialJob = nil
+    }
+
+    /// 所有排队任务以失败结束。
+    private func failPending() {
+        let pending = jobs + (partialJob.map { [$0] } ?? [])
         jobs.removeAll()
         partialJob = nil
+        for job in pending { job.completion(nil) }
     }
 
     func run(session: TranslationSession) async {
@@ -116,7 +133,7 @@ final class AppleTranslator {
             }
             do {
                 let response = try await session.translate(job.text)
-                job.completion(response.targetText)
+                job.completion(Result(text: response.targetText, targetLanguage: target.code))
             } catch {
                 job.completion(nil)
             }
