@@ -12,11 +12,16 @@ final class AppController {
     private let recorder: MeetingRecorder?
     /// LLM service profiles; `nil` if the database cannot be opened (only Apple translation is available).
     let profileStore: LLMProfileStore?
-    private var llmTranslator: LLMTranslator?
+    /// LLM translation for the current profile; pauses itself (falling back to Apple Translation) when the service fails.
+    private var llmRouter: LLMTranslationRouter?
     /// Subtitle lines currently being translated by the LLM via streaming; removed once done, so late streaming chunks never overwrite the final translation.
     private var streamingLines: Set<UUID> = []
-    /// Whether an LLM translation failure has already been reported for the current configuration (reported only once to avoid spamming).
-    private var reportedLLMFailure = false
+    /// The error message shown when LLM translation was stopped by a configuration problem; cleared with the configuration.
+    private var llmErrorMessage: String?
+    private var llmResumedNoticeTask: Task<Void, Never>?
+    private let network = NetworkPathMonitor()
+    /// Last reported network path state; `nil` until the monitor reports.
+    private var networkAvailable: Bool?
 
     private let engines = TranscriptionEngineFactory()
     private let capture = SystemAudioCapture()
@@ -77,6 +82,9 @@ final class AppController {
     func bootstrap() {
         translator.configure(source: settings.source, target: settings.target)
         configureLLM()
+        network.start { [weak self] available in
+            Task { @MainActor in self?.networkChanged(available: available) }
+        }
         Task { await translator.loadTargetLanguages() }
         loadModel()
     }
@@ -262,7 +270,7 @@ final class AppController {
             return
         }
         let text = segment.text
-        let needs = llmTranslator != nil
+        let needs = llmRouter != nil
             ? translator.differsFromTarget(detectedLanguage: segment.language)
             : translator.needsTranslation(detectedLanguage: segment.language)
         var line = SubtitleLine(original: text, translation: nil, needsTranslation: needs)
@@ -273,8 +281,8 @@ final class AppController {
         let id = line.id
         let segmentId = recorder?.record(segment, id: id)
         guard needs else { return }
-        if let llmTranslator {
-            translateWithLLM(llmTranslator, text: text, lineID: id, segmentId: segmentId)
+        if let llmRouter {
+            translateWithLLM(llmRouter, text: text, lineID: id, segmentId: segmentId)
         } else {
             translateWithApple(text, lineID: id, segmentId: segmentId)
         }
@@ -300,35 +308,69 @@ final class AppController {
         }
     }
 
-    private func translateWithLLM(_ llm: LLMTranslator, text: String, lineID id: UUID, segmentId: UUID?) {
+    private func translateWithLLM(_ llm: LLMTranslationRouter, text: String, lineID id: UUID, segmentId: UUID?) {
         streamingLines.insert(id)
-        llm.submit(text) { [weak self] partial in
-            Task { @MainActor in
-                guard let self, self.streamingLines.contains(id) else { return }
-                self.store.setTranslation(partial, for: id)
-            }
-        } completion: { [weak self] result in
-            Task { @MainActor in
-                guard let self else { return }
-                self.streamingLines.remove(id)
-                switch result {
-                case let .success(success):
-                    self.store.setTranslation(success.text, for: id)
-                    if let segmentId {
-                        self.recorder?.recordTranslation(
-                            segmentId: segmentId, engine: success.engineID, model: success.model,
-                            targetLanguage: success.targetLanguage, text: success.text, latencyMs: success.latencyMs
-                        )
-                    }
-                case let .failure(error):
-                    // Timeout, error, or refusal: fall back to Apple translation (the database records the engine actually used).
-                    if !self.reportedLLMFailure {
-                        self.reportedLLMFailure = true
-                        self.store.errorMessage = String(localized: "LLM translation failed; using Apple Translation instead: \(error.localizedDescription)")
-                    }
-                    self.translateWithApple(text, lineID: id, segmentId: segmentId)
+        llm.translate(text) { [weak self] partial in
+            guard let self, streamingLines.contains(id) else { return }
+            store.setTranslation(partial, for: id)
+        } completion: { [weak self] outcome in
+            guard let self else { return }
+            streamingLines.remove(id)
+            switch outcome {
+            case let .translated(success):
+                store.setTranslation(success.text, for: id)
+                if let segmentId {
+                    recorder?.recordTranslation(
+                        segmentId: segmentId, engine: success.engineID, model: success.model,
+                        targetLanguage: success.targetLanguage, text: success.text, latencyMs: success.latencyMs
+                    )
                 }
+            case .fallback:
+                // LLM paused, or this request failed (timeout, error, refusal): use Apple translation (the database
+                // records the engine actually used). Pauses are shown by `llmTransition`; single failures only logged.
+                translateWithApple(text, lineID: id, segmentId: segmentId)
             }
+        }
+    }
+
+    // MARK: - LLM availability
+
+    private func networkChanged(available: Bool) {
+        networkAvailable = available
+        llmRouter?.networkChanged(available: available)
+    }
+
+    private func llmTransition(_ transition: LLMCircuitBreaker.Transition, profile: LLMProfile) {
+        llmResumedNoticeTask?.cancel()
+        store.llmResumed = false
+        switch transition {
+        case let .paused(reason, _):
+            store.llmPauseReason = Self.pauseDescription(reason, profile: profile)
+        case let .suspended(message):
+            store.llmPauseReason = String(localized: "LLM translation stopped — using Apple Translation")
+            let error = String(localized: "LLM translation stopped; Apple Translation is used until the LLM service settings change: \(message)")
+            llmErrorMessage = error
+            store.errorMessage = error
+        case .resumed:
+            store.llmPauseReason = nil
+            store.llmResumed = true
+            llmResumedNoticeTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+                self?.store.llmResumed = false
+            }
+        }
+    }
+
+    static func pauseDescription(_ reason: LLMCircuitBreaker.PauseReason, profile: LLMProfile) -> String {
+        let host = profile.hostDescription
+        switch reason {
+        case .offline: return String(localized: "No network — LLM paused, using Apple Translation")
+        case .timedOut: return String(localized: "\(profile.name) isn’t responding — using Apple Translation")
+        case .unreachable: return String(localized: "Can’t reach \(host) — using Apple Translation")
+        case .serverError: return String(localized: "\(host) is having problems — using Apple Translation")
+        case .rateLimited: return String(localized: "Rate-limited by \(host) — using Apple Translation")
+        case .unavailable: return String(localized: "On-device model unavailable — using Apple Translation")
         }
     }
 
@@ -349,9 +391,13 @@ final class AppController {
 
     /// Creates the LLM translator from the current settings. Falls back to Apple translation if the selected profile does not exist or is misconfigured.
     private func configureLLM() {
-        llmTranslator = nil
+        llmRouter = nil
         store.llmProfile = nil
-        reportedLLMFailure = false
+        store.llmPauseReason = nil
+        store.llmResumed = false
+        llmResumedNoticeTask?.cancel()
+        if let llmErrorMessage, store.errorMessage == llmErrorMessage { store.errorMessage = nil }
+        llmErrorMessage = nil
         guard let id = settings.translationProfileID, let profileStore else { return }
         do {
             guard let profile = try profileStore.profile(id: id) else {
@@ -359,7 +405,7 @@ final class AppController {
                 return
             }
             let provider = try profileStore.provider(for: profile)
-            llmTranslator = LLMTranslator(provider: provider, settings: LLMTranslator.Settings(
+            let translator = LLMTranslator(provider: provider, settings: LLMTranslator.Settings(
                 engineID: profile.engineID,
                 model: profile.effectiveModel,
                 targetCode: settings.target.code,
@@ -371,7 +417,14 @@ final class AppController {
                 glossary: (try? database?.glossary(enabledOnly: true))?
                     .map { LLMTranslator.GlossaryEntry(source: $0.source, target: $0.target) } ?? []
             ))
+            let router = LLMTranslationRouter(translator: translator, usesInternet: !profile.isLocal)
+            router.onTransition = { [weak self, weak router] transition in
+                guard let self, let router, router === llmRouter else { return }
+                llmTransition(transition, profile: profile)
+            }
+            llmRouter = router
             store.llmProfile = profile
+            if networkAvailable == false { router.networkChanged(available: false) }
         } catch {
             store.errorMessage = String(localized: "Can’t use LLM translation; using Apple Translation instead: \(error.localizedDescription)")
         }
