@@ -1,0 +1,99 @@
+import Foundation
+import GRDB
+
+/// 会议记录数据库（SQLite + GRDB）。
+///
+/// 磁盘上用 `DatabasePool`（WAL 模式）：转写线程逐句写入的同时，记录窗口可以读取，互不阻塞。
+/// 测试使用内存数据库。表结构通过 `migrator` 按版本迁移，后续阶段只追加新的迁移。
+final class AppDatabase: Sendable {
+    let writer: any DatabaseWriter
+
+    init(_ writer: any DatabaseWriter) throws {
+        self.writer = writer
+        try Self.migrator.migrate(writer)
+    }
+
+    /// 打开（必要时创建）磁盘上的数据库。
+    static func openOnDisk(at url: URL = AppPaths.database) throws -> AppDatabase {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        return try AppDatabase(DatabasePool(path: url.path))
+    }
+
+    static func inMemory() throws -> AppDatabase {
+        try AppDatabase(DatabaseQueue())
+    }
+
+    /// 全文检索用 trigram 分词器：能按子串搜索中文、日文等不用空格分词的语言。
+    /// 注意 trigram 只能匹配不少于 3 个字符的检索词，更短的检索词要改用 LIKE。
+    static let trigram = FTS5TokenizerDescriptor(components: ["trigram"])
+
+    static var migrator: DatabaseMigrator {
+        var migrator = DatabaseMigrator()
+
+        migrator.registerMigration("v1") { db in
+            try db.create(table: "sessions") { t in
+                t.primaryKey("id", .text)
+                t.column("startedAt", .datetime).notNull()
+                t.column("endedAt", .datetime)
+                t.column("title", .text)
+                t.column("sourceLanguage", .text)
+                t.column("targetLanguage", .text)
+                t.column("asrEngine", .text).notNull()
+                t.column("asrModel", .text)
+                t.column("audioPath", .text)
+                t.column("notes", .text)
+            }
+            try db.create(index: "sessions_on_startedAt", on: "sessions", columns: ["startedAt"])
+
+            try db.create(table: "segments") { t in
+                t.primaryKey("id", .text)
+                t.belongsTo("session", inTable: "sessions", onDelete: .cascade).notNull()
+                t.column("channel", .text).notNull().check { ["remote", "me"].contains($0) }
+                t.column("startMs", .integer).notNull()
+                t.column("endMs", .integer).notNull()
+                t.column("original", .text).notNull()
+                t.column("language", .text)
+                t.column("flags", .integer).notNull().defaults(to: 0)
+                t.column("revision", .text).notNull().defaults(to: "live")
+                    .check { ["live", "refined"].contains($0) }
+                t.column("createdAt", .datetime).notNull()
+            }
+            try db.create(index: "segments_on_session_start", on: "segments", columns: ["sessionId", "startMs"])
+
+            try db.create(table: "translations") { t in
+                t.belongsTo("segment", inTable: "segments", onDelete: .cascade).notNull()
+                t.column("engine", .text).notNull()
+                t.column("model", .text).notNull().defaults(to: "")
+                t.column("targetLanguage", .text).notNull()
+                t.column("text", .text).notNull()
+                t.column("latencyMs", .integer)
+                t.column("createdAt", .datetime).notNull()
+                t.primaryKey(["segmentId", "engine", "model"])
+            }
+
+            // 外部内容全文索引，由 GRDB 生成的触发器与原表保持同步。
+            try db.create(virtualTable: "segments_fts", using: FTS5()) { t in
+                t.synchronize(withTable: "segments")
+                t.tokenizer = trigram
+                t.column("original")
+            }
+            try db.create(virtualTable: "translations_fts", using: FTS5()) { t in
+                t.synchronize(withTable: "translations")
+                t.tokenizer = trigram
+                t.column("text")
+            }
+        }
+
+        return migrator
+    }
+}
+
+/// 应用数据目录。与 Whisper 模型目录相同：`~/Library/Application Support/NotchSub/`。
+enum AppPaths {
+    static var support: URL { WhisperEngine.modelsBase }
+    static var database: URL { support.appendingPathComponent("notchsub.sqlite") }
+    /// 会话音频存档目录。
+    static var sessions: URL { support.appendingPathComponent("sessions", isDirectory: true) }
+}
