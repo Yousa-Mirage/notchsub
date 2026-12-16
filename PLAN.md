@@ -322,7 +322,7 @@ protocol TranslationEngine {
 2. **`ModelHub`**：远端模型列表和本机推荐（`fetchModelSupportConfig`）；下载可取消，显示进度和速度；同时预取分词器；`endpoint` 可设为 Hugging Face 镜像（设置项 `modelEndpoint`，地址无效时用官方地址）。
 3. **`ModelManager`**：下载、取消、继续、删除（使用中的模型不能删）、导入自定义模型文件夹、清理未使用的模型、在 Finder 中显示、总磁盘占用。
 4. **界面**：设置里的"管理模型…"面板（已下载 / 可下载 / 下载源三部分，标出本机推荐）；模型下拉框只列已下载的模型。
-5. 本地化（`MODEL_STRINGS`）和单元测试；联网测试默认跳过，设 `NOTCHSUB_NETWORK_TESTS=1` 才跑。
+5. 本地化和单元测试；联网测试默认跳过，设 `NOTCHSUB_NETWORK_TESTS=1` 才跑。
 
 **待完成**
 - 实机检查：下载、取消、继续、删除、导入、清理各走一遍；在国内网络下验证镜像（当前网络下 hf-mirror.com 会跳转到 huggingface.co，没法验证）。

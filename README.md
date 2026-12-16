@@ -16,7 +16,7 @@ Click the notch and NotchSub starts listening to whatever your Mac plays (YouTub
 
 - **Private.** Speech recognition ([WhisperKit](https://github.com/argmaxinc/WhisperKit)) and translation ([Apple Translation](https://developer.apple.com/documentation/translation)) run on your Mac. No account, no cloud.
 - **System audio only.** Uses a Core Audio process tap. The microphone is never used.
-- **99 spoken languages**, translated into ~20 languages on-device. The interface is localized in 20 languages and follows your system language.
+- **99 spoken languages**, translated into ~20 languages on-device. The interface is in English, Simplified Chinese and Traditional Chinese and follows your system language.
 - **Native and lightweight.** Swift, SwiftUI and AppKit, accelerated by the Neural Engine.
 
 ## Install
@@ -51,7 +51,9 @@ The script signs the app with the first valid "Apple Development" certificate in
 | `Sources/NotchSub/Transcription` | WhisperKit engine and streaming partial/confirmed segmentation |
 | `Sources/NotchSub/Translation` | Apple Translation session |
 | `Sources/NotchSub/Pipeline` | Audio → text → translation → UI |
-| `scripts/localizations.py` | All UI strings in every language (regenerates `Resources/Localization`) |
+| `Resources/Localizable.xcstrings` | All UI strings and their translations (String Catalog) |
+| `Resources/InfoPlist.xcstrings` | Localized Info.plist text (the audio permission prompt) |
+| `scripts/check-localizations.swift` | Build-time check that every string is translated |
 | `design/make-icon.swift` | The app icon, drawn in code (`scripts/make-icns.sh`) |
 | `docs/` | Website (GitHub Pages) and `install.sh` |
 
@@ -86,7 +88,15 @@ open -n --env NOTCHSUB_DATA_DIR=/tmp/notchsub-data build/NotchSub.app --args --h
 
 ## Contributing
 
-Issues and PRs are welcome. To add or fix a translation of the interface, edit `scripts/localizations.py` and run `python3 scripts/localizations.py`.
+Issues and PRs are welcome.
+
+### Localization
+
+UI text is written in English in the code with `String(localized:)`, `LocalizedStringResource` or a SwiftUI string literal (`Text("…")`, `Button("…")`, …). Translations live in String Catalogs: `Resources/Localizable.xcstrings` and `Resources/InfoPlist.xcstrings`. Open them in Xcode or edit the JSON.
+
+`./scripts/build-app.sh` works like Xcode: the compiler records every localizable string (`-emit-localized-strings`, set in `Package.swift`), `xcstringstool sync` adds new strings to the catalog and marks unused ones stale, and the build fails if a string is missing its Simplified or Traditional Chinese translation, is stale, or has mismatched placeholders. Then `xcstringstool compile` writes the `.lproj` files into the app.
+
+To add a string, use it in code, run the build once so it appears in the catalog, and add the `zh-Hans` and `zh-Hant` values.
 
 ## License
 
