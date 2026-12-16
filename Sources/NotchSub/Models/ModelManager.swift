@@ -143,12 +143,13 @@ final class ModelManager {
         ModelOption.all.first { $0.variant == variant }?.name ?? variant
     }
 
-    /// 设置页下拉框里的一行：名称加大小（或"未下载"）。
+    /// 设置页下拉框里的一行：内置模型是名称加说明，其他模型是变体名加大小；没下载的标出"未下载"。
     func pickerLabel(for variant: String) -> String {
         let name = Self.displayName(for: variant)
         guard let model = installed.first(where: { $0.variant == variant }), model.isComplete else {
             return "\(name) — \(L("Not downloaded"))"
         }
+        if let option = ModelOption.all.first(where: { $0.variant == variant }) { return "\(name) — \(option.detail)" }
         return "\(name) — \(Self.formatBytes(model.sizeBytes))"
     }
 
