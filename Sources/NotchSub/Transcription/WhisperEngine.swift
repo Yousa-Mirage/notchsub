@@ -10,11 +10,16 @@ enum EngineState: Equatable {
 }
 
 /// WhisperKit wrapper: downloads and loads the model and transcribes audio chunks.
+///
+/// Several pipelines may share one engine (system audio and the microphone "me" channel). `WhisperKit` is not
+/// documented as thread-safe (each call mutates the shared `progress` object, and the Core ML models are shared),
+/// so `transcribe` calls are serialized first-come, first-served through `gate`.
 final class WhisperEngine: @unchecked Sendable {
     /// Recorded as `MeetingSession.asrEngine`.
     static let engineID = "whisper"
 
     private var whisper: WhisperKit?
+    private let gate = TranscriptionGate()
     private(set) var loadedVariant: String?
 
     /// Inference timing statistics, used by `--selftest` to compute the real-time factor and engine utilization.
@@ -96,9 +101,18 @@ final class WhisperEngine: @unchecked Sendable {
             logProbThreshold: -1.0,
             noSpeechThreshold: 0.6
         )
+        // One inference at a time: a second pipeline waits here for the current call to finish.
+        try await gate.acquire()
         let clock = ContinuousClock()
         let began = clock.now
-        let results = try await whisper.transcribe(audioArray: samples, decodeOptions: options)
+        let results: [TranscriptionResult]
+        do {
+            results = try await whisper.transcribe(audioArray: samples, decodeOptions: options)
+        } catch {
+            await gate.release()
+            throw error
+        }
+        await gate.release()
         let elapsed = began.duration(to: clock.now)
         statsLock.withLock {
             _stats.calls += 1
