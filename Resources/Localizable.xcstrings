@@ -2136,18 +2136,18 @@
         }
       }
     },
-    "NotchSub only listens to audio your Mac plays — the microphone is never used. On first launch macOS asks for “System Audio Recording” permission. If you denied it, go to System Settings → Privacy & Security → Screen & System Audio Recording." : {
+    "NotchSub listens to audio your Mac plays. It uses the microphone only if you turn on “Transcribe my microphone” above. On first launch macOS asks for “System Audio Recording” permission. If you denied it, go to System Settings → Privacy & Security → Screen & System Audio Recording." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NotchSub 只收听 Mac 播放的声音，从不使用麦克风。首次启动时 macOS 会请求“系统音频录制”权限。如果你拒绝了：系统设置 → 隐私与安全性 → 录屏与系统录音。"
+            "value" : "NotchSub 收听 Mac 播放的声音。只有在上方打开“转写我的麦克风”后才会使用麦克风。首次启动时 macOS 会请求“系统音频录制”权限。如果你拒绝了：系统设置 → 隐私与安全性 → 录屏与系统录音。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NotchSub 只會收聽 Mac 播放的聲音，絕不使用麥克風。首次啟動時 macOS 會要求「系統音訊錄製」權限。若你已拒絕：系統設定 → 隱私權與安全性 → 螢幕與系統音訊錄製。"
+            "value" : "NotchSub 會收聽 Mac 播放的聲音。只有在上方開啟「轉寫我的麥克風」後才會使用麥克風。首次啟動時 macOS 會要求「系統音訊錄製」權限。若你已拒絕：系統設定 → 隱私權與安全性 → 螢幕與系統音訊錄製。"
           }
         }
       }

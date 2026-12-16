@@ -15,7 +15,7 @@ Free, open source and fully on-device.</p>
 Click the notch and NotchSub starts listening to whatever your Mac plays (YouTube, Zoom, podcasts, streams). It shows the translation in large text with the original line underneath.
 
 - **Private.** Speech recognition ([WhisperKit](https://github.com/argmaxinc/WhisperKit)) and translation ([Apple Translation](https://developer.apple.com/documentation/translation)) run on your Mac. No account, no cloud.
-- **System audio only.** Uses a Core Audio process tap. The microphone is never used.
+- **System audio by default.** Uses a Core Audio process tap. The microphone is used only if you turn on **Transcribe my microphone** in Settings: your own speech is then transcribed separately, saved in the meeting records as “Me” and, optionally, shown in the notch.
 - **99 spoken languages**, translated into ~20 languages on-device. The interface is in English, Simplified Chinese and Traditional Chinese and follows your system language.
 - **Native and lightweight.** Swift, SwiftUI and AppKit, accelerated by the Neural Engine.
 
@@ -52,7 +52,7 @@ The script signs the app with the first valid "Apple Development" certificate in
 | `Sources/NotchSub/Translation` | Apple Translation session |
 | `Sources/NotchSub/Pipeline` | Audio → text → translation → UI |
 | `Resources/Localizable.xcstrings` | All UI strings and their translations (String Catalog) |
-| `Resources/InfoPlist.xcstrings` | Localized Info.plist text (the audio permission prompt) |
+| `Resources/InfoPlist.xcstrings` | Localized Info.plist text (the audio and microphone permission prompts) |
 | `scripts/check-localizations.swift` | Build-time check that every string is translated |
 | `design/make-icon.swift` | The app icon, drawn in code (`scripts/make-icns.sh`) |
 | `docs/` | Website (GitHub Pages) and `install.sh` |
