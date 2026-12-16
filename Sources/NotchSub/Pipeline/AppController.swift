@@ -21,7 +21,7 @@ final class AppController {
     private let engine = WhisperEngine()
     private let capture = SystemAudioCapture()
     private let buffer = SampleBuffer()
-    private lazy var transcriber: any TranscriptionEngine = StreamingTranscriber(engine: engine, buffer: buffer)
+    private lazy var transcriber: any TranscriptionEngine = WhisperStreamingEngine(engine: engine, buffer: buffer)
     private var transcriptionTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
     /// Current partial result (with timestamps); saved as the last sentence when listening stops.

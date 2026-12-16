@@ -113,7 +113,7 @@ enum SelfTest {
         }
 
         let buffer = SampleBuffer()
-        let transcriber = StreamingTranscriber(engine: engine, buffer: buffer)
+        let transcriber = WhisperStreamingEngine(engine: engine, buffer: buffer)
         let log = RecordLog()
         let t0 = clock.now
         let elapsed: @Sendable () -> Double = { t0.duration(to: clock.now).seconds }

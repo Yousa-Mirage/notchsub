@@ -8,7 +8,7 @@ import WhisperKit
 /// - Audio accumulated since the last confirmed point is transcribed from the start on every round.
 /// - If there are multiple segments, all but the last are confirmed and their audio is dropped from the buffer.
 /// - If there is ≥0.6 s of trailing silence, or the window exceeds 20 s, everything is confirmed.
-final class StreamingTranscriber: TranscriptionEngine, @unchecked Sendable {
+final class WhisperStreamingEngine: TranscriptionEngine, @unchecked Sendable {
     typealias Events = TranscriptionEvents
 
     var engineID: String { WhisperEngine.engineID }
