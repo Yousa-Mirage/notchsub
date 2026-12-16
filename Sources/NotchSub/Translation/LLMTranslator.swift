@@ -121,18 +121,10 @@ final class LLMTranslator: @unchecked Sendable {
         do {
             let raw = try await withThrowingTaskGroup(of: String.self) { group in
                 group.addTask {
-                    var text = ""
-                    for try await event in provider.stream(request) {
-                        switch event {
-                        case let .delta(piece):
-                            text += piece
-                            let visible = Self.clean(text, final: false)
-                            if !visible.isEmpty { onPartial(visible) }
-                        case let .finished(stopReason, _):
-                            if stopReason == "refusal" { throw LLMError.refused(nil) }
-                        }
+                    try await provider.collect(request) { text in
+                        let visible = Self.clean(text, final: false)
+                        if !visible.isEmpty { onPartial(visible) }
                     }
-                    return text
                 }
                 group.addTask {
                     try await Task.sleep(for: timeout)

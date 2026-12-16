@@ -4,13 +4,20 @@ import Foundation
 enum HTTPStreaming {
     /// Sends the request and yields the `data:` content of each SSE event one by one. Both put each event's JSON on a single `data:` line,
     /// so processing line by line suffices; `event:` lines and blank lines are ignored.
+    /// If `makeRequest` throws, the stream finishes with that error.
     static func dataLines(
-        _ request: URLRequest,
+        _ makeRequest: () throws -> URLRequest,
         session: URLSession,
         handle: @escaping @Sendable (String, AsyncThrowingStream<LLMEvent, Error>.Continuation) throws -> Bool,
         endOfStream: @escaping @Sendable (AsyncThrowingStream<LLMEvent, Error>.Continuation) -> Void
     ) -> AsyncThrowingStream<LLMEvent, Error> {
-        AsyncThrowingStream { continuation in
+        let request: URLRequest
+        do {
+            request = try makeRequest()
+        } catch {
+            return AsyncThrowingStream { $0.finish(throwing: error) }
+        }
+        return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     let (bytes, response) = try await session.bytes(for: request)
@@ -44,16 +51,13 @@ enum HTTPStreaming {
 
     /// On a non-2xx status, reads the response body (up to 8 KB), extracts the error message and throws it.
     static func check(_ response: URLResponse, body: URLSession.AsyncBytes) async throws {
-        guard let http = response as? HTTPURLResponse else {
-            throw LLMError.invalidResponse("不是 HTTP 响应")
-        }
-        guard !(200 ..< 300).contains(http.statusCode) else { return }
+        if let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { return }
         var data = Data()
         for try await byte in body {
             data.append(byte)
             if data.count >= 8192 { break }
         }
-        throw LLMError.http(status: http.statusCode, message: errorMessage(from: data))
+        try check(response, data: data)
     }
 
     static func check(_ response: URLResponse, data: Data) throws {
@@ -74,6 +78,24 @@ enum HTTPStreaming {
         if let message = object?["detail"] as? String { return message }
         let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? "（空响应）" : String(text.prefix(500))
+    }
+
+    /// GET request returning decoded JSON; decoding failures become `LLMError.invalidResponse`.
+    static func getJSON<T: Decodable>(_ type: T.Type, from url: URL, headers: [String: String], timeout: TimeInterval, session: URLSession) async throws -> T {
+        let request = try jsonRequest(url: url, method: "GET", body: nil, headers: headers, timeout: timeout)
+        let (data, response) = try await session.data(for: request)
+        try check(response, data: data)
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw LLMError.invalidResponse(error.localizedDescription)
+        }
+    }
+
+    /// Checks what every HTTP provider needs: an http(s) base URL and a model name.
+    static func validate(_ configuration: LLMConfiguration) throws {
+        _ = try endpoint(configuration.baseURL, "")
+        guard !configuration.model.isEmpty else { throw LLMError.invalidConfiguration("没有填写模型") }
     }
 
     static func jsonRequest(url: URL, method: String = "POST", body: [String: Any]?, headers: [String: String], timeout: TimeInterval) throws -> URLRequest {

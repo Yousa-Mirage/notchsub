@@ -10,8 +10,7 @@ struct OpenAICompatibleProvider: LLMProvider {
     let session: URLSession
 
     init(configuration: LLMConfiguration, session: URLSession = .shared) throws {
-        _ = try HTTPStreaming.endpoint(configuration.baseURL, "")
-        guard !configuration.model.isEmpty else { throw LLMError.invalidConfiguration("没有填写模型") }
+        try HTTPStreaming.validate(configuration)
         self.configuration = configuration
         self.session = session
     }
@@ -25,19 +24,13 @@ struct OpenAICompatibleProvider: LLMProvider {
     }
 
     func listModels() async throws -> [LLMModelInfo] {
-        let url = try HTTPStreaming.endpoint(configuration.baseURL, "models")
-        let request = try HTTPStreaming.jsonRequest(url: url, method: "GET", body: nil, headers: headers, timeout: configuration.timeout)
-        let (data, response) = try await session.data(for: request)
-        try HTTPStreaming.check(response, data: data)
         struct List: Decodable {
             struct Model: Decodable { var id: String }
             var data: [Model]
         }
-        do {
-            return try JSONDecoder().decode(List.self, from: data).data.map { LLMModelInfo(id: $0.id) }
-        } catch {
-            throw LLMError.invalidResponse(error.localizedDescription)
-        }
+        let url = try HTTPStreaming.endpoint(configuration.baseURL, "models")
+        let list = try await HTTPStreaming.getJSON(List.self, from: url, headers: headers, timeout: configuration.timeout, session: session)
+        return list.data.map { LLMModelInfo(id: $0.id) }
     }
 
     func requestBody(_ request: LLMRequest) -> [String: Any] {
@@ -55,15 +48,11 @@ struct OpenAICompatibleProvider: LLMProvider {
     }
 
     func stream(_ request: LLMRequest) -> AsyncThrowingStream<LLMEvent, Error> {
-        let urlRequest: URLRequest
-        do {
-            let url = try HTTPStreaming.endpoint(configuration.baseURL, "chat/completions")
-            urlRequest = try HTTPStreaming.jsonRequest(url: url, body: requestBody(request), headers: headers, timeout: configuration.timeout)
-        } catch {
-            return AsyncThrowingStream { $0.finish(throwing: error) }
-        }
         let state = StreamState()
-        return HTTPStreaming.dataLines(urlRequest, session: session) { data, continuation in
+        return HTTPStreaming.dataLines({
+            let url = try HTTPStreaming.endpoint(configuration.baseURL, "chat/completions")
+            return try HTTPStreaming.jsonRequest(url: url, body: requestBody(request), headers: headers, timeout: configuration.timeout)
+        }, session: session) { data, continuation in
             if data == "[DONE]" {
                 continuation.yield(.finished(stopReason: state.finishReason, usage: state.usage))
                 return false

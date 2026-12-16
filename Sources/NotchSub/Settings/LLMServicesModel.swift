@@ -119,15 +119,8 @@ final class LLMServicesModel {
         )
         let started = ContinuousClock.now
         do {
-            var text = ""
-            for try await event in provider.stream(request) {
-                switch event {
-                case let .delta(piece):
-                    if result.firstTokenMs == nil { result.firstTokenMs = started.duration(to: .now).milliseconds }
-                    text += piece
-                case let .finished(stopReason, _):
-                    if stopReason == "refusal" { throw LLMError.refused(nil) }
-                }
+            let text = try await provider.collect(request) { _ in
+                if result.firstTokenMs == nil { result.firstTokenMs = started.duration(to: .now).milliseconds }
             }
             result.totalMs = started.duration(to: .now).milliseconds
             result.output = LLMTranslator.clean(text, final: true)

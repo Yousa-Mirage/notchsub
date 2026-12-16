@@ -89,10 +89,18 @@ enum LLMError: LocalizedError, Equatable {
 extension LLMProvider {
     /// Waits for the complete output. Throws `LLMError.refused` on refusal.
     func complete(_ request: LLMRequest) async throws -> String {
+        try await collect(request)
+    }
+
+    /// Streams the request and returns the complete output; `onText` receives the text accumulated so far
+    /// after every delta. Throws `LLMError.refused` on refusal.
+    func collect(_ request: LLMRequest, onText: (String) -> Void = { _ in }) async throws -> String {
         var text = ""
         for try await event in stream(request) {
             switch event {
-            case let .delta(piece): text += piece
+            case let .delta(piece):
+                text += piece
+                onText(text)
             case let .finished(stopReason, _):
                 if stopReason == "refusal" { throw LLMError.refused(nil) }
             }
