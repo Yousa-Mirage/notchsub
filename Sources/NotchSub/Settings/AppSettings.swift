@@ -102,6 +102,10 @@ final class AppSettings {
     var translationEngine: String { didSet { defaults.set(translationEngine, forKey: "translationEngine") } }
     /// Download endpoint for Whisper models (Hugging Face or a mirror, e.g. https://hf-mirror.com); an empty string means the official address.
     var modelEndpoint: String { didSet { defaults.set(modelEndpoint, forKey: Self.modelEndpointKey) } }
+    /// Speech recognition engine. Apple Speech falls back to Whisper when the spoken language is automatic or unsupported.
+    var transcriptionEngine: TranscriptionEngineKind {
+        didSet { defaults.set(transcriptionEngine.rawValue, forKey: "transcriptionEngine") }
+    }
 
     private init() {
         // Default: subtitles in the Mac's language. If the system language is English, the source language is detected automatically.
@@ -129,6 +133,7 @@ final class AppSettings {
         archiveAudio = defaults.bool(forKey: "archiveAudio")
         translationEngine = defaults.string(forKey: "translationEngine") ?? AppSettings.appleTranslationEngine
         modelEndpoint = defaults.string(forKey: Self.modelEndpointKey) ?? ""
+        transcriptionEngine = defaults.string(forKey: "transcriptionEngine").flatMap(TranscriptionEngineKind.init) ?? .default
     }
 
     static let appleTranslationEngine = "apple"
