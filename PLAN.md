@@ -1,0 +1,352 @@
+# NotchSub 改造方案（自用分支）
+
+在现有的"系统声音 → Whisper → Apple 翻译 → 刘海字幕"基础上，独立发展，不回馈上游。新增：
+
+- **指定显示器**
+- **会议记录落库**（SQLite）
+- **通用 LLM 接口**：本地或网络都能接，用于翻译和摘要
+- **模型管理**：Whisper、Apple 语音和翻译资源、本地 LLM
+- **可切换的转写引擎**：Whisper / Apple SpeechTranscriber
+- **会后精修、摘要和待办**
+- **麦克风"我"声道**
+
+最低系统版本提到 macOS 26。
+
+> 环境备注：本机 `sw_vers` 报告 macOS 27.3，只装了 Command Line Tools，没有 Xcode。默认的 27.3 SDK 编译会失败（`@State` 宏的插件只随 Xcode 提供），用 CLT 自带的 MacOSX26.5.sdk 可以编译和运行。本方案用到的 `SpeechAnalyzer`/`SpeechTranscriber`、`TranslationSession(installedSource:target:)`、`FoundationModels` 都已在 26.5 SDK 里确认存在。系统 SQLite 为 3.54。
+
+---
+
+## 总体结构
+
+```
+Audio (系统声音 / 麦克风)
+  → TranscriptionEngine (Whisper | SpeechTranscriber)       ← ModelManager
+  → SegmentPipeline (时间戳、标记、落库)                       → Database (GRDB)
+  → TranslationEngine (Apple | LLM)                           ← LLMProvider
+  → 刘海 UI / 记录窗口
+会后：Refine (Whisper 批量) → Summary (LLMProvider)          → Database
+```
+
+新增目录：
+
+| 目录 | 内容 |
+|---|---|
+| `Sources/NotchSub/Storage` | 数据库、迁移、记录类型 |
+| `Sources/NotchSub/LLM` | 提供方协议、各家适配器、配置、钥匙串 |
+| `Sources/NotchSub/Models` | 模型目录、下载、删除、磁盘占用 |
+| `Sources/NotchSub/History` | 记录窗口、导出 |
+
+---
+
+## 阶段 0：基线与工程准备（进行中）
+
+**已完成**
+
+1. **工具链**：已装 Xcode 27.3，用默认的 27.3 SDK 编译，`@State` 宏的报错已消失。`build-app.sh` 开头检查是否装了完整 Xcode，没有就报错退出。不再使用 CLT 加 26.5 SDK 的兜底办法。
+2. **最低系统版本**：`Package.swift` 改为 `swift-tools-version: 6.2`、`.macOS(.v26)`；`Info.plist` 的 `LSMinimumSystemVersion` 设为 `26.0`。
+3. **修正 SDK 版本号**：SwiftPM 和 Xcode 链接时都用 `--sysroot` 传 SDK，clang 因此读不到 SDK 版本，把二进制里的 SDK 版本写成了最低系统版本，系统随之套用旧版兼容行为。`Package.swift` 用链接参数 `-platform_version` 显式写入版本（`minimumMacOS`、`linkedSDKVersion`），`swift build`、`build-app.sh` 和 Xcode 里运行都生效，现在都是 `minos 26.0 / sdk 27.3`。代价是 SDK 版本要手写：`build-app.sh` 打包后会比对，升级 Xcode 后版本不符时提示去改。（SwiftPM 不允许在 `unsafeFlags` 里用 `$(SDKROOT)` 这类变量，所以没法自动取。）
+4. **签名**：`build-app.sh` 自动使用钥匙串里第一张有效的 "Apple Development" 证书，也可以用 `CODESIGN_IDENTITY` 指定，找不到才用 ad-hoc。已补装 Apple WWDR G3 中间证书，严格签名校验通过。
+5. **编译警告**：修掉 `AppController` 里 4 处闭包捕获警告，现在编译零警告。
+6. **自测工具**：
+   - `--selftest` 按实时速度送入音频（最后补 2 秒静音）。
+   - 输出每句确认延迟（平均、中位数、P90、最大）、推理次数和耗时、引擎占用率、实时率。
+   - 选项：`--model`、`--lang`、`--speed`、`--out file.tsv`。
+   - 为此 `StreamingTranscriber` 的确认事件改为携带绝对时间戳（`TranscriptSegment`），提前完成了阶段 2.1 的一部分。
+7. **README**：更新了编译要求、签名说明和自测用法。
+
+**合成语音基线**（`say` 生成的 37 秒英文、6 句；Large v3 Turbo 压缩版；M5）
+
+| 指标 | 数值 |
+|---|---|
+| 模型加载 | 有缓存 2 秒；重编译后首次 122 秒（CoreML 重新编译） |
+| 确认延迟 | 中位数 0.64 秒，P90 2.63 秒 |
+| 推理 | 每次 0.43 秒，引擎占用 79%，实时率 0.90 |
+
+**观察到的问题**（原有逻辑，留到后续阶段处理）
+
+- **丢词**：第 5 句 "…about the onboarding screens?" 被确认成 "…about the omg-"，后面几个词没有进入任何一句。怀疑是"句尾静音即全部确认并清空缓冲区"时，Whisper 对窗口末尾的转写不完整，剩下的音频被一起丢掉。在阶段 2 的"不再丢句"里排查。
+- **引擎接近饱和**：实时跑 Large v3 Turbo 占用 79%，再加一路麦克风（阶段 7）会不够用，印证了那一路用 SpeechTranscriber 的打算。
+
+**待完成**
+
+- **真实会议基线**：用 10–20 分钟真实英文会议录音跑 `--selftest … --lang auto --out baseline.tsv`。需要你提供录音。
+- **版本管理**：仓库是 jj 和 git 共存（colocated）模式，阶段 0 的改动都在工作副本里，尚未拆分和提交。远端只保留自己的 fork（`origin` = `https://github.com/Yousa-Mirage/notchsub.git`），已移除上游，`main` 跟踪 `main@origin`。以后每个独立的修改单独建一个 jj change。
+
+---
+
+## 阶段 1：指定显示器（约 1 天）
+
+**现状**：`NotchGeometry.current()`（`Notch/NotchPanel.swift`）固定选第一块有刘海的屏，否则用 `NSScreen.main`。
+
+**设计**
+
+- **设置项** `displayMode`，三种模式：
+  - `auto`：有刘海的屏优先（现状）
+  - `followMouse`：展开时跟随鼠标所在的屏
+  - `fixed(displayUUID)`：固定某块屏
+- **屏幕标识**：用 `CGDisplayCreateUUIDFromDisplayID` 得到的 UUID 持久化。`CGDirectDisplayID` 插拔后会变，不能用。同时保存 `localizedName`，屏幕断开时显示为"XXX（未连接）"。
+- **解析函数** `NotchGeometry.resolve(mode:mouse:)`：
+  - 指定的屏不在线时，按 `auto` 回退。
+  - 屏幕接回后，在 `didChangeScreenParametersNotification` 里自动回到指定的屏。
+- **无刘海屏**：沿用"假刘海"。外接屏隐藏菜单栏时（`visibleFrame` 等于 `frame`），高度回落到 24。
+- **`NotchWindowController`**：
+  - `layout()`、`hotZone` 跟随解析出的屏。
+  - `followMouse` 模式下，所有屏都有热区。
+  - 展开时屏幕被拔掉，立即重新布局到回退屏。
+- **界面**：
+  - 设置页加"显示位置"，列出在线屏幕，并标出哪块有刘海。
+  - 菜单栏加"显示在 ▸"子菜单。
+- **测试场景**：单屏有刘海、外接屏、合盖只用外接屏、插拔、外接屏上的全屏应用、不同缩放比例。
+
+---
+
+## 阶段 2：存储（SQLite + GRDB，约 2–3 天）
+
+### 为什么选 GRDB.swift
+
+| 方案 | 结论 |
+|---|---|
+| **GRDB.swift**（MIT，SwiftPM，链接系统 SQLite） | **推荐** |
+| 系统 `SQLite3` C 接口手写 | 可行，但迁移、线程安全、参数绑定都要自己写，几百行样板代码，容易出错 |
+| SwiftData / Core Data | 表结构不透明，迁移弱，没有全文检索，不方便导出和用 SQL 查询。不适合这种"高频追加 + 检索"的日志型数据 |
+| SQLite.swift | 能用，但并发模型和维护活跃度不如 GRDB |
+
+**GRDB 解决的具体问题**：
+
+- **边写边读**：`DatabasePool`（WAL）。转写线程每句写入，记录窗口同时读，互不阻塞。
+- **表结构演进**：`DatabaseMigrator`。后面每个阶段都会加表，迁移按版本号顺序执行。
+- **全文检索**：FTS5 外部内容表加触发器同步。用 **`trigram` 分词器**，系统 SQLite 3.54 支持；它能做中文、日文的子串搜索，默认的 `unicode61` 不会切分中文。
+- **界面联动**：`ValueObservation` 直接驱动 SwiftUI 的记录列表。
+- **随时可用 SQL**：`Codable` 记录类型，没有 ORM 魔法，复杂查询直接写 SQL。
+
+### 位置与备份
+
+- **数据库**：`~/Library/Application Support/<新 Bundle 名>/notchsub.sqlite`。
+- **音频**：放在旁边的 `sessions/` 目录。
+- **备份/导出整库**：`VACUUM INTO`。
+
+### 表结构（v1，后续阶段的表通过迁移追加）
+
+```sql
+sessions(id TEXT PK, started_at, ended_at, title, source_lang, target_lang,
+         asr_engine, asr_model, audio_path, notes)
+segments(id TEXT PK, session_id FK, channel TEXT CHECK(channel IN ('remote','me')),
+         start_ms, end_ms, original, language, flags INTEGER,
+         revision TEXT CHECK(revision IN ('live','refined')), created_at)
+translations(segment_id FK, engine TEXT, model TEXT, target_lang, text, latency_ms, created_at,
+             PRIMARY KEY(segment_id, engine, model))      -- 同一句可以保留多个引擎的译文，方便对比
+segments_fts USING fts5(original, content='segments', tokenize='trigram')
+translations_fts USING fts5(text, content='translations', tokenize='trigram')
+glossary_terms(id, source, target, note, enabled)         -- 阶段 4 使用
+summaries(id, session_id FK, profile_id, model, created_at, markdown, action_items_json)  -- 阶段 5
+llm_profiles(id, name, kind, base_url, model, options_json, is_local, created_at)  -- 不存密钥
+```
+
+**存储规则**：
+- **密钥**只存钥匙串：`kSecClassGenericPassword`，service 是 Bundle ID，account 是 `profile.id`。
+- **普通设置**继续放 `UserDefaults`。
+
+### 落库流程
+
+1. **时间戳**：`SampleBuffer` 累计已丢弃的样本数，片段的绝对时间 = 已丢弃样本 / 16000 + `segment.start`。`Events.confirmed` 改为携带 `ConfirmedSegment(text, language, start, end, flags)`。
+2. **写入**：
+   - 开始收听时建 session。
+   - `AppController.confirm()` 每确认一句插入一行，一句一个事务。
+   - 译文回来后按 segment id 写进 `translations`，不再依赖界面里最多 60 行的 `SubtitleStore.lines`。
+3. **不再丢句**：`StreamingTranscriber.clean()` 对 "thank you"、"bye"、低置信度等句子改为打 `flags` 标记。界面照旧隐藏，数据库保留。
+4. **翻译不丢**：`AppleTranslator.translate()` 的队列超过 20 条会丢任务。改为：界面任务可以丢，存档任务不能丢。
+5. **音频存档**（可关闭）：16 kHz 单声道 AAC 写到 `sessions/<id>.m4a`，1 小时约 15 MB。
+6. **记录窗口**：
+   - 会话列表、逐句原文/译文、全文搜索。
+   - 导出 Markdown、SRT、整库备份。
+
+---
+
+## 阶段 3：通用 LLM 接口与 LLM 翻译（约 4–5 天）
+
+### 3.1 统一协议
+
+```swift
+protocol LLMProvider: Sendable {
+    var profile: LLMProfile { get }
+    func listModels() async throws -> [LLMModelInfo]
+    func stream(_ request: LLMRequest) -> AsyncThrowingStream<LLMEvent, Error>
+}
+
+struct LLMRequest {
+    var system: String
+    var messages: [LLMMessage]           // role: user/assistant
+    var maxOutputTokens: Int
+    var temperature: Double?             // 部分提供方会拒绝，由适配器决定是否发送
+    var responseFormat: ResponseFormat   // .text / .json(schema)，用于待办提取
+    var timeout: Duration
+}
+
+enum LLMEvent { case delta(String), finished(stopReason: String?, usage: LLMUsage?) }
+```
+
+调用方（翻译、摘要）只依赖这个协议，不关心是哪家。
+
+### 3.2 适配器（第一版做 3 个，覆盖绝大多数场景）
+
+| kind | 接入方式 | 覆盖 |
+|---|---|---|
+| `openAICompatible` | `POST {baseURL}/chat/completions`，`Authorization: Bearer`，`stream: true`；解析 SSE 的 `choices[0].delta.content`，直到 `data: [DONE]`。`GET {baseURL}/models` 列模型。可加自定义请求头 | **本地**：Ollama（`http://localhost:11434/v1`）、LM Studio（`:1234/v1`）、llama.cpp server、vLLM。**网络**：OpenAI、DeepSeek、通义（兼容模式）、OpenRouter、Groq，以及各种自建代理 |
+| `anthropic` | `POST {baseURL}/v1/messages`，请求头 `x-api-key`、`anthropic-version: 2026-10-21`；解析 SSE 事件 `content_block_delta`（`text_delta`）和 `message_delta`（`stop_reason`）。Swift 没有官方 SDK，用 URLSession 直接请求 | Claude。默认模型 `claude-opus-5-5`，可以改。翻译这种短任务设 `output_config.effort: "low"` 来压延迟。这个 API 版本会拒绝 `temperature`，适配器不发送它。要处理 `stop_reason: "refusal"`，此时回退到 Apple 翻译 |
+| `appleFoundationModels` | 系统自带的设备端模型：`SystemLanguageModel.default`，先检查 `availability`（需开启 Apple Intelligence），用 `LanguageModelSession.streamResponse` 流式输出 | 零配置、完全离线。上下文较小，适合逐句翻译和短的分段摘要 |
+
+以后需要时再加 Gemini 原生接口等。大部分厂商都有 OpenAI 兼容端点，第一版不需要。
+
+### 3.3 LLM 配置（profile）
+
+- **字段**：名称、类型、Base URL、模型、密钥、额外请求头、超时、最大并发、是否本地。
+- **是否本地**：按 host 自动判断（localhost、127.0.0.1、`.local`、内网地址），用户可以改。
+- **"测试连接"按钮**：列出模型，发一句短请求，显示首字延迟和总耗时。
+- **按用途分别指定 profile**：实时翻译、会后摘要、（可选）会后精修译文。比如实时翻译用本地小模型，摘要用云端大模型。
+- **隐私提示**：用的是网络 profile 时，刘海标题栏显示 ☁︎ 图标。设置里明确说明"文字会发送到 XXX"。
+
+### 3.4 翻译引擎抽象
+
+```swift
+protocol TranslationEngine {
+    var id: String { get }   // "apple" / "llm:<profileID>"
+    func translate(_ req: TranslationRequest) -> AsyncThrowingStream<String, Error>  // 流式，逐步更新
+}
+```
+
+**`AppleTranslationEngine`**
+- 用 macOS 26 的 `TranslationSession(installedSource:target:)`，按语言对缓存会话。
+- 不再依赖刘海里不可见的 `TranslationHost`，面板收起也照常翻译。
+- 下载语言包仍然走 `.translationTask`，因为需要用户在界面上确认。
+
+**`LLMTranslationEngine(profile)`**
+- **系统提示词**：目标语言、语气（会议口语转书面）、术语表、"只输出译文"。
+- **用户消息**：最近 3–5 句已确认的原文和译文作为上下文，然后是当前句。上下文能明显改善代词和术语的一致性，这是相对 Apple 翻译的主要优势。
+- **只翻译已确认的句子**：
+  - 临时文本默认用 Apple 翻译，或者只显示原文。
+  - 可选"临时文本也走 LLM"，节流为每秒最多 1 次。
+- **流式更新**：译文边生成边显示在刘海里。
+- **顺序和并发**：按句子顺序串行，保证上下文连贯；最多 2 个请求同时在途。
+- **超时回退**：默认 8 秒，超时或出错就用 Apple 翻译兜底，并在 `translations.engine` 里记下实际用的引擎。
+- **缓存**：相同原文 + 相同上下文命中时，直接复用结果。
+- **提示词缓存**：翻译提示词很短，达不到 Anthropic 提示词缓存的最小长度，不必依赖它。只有术语表很大时才可能有收益。
+
+### 3.5 术语表
+
+- 存在 `glossary_terms` 表，在设置里管理。
+- **注入 LLM 翻译提示词**。
+- **注入 Whisper**：用 WhisperKit 的 `DecodingOptions.promptTokens` 作为识别提示，提高专业词汇的识别率。
+- **SpeechTranscriber**：有对应的上下文接口的话同样注入，实现时再确认。
+
+---
+
+## 阶段 4：模型管理（约 3 天）
+
+统一的"模型"设置页，管理四类模型。磁盘上的文件是唯一事实来源，启动时扫描；数据库只存附加信息（最近使用、固定、备注）。
+
+| 类别 | 列出 | 下载 | 删除 | 其他 |
+|---|---|---|---|---|
+| **Whisper（CoreML）** | 远端：`WhisperKit.fetchAvailableModels()`，再用 `recommendedModels()` 标出本机推荐的；本地：扫描模型目录 | `WhisperKit.download(variant:endpoint:progressCallback:)`，显示进度，可以取消 | 删目录 | **下载源可配置**（`endpoint` 参数支持 Hugging Face 镜像）；**导入自定义模型文件夹**，校验 `AudioEncoder`/`TextDecoder`/`MelSpectrogram.mlmodelc` 齐全；设为当前模型；首次加载提示"需要为 Neural Engine 编译几分钟" |
+| **Apple 语音资源**（SpeechTranscriber） | 每个语言的状态 | 通过 `AssetInventory` 发起下载请求，显示进度 | `AssetInventory.release(reservedLocale:)` | 系统限制同时保留的语言数（`maximumReservedLocales`），界面要显示 |
+| **Apple 翻译语言包** | `LanguageAvailability` 查询状态 | `.translationTask` 加 `prepareTranslation()` | 没有公开接口，提供"打开系统设置"按钮 | — |
+| **本地 LLM** | 对应 profile 的 `listModels()` | Ollama 用原生 `/api/pull`（流式进度） | Ollama 用 `/api/delete` | LM Studio 等只支持列出，下载交给它们自己的应用；显示模型大小 |
+
+**界面**
+- 每个模型一行：大小、状态（未下载 / 下载中 / 已下载 / 使用中）、操作（下载、取消、删除、在 Finder 中显示、设为默认）。
+- 顶部显示总磁盘占用，提供"清理未使用的模型"。
+- 正在使用的模型不能删。
+
+**引擎接入**：现有的 `ModelOption.all` 是写死的 3 个变体，改为从 `ModelManager` 动态获取，设置页的下拉框只列已下载的模型。
+
+**设置窗口重构**：现在是单页 `Form`，改成 `TabView`：通用 / 显示 / 转写 / 翻译 / LLM / 模型 / 记录。
+
+---
+
+## 阶段 5：转写引擎抽象与 SpeechTranscriber（约 3–4 天）
+
+1. **协议**：`TranscriptionEngine` 输出带时间戳的 partial/confirmed 事件。现有 Whisper 管道包成 `WhisperStreamingEngine`。
+2. **`SpeechAnalyzerEngine`**：
+   - `SpeechTranscriber(locale:preset: .timeIndexedProgressiveTranscription)` + `SpeechAnalyzer`，用 `AsyncStream<AnalyzerInput>` 输入音频。
+   - 结果映射：`isFinal` 为 false 当作 partial，为 true 当作 confirmed，时间戳取 `audioTimeRange`。
+   - 语言资源由阶段 4 的模型管理负责下载。
+   - **限制**：没有自动识别语言。源语言为"自动"时回退到 Whisper。
+3. **评测**：`--selftest --engine speech|whisper` 用阶段 0 的同一段录音对比，再决定默认引擎。
+4. **按需加载**：Whisper 只在被选中或开启会后精修时才加载。
+
+---
+
+## 阶段 6：会后处理（约 3 天）
+
+1. **精修**（可选，默认关）：会话结束后，在后台用 Whisper 大模型对存档音频批量转写，写成 `revision = 'refined'`，保留实时版本用于对照。
+2. **摘要和待办**（通过阶段 3 的 `LLMProvider`）：
+   - **分段**：按约 10 分钟或 token 上限切分，每段提取要点、决定、待办（`responseFormat: .json(schema)`），最后合并。
+   - **可追溯**：每条待办记录来源 segment id 和时间戳，记录窗口里点击可跳转原文和对应音频。
+   - **触发**：停止收听时提示"生成摘要？"，也可以手动生成；结果存进 `summaries`，导出时一起输出。
+   - **按 profile 适配**：Apple 设备端模型上下文小，分段要更细；云端模型可以一次处理更大的块。
+
+---
+
+## 阶段 7：麦克风"我"声道（约 3–5 天）
+
+1. **采集**：`AVAudioEngine.inputNode` 开启 `setVoiceProcessingEnabled(true)`，用系统自带的回声消除。需要在 Info.plist 加 `NSMicrophoneUsageDescription`。默认关闭。
+2. **独立管道**：第二个 `SampleBuffer` 加第二个引擎实例，`channel = 'me'`。这一路建议用 SpeechTranscriber，避免两路同时跑 Whisper。
+3. **回声兜底**：
+   - 输出设备是内置扬声器时，提示戴耳机。
+   - 两路在 ±1.5 秒内出现高度相似的文本时，在"我"这路打回声标记。
+4. **界面**：刘海默认只显示对方，可选同时显示"我"；记录里两路都保存。
+
+---
+
+## 阶段 8：稳定性（贯穿全程，最后集中验收）
+
+- **静音告警**：收听中音量连续 N 秒接近 0 但系统在播放，就提示并重建 tap。
+- **睡眠唤醒**：`NSWorkspace.didWakeNotification` 后重建采集。
+- **LLM 网络异常**：断网、限流（429）、超时都回退到 Apple 翻译，网络恢复后自动切回。
+- **长时间运行**：连续 2 小时，检查内存、延迟漂移、数据库大小。
+- **断句参数**：放进隐藏设置，用真实会议调参。
+
+---
+
+## 顺序与里程碑
+
+| 里程碑 | 内容 | 可验证结果 |
+|---|---|---|
+| M0 | 阶段 0 | 一键编译，SDK 版本号正确，用开发证书签名，有基线评测 |
+| M1 | 阶段 1 | 字幕可以放到指定显示器 |
+| M2 | 阶段 2 | 每次会议完整落库，可搜索、可导出 |
+| M3 | 阶段 3 | 本地 Ollama、Claude、任意 OpenAI 兼容服务、Apple 设备端模型都能做实时翻译；失败自动回退 |
+| M4 | 阶段 4 | 在一个页面里下载、删除、切换所有模型 |
+| M5 | 阶段 5 | 两个转写引擎的对比数据，确定默认引擎 |
+| M6 | 阶段 6 | 会后有摘要和可追溯的待办 |
+| M7 | 阶段 7–8 | "我/对方"双声道；连续 2 小时稳定 |
+
+**依赖关系**：
+- 阶段 1 是独立的。
+- 阶段 3 的翻译结果要落库，依赖阶段 2 的 `translations` 表；可以先做 LLM 层本身，再接入存储。
+- 阶段 4 中 Whisper 的部分可以提前做；SpeechTranscriber 语言资源的部分和阶段 5 一起做。
+- 阶段 6 依赖阶段 2 和阶段 3。
+
+## 开发环境
+
+| 工具 | 用途 | 安装方式 |
+|---|---|---|
+| **Xcode**（最新正式版，与系统的 macOS 27 SDK 对应） | 编译器、完整 SDK、SwiftUI 宏插件、调试器、SwiftUI 预览、Instruments 性能分析 | Mac App Store，或 developer.apple.com/download 下载 `.xip`。只选 macOS 平台，不用装 iOS 模拟器 |
+| **免费 Apple ID 开发证书** | 用固定身份签名，系统权限不会因为重编译而失效 | Xcode → Settings → Accounts 登录 Apple ID → Manage Certificates → 新建 "Apple Development"。不需要付费开发者账号，付费账号只在公证和分发时需要 |
+| **swift format** | 代码格式化 | 已随 Swift 6.4 自带，无需安装 |
+| **Ollama**（阶段 3 再装） | 本地 LLM 测试 | `brew install ollama` 或官网安装包 |
+| GRDB、WhisperKit | 依赖库 | SwiftPM 自动拉取，无需安装 |
+
+装完 Xcode 后的一次性设置（需要管理员密码，自己在终端里运行）：
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+sudo xcodebuild -license accept
+xcodebuild -runFirstLaunch
+```
+
+日常开发：用 `xed .` 或 `open Package.swift` 在 Xcode 里打开项目，可以直接运行、打断点、看预览；需要打包 `.app` 时仍然运行 `./scripts/build-app.sh`。
+
+## 待定
+
+1. 实时翻译默认用哪个 profile？建议默认 Apple 翻译，LLM 由用户开启。
+2. 以后改名时，新的应用名和 Bundle ID 用什么？
