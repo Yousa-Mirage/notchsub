@@ -1879,6 +1879,22 @@
         }
       }
     },
+    "No microphone found" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到麦克风"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到麥克風"
+          }
+        }
+      }
+    },
     "No model entered" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3011,6 +3027,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "LLM 請求逾時"
+          }
+        }
+      }
+    },
+    "The microphone stopped: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麦克风已停止：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麥克風已停止：%@"
           }
         }
       }
