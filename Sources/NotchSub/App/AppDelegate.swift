@@ -56,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             title: String(localized: "Meeting Records"), size: NSSize(width: 900, height: 600), autosaveName: "MeetingHistory"
         ) {
             controller.database.map { database in
-                let model = MeetingHistoryModel(database: database) { controller.activeSessionId }
+                let model = MeetingHistoryModel(database: database, summaries: controller.summaries) { controller.activeSessionId }
                 model.start()
                 return MeetingHistoryView(model: model)
             }

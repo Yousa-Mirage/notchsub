@@ -140,6 +140,7 @@ enum TranscriptExporter {
     static func markdown(
         session: MeetingSession,
         lines: [TranscriptLine],
+        summary: MeetingSummaryRecord? = nil,
         includeFlagged: Bool = false,
         timeZone: TimeZone = .current
     ) -> String {
@@ -152,6 +153,10 @@ enum TranscriptExporter {
         if !languages.isEmpty { meta.append("- \(languages.joined(separator: " → "))") }
         meta.append("- \([session.asrEngine, session.asrModel].compactMap { $0 }.joined(separator: " / "))")
         output += meta.joined(separator: "\n") + "\n\n"
+        if let summary {
+            // The transcript gets its own heading after the summary.
+            output += summaryMarkdown(summary) + "## \(String(localized: "Transcript"))\n\n"
+        }
         let lines = exported(lines, includeFlagged: includeFlagged)
         let labelled = hasSpeakers(lines)
         for line in lines {

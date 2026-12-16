@@ -107,6 +107,10 @@ private struct TranscriptDetailView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            if let service = model.summaries {
+                MeetingSummaryPanel(model: model, service: service, session: session)
+                Divider()
+            }
             transcript
         }
         .onAppear { title = session.title ?? "" }
@@ -179,7 +183,7 @@ private struct TranscriptDetailView: View {
                         LineRow(
                             line: line,
                             showSpeaker: showSpeakers,
-                            isHit: model.hits?.segmentIds.contains(line.id) ?? false,
+                            isHit: model.hits?.segmentIds.contains(line.id) ?? false || model.focus?.segmentId == line.id,
                             canPlay: model.audioURL(for: session) != nil,
                             play: { model.play(session, fromMs: line.segment.startMs) }
                         )
@@ -190,6 +194,10 @@ private struct TranscriptDetailView: View {
             }
             .onAppear { scrollToFirstHit(proxy) }
             .onChange(of: model.hits) { scrollToFirstHit(proxy) }
+            .onChange(of: model.focus) { _, focus in
+                guard let focus else { return }
+                withAnimation { proxy.scrollTo(focus.segmentId, anchor: .center) }
+            }
         }
     }
 
