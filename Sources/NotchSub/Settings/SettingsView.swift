@@ -53,11 +53,7 @@ struct SettingsView: View {
                 }
                 .disabled(llmServices == nil)
                 if let profile = llmServices?.profile(id: settings.translationProfileID) {
-                    Text(profile.isLocal
-                        ? L("Sentences stay on this Mac or your local network (%@).", profile.hostDescription)
-                        : L("Sentences are sent to %@ while translating.", profile.hostDescription))
-                        .font(.callout)
-                        .foregroundStyle(profile.isLocal ? Color.secondary : Color.orange)
+                    PrivacyNote(profile: profile)
                     Text(L("Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation."))
                         .font(.callout).foregroundStyle(.secondary)
                 }
@@ -165,29 +161,5 @@ struct SettingsView: View {
         case .ready: L("Ready ✓")
         case let .failed(message): L("Error: %@", message)
         }
-    }
-}
-
-@MainActor
-final class SettingsWindowController {
-    private var window: NSWindow?
-    private let makeView: () -> AnyView
-
-    init(makeView: @escaping () -> AnyView) {
-        self.makeView = makeView
-    }
-
-    func show() {
-        if window == nil {
-            let controller = NSHostingController(rootView: makeView())
-            let window = NSWindow(contentViewController: controller)
-            window.title = L("NotchSub Settings")
-            window.styleMask = [.titled, .closable]
-            window.isReleasedWhenClosed = false
-            window.center()
-            self.window = window
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
     }
 }

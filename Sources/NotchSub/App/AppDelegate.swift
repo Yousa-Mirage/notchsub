@@ -6,10 +6,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings.shared
     private lazy var controller = AppController(settings: settings)
     private var notch: NotchWindowController!
-    private var settingsWindow: SettingsWindowController!
-    private var historyWindow: MeetingHistoryWindowController!
-    private var llmServicesWindow: LLMServicesWindowController!
-    private var glossaryWindow: GlossaryWindowController!
+    private var settingsWindow: HostedWindowController!
+    private var historyWindow: HostedWindowController!
+    private var llmServicesWindow: HostedWindowController!
+    private var glossaryWindow: HostedWindowController!
     private var llmServices: LLMServicesModel?
     private var statusItem: NSStatusItem!
     private var listenMenuItem: NSMenuItem!
@@ -22,16 +22,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         llmServices = controller.profileStore.map(LLMServicesModel.init(store:))
         llmServices?.onChange = { controller.translationEngineChanged() }
         let llmServices = llmServices
-        llmServicesWindow = LLMServicesWindowController {
-            llmServices.map { AnyView(LLMServicesView(model: $0, targetCode: settings.target.code)) }
+        llmServicesWindow = HostedWindowController(
+            title: L("LLM Services"), size: NSSize(width: 820, height: 600), autosaveName: "LLMServices"
+        ) {
+            llmServices.map { LLMServicesView(model: $0, targetCode: settings.target.code) }
         }
 
-        glossaryWindow = GlossaryWindowController {
-            controller.database.map { AnyView(GlossaryView(database: $0) { controller.translationEngineChanged() }) }
+        glossaryWindow = HostedWindowController(
+            title: L("Glossary"), styleMask: [.titled, .closable, .resizable],
+            size: NSSize(width: 680, height: 420), autosaveName: "Glossary"
+        ) {
+            controller.database.map { GlossaryView(database: $0) { controller.translationEngineChanged() } }
         }
 
-        settingsWindow = SettingsWindowController { [weak self] in
-            AnyView(SettingsView(
+        settingsWindow = HostedWindowController(title: L("NotchSub Settings"), styleMask: [.titled, .closable]) { [weak self] in
+            SettingsView(
                 settings: settings,
                 store: controller.store,
                 translator: controller.translator,
@@ -42,12 +47,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 openGlossary: { self?.glossaryWindow.show() },
                 onModelChanged: { controller.loadModel() },
                 onAppearanceChanged: { self?.notch.updateSize(fontSize: settings.fontSize, showOriginal: settings.showOriginal) }
-            ))
+            )
         }
 
-        historyWindow = MeetingHistoryWindowController {
+        historyWindow = HostedWindowController(
+            title: L("Meeting Records"), size: NSSize(width: 900, height: 600), autosaveName: "MeetingHistory"
+        ) {
             controller.database.map { database in
-                MeetingHistoryModel(database: database) { controller.activeSessionId }
+                let model = MeetingHistoryModel(database: database) { controller.activeSessionId }
+                model.start()
+                return MeetingHistoryView(model: model)
             }
         }
 

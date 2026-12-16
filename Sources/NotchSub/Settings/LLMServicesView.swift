@@ -56,12 +56,7 @@ struct LLMServicesView: View {
         }
         .frame(minWidth: 760, minHeight: 520)
         .onAppear { selection = selection ?? model.profiles.first?.id }
-        .alert(
-            L("Something went wrong"),
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
-            actions: { Button(L("OK")) { model.errorMessage = nil } },
-            message: { Text(model.errorMessage ?? "") }
-        )
+        .errorAlert($model.errorMessage)
     }
 }
 
@@ -164,11 +159,7 @@ private struct LLMProfileEditor: View {
                         Text(L("Local")).tag(Bool?.some(true))
                         Text(L("Network")).tag(Bool?.some(false))
                     }
-                    Text(draft.isLocal
-                        ? L("Sentences stay on this Mac or your local network (%@).", draft.hostDescription)
-                        : L("Sentences are sent to %@ while translating.", draft.hostDescription))
-                        .font(.callout)
-                        .foregroundStyle(draft.isLocal ? Color.secondary : Color.orange)
+                    PrivacyNote(profile: draft)
                 }
             }
 
@@ -308,29 +299,15 @@ private struct TestResultView: View {
     }
 }
 
-/// The "LLM Services" window (kept after closing; reopens in its previous position).
-@MainActor
-final class LLMServicesWindowController {
-    private var window: NSWindow?
-    private let makeView: () -> AnyView?
+/// Where a profile sends sentences: secondary for local services, orange for network ones.
+struct PrivacyNote: View {
+    let profile: LLMProfile
 
-    init(makeView: @escaping () -> AnyView?) {
-        self.makeView = makeView
-    }
-
-    func show() {
-        if window == nil {
-            guard let view = makeView() else { return }
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = L("LLM Services")
-            window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-            window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 820, height: 600))
-            window.center()
-            window.setFrameAutosaveName("LLMServices")
-            self.window = window
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+    var body: some View {
+        Text(profile.isLocal
+            ? L("Sentences stay on this Mac or your local network (%@).", profile.hostDescription)
+            : L("Sentences are sent to %@ while translating.", profile.hostDescription))
+            .font(.callout)
+            .foregroundStyle(profile.isLocal ? Color.secondary : Color.orange)
     }
 }

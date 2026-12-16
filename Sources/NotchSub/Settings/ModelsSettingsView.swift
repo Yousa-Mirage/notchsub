@@ -47,14 +47,9 @@ struct ModelsSettingsView: View {
                 }
             }
         }
-        // After the engine finishes downloading the current model itself, update the status in the list (not scanned while downloading).
-        .onChange(of: store.engineState) { _, state in
-            if case .downloading = state { return }
-            manager.refresh()
-        }
         .confirmationDialog(
             L("Delete “%@”?", pendingDelete.map { ModelManager.displayName(for: $0.variant) } ?? ""),
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            isPresented: Binding(isPresent: $pendingDelete),
             presenting: pendingDelete
         ) { model in
             Button(L("Delete"), role: .destructive) { delete(model.variant) }
@@ -71,14 +66,7 @@ struct ModelsSettingsView: View {
         } message: {
             Text(cleanupMessage)
         }
-        .alert(
-            L("Something went wrong"),
-            isPresented: Binding(get: { alertMessage != nil }, set: { if !$0 { alertMessage = nil } })
-        ) {
-            Button(L("OK")) { alertMessage = nil }
-        } message: {
-            Text(alertMessage ?? "")
-        }
+        .errorAlert($alertMessage)
     }
 
     // MARK: - Sections

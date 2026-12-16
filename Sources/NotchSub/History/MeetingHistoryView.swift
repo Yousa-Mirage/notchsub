@@ -24,12 +24,7 @@ struct MeetingHistoryView: View {
             }
         }
         .frame(minWidth: 720, minHeight: 440)
-        .alert(
-            L("Something went wrong"),
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
-            actions: { Button(L("OK")) { model.errorMessage = nil } },
-            message: { Text(model.errorMessage ?? "") }
-        )
+        .errorAlert($model.errorMessage)
     }
 
     private var sidebar: some View {
@@ -239,36 +234,5 @@ private struct LineRow: View {
         .padding(.vertical, 5)
         .padding(.horizontal, 6)
         .background(isHit ? Color.yellow.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
-    }
-}
-
-/// Meeting records window (created on first open, kept after closing, restored in place on the next open).
-@MainActor
-final class MeetingHistoryWindowController {
-    private var window: NSWindow?
-    private let makeModel: () -> MeetingHistoryModel?
-    private var model: MeetingHistoryModel?
-
-    init(makeModel: @escaping () -> MeetingHistoryModel?) {
-        self.makeModel = makeModel
-    }
-
-    func show() {
-        if window == nil {
-            guard let model = makeModel() else { return }
-            model.start()
-            self.model = model
-            let controller = NSHostingController(rootView: MeetingHistoryView(model: model))
-            let window = NSWindow(contentViewController: controller)
-            window.title = L("Meeting Records")
-            window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-            window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 900, height: 600))
-            window.center()
-            window.setFrameAutosaveName("MeetingHistory")
-            self.window = window
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
     }
 }

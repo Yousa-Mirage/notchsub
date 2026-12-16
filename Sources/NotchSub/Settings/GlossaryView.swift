@@ -65,12 +65,7 @@ struct GlossaryView: View {
         }
         .frame(minWidth: 620, minHeight: 360)
         .onAppear(perform: load)
-        .alert(
-            L("Something went wrong"),
-            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
-            actions: { Button(L("OK")) { errorMessage = nil } },
-            message: { Text(errorMessage ?? "") }
-        )
+        .errorAlert($errorMessage)
     }
 
     private func load() {
@@ -90,31 +85,5 @@ struct GlossaryView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
-    }
-}
-
-@MainActor
-final class GlossaryWindowController {
-    private var window: NSWindow?
-    private let makeView: () -> AnyView?
-
-    init(makeView: @escaping () -> AnyView?) {
-        self.makeView = makeView
-    }
-
-    func show() {
-        if window == nil {
-            guard let view = makeView() else { return }
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = L("Glossary")
-            window.styleMask = [.titled, .closable, .resizable]
-            window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 680, height: 420))
-            window.center()
-            window.setFrameAutosaveName("Glossary")
-            self.window = window
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
     }
 }
