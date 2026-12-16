@@ -34,17 +34,12 @@ final class WhisperEngine: @unchecked Sendable {
         return base
     }()
 
-    private static let repo = "argmaxinc/whisperkit-coreml"
+    private static let repo = ModelStorage.repo
 
     /// Daha önce indirilmiş model klasörü (çevrimdışı açılış için ağa gitmeden kullanılır).
+    /// 判断规则和模型管理共用 `ModelStorage`：下载中断留下的不完整模型不算。
     private static func localModelFolder(_ variant: String) -> URL? {
-        let folder = modelsBase
-            .appendingPathComponent("models/\(repo)/\(variant)", isDirectory: true)
-        let required = ["AudioEncoder.mlmodelc", "TextDecoder.mlmodelc", "MelSpectrogram.mlmodelc"]
-        let complete = required.allSatisfy {
-            FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path)
-        }
-        return complete ? folder : nil
+        ModelStorage(base: modelsBase).completeFolder(for: variant)
     }
 
     func load(variant: String, onState: @escaping @Sendable (EngineState) -> Void) async {
