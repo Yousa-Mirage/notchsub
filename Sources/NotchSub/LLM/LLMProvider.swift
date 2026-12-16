@@ -77,11 +77,11 @@ enum LLMError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case let .http(status, message): "HTTP \(status): \(message)"
-        case let .refused(reason): "模型拒绝回答" + (reason.map { "（\($0)）" } ?? "")
-        case let .unavailable(reason): "设备端模型不可用：\(reason)"
-        case let .invalidConfiguration(reason): "LLM 配置有误：\(reason)"
-        case let .invalidResponse(reason): "无法解析 LLM 的响应：\(reason)"
-        case .timedOut: "LLM 请求超时"
+        case let .refused(reason): reason.map { L("The model declined to answer (%@)", $0) } ?? L("The model declined to answer")
+        case let .unavailable(reason): L("The on-device model is unavailable: %@", reason)
+        case let .invalidConfiguration(reason): L("LLM configuration problem: %@", reason)
+        case let .invalidResponse(reason): L("Couldn’t read the LLM response: %@", reason)
+        case .timedOut: L("The LLM request timed out")
         }
     }
 }

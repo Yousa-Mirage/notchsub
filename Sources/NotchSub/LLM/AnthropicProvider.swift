@@ -19,7 +19,7 @@ struct AnthropicProvider: LLMProvider {
         var configuration = configuration
         if configuration.baseURL == nil { configuration.baseURL = Self.defaultBaseURL }
         try HTTPStreaming.validate(configuration)
-        guard let key = configuration.apiKey, !key.isEmpty else { throw LLMError.invalidConfiguration("没有填写 API 密钥") }
+        guard let key = configuration.apiKey, !key.isEmpty else { throw LLMError.invalidConfiguration(L("No API key entered")) }
         self.configuration = configuration
         self.session = session
     }
@@ -86,7 +86,7 @@ struct AnthropicProvider: LLMProvider {
                 continuation.yield(.finished(stopReason: state.stopReason, usage: state.usage))
                 return false
             case "error":
-                throw LLMError.http(status: 200, message: event.error?.message ?? "未知错误")
+                throw LLMError.http(status: 200, message: event.error?.message ?? L("Unknown error"))
             default:
                 break // ping, content_block_start/stop, etc.
             }

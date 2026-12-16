@@ -63,7 +63,7 @@ struct OpenAICompatibleProvider: LLMProvider {
             } catch {
                 throw LLMError.invalidResponse(String(data.prefix(200)))
             }
-            if let error = chunk.error { throw LLMError.http(status: 200, message: error.message ?? "未知错误") }
+            if let error = chunk.error { throw LLMError.http(status: 200, message: error.message ?? L("Unknown error")) }
             if let usage = chunk.usage {
                 state.usage = LLMUsage(inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens)
             }

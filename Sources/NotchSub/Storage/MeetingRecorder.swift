@@ -51,7 +51,7 @@ final class MeetingRecorder: @unchecked Sendable {
                     writer?.onError = onError
                 } catch {
                     logger.error("创建音频存档失败：\(error.localizedDescription, privacy: .public)")
-                    onError?("创建音频存档失败：\(error.localizedDescription)")
+                    onError?(L("Couldn’t create the audio archive: %@", error.localizedDescription))
                 }
             }
             let created = MeetingSession(
@@ -67,7 +67,7 @@ final class MeetingRecorder: @unchecked Sendable {
             return created
         }
         guard let new else { return }
-        write("创建会话") { try new.insert($0) }
+        write(L("Couldn’t save the new session")) { try new.insert($0) }
     }
 
     /// Appends session audio (16 kHz mono). It must match the samples fed to the transcription buffer exactly,
@@ -94,7 +94,7 @@ final class MeetingRecorder: @unchecked Sendable {
                 if count == 0 { try? FileManager.default.removeItem(at: url) }
             }
         }
-        write("结束会话") { db in
+        write(L("Couldn’t finish the session")) { db in
             if count == 0 {
                 _ = try current.delete(db)
             } else {
@@ -130,7 +130,7 @@ final class MeetingRecorder: @unchecked Sendable {
             )
         }
         guard let record else { return nil }
-        write("写入句子") { try record.insert($0) }
+        write(L("Couldn’t save a sentence")) { try record.insert($0) }
         return record.id
     }
 
@@ -148,7 +148,7 @@ final class MeetingRecorder: @unchecked Sendable {
             segmentId: segmentId, engine: engine, model: model, targetLanguage: targetLanguage,
             text: text, latencyMs: latencyMs, createdAt: date
         )
-        write("写入译文") { try translation.upsert($0) }
+        write(L("Couldn’t save a translation")) { try translation.upsert($0) }
     }
 
     /// Waits until all previously queued database writes and the audio archives of ended sessions have finished.
@@ -166,8 +166,8 @@ final class MeetingRecorder: @unchecked Sendable {
         let onError = onError
         database.writer.asyncWrite(updates) { _, result in
             if case let .failure(error) = result {
-                logger.error("\(what, privacy: .public)失败：\(error.localizedDescription, privacy: .public)")
-                onError?("\(what)失败：\(error.localizedDescription)")
+                logger.error("\(what, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                onError?("\(what): \(error.localizedDescription)")
             }
         }
     }

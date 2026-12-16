@@ -848,15 +848,7 @@ EXTRA_STRINGS = {
     "Add Term": {"zh-Hans": "添加术语", "zh-Hant": "加入術語"},
     "Glossary": {"zh-Hans": "术语表", "zh-Hant": "術語表"},
     "Glossary…": {"zh-Hans": "术语表…", "zh-Hant": "術語表…"},
-}
-
-
-def escape(value: str) -> str:
-    return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
-
-
-# Stage 4: model management (a separate dict, output together with EXTRA_STRINGS)
-MODEL_STRINGS = {
+    # Stage 4: model management
     "Manage Models…": {"zh-Hans": "管理模型…", "zh-Hant": "管理模型…"},
     "Not downloaded": {"zh-Hans": "未下载", "zh-Hant": "未下載"},
     "Done": {"zh-Hans": "完成", "zh-Hant": "完成"},
@@ -929,7 +921,45 @@ MODEL_STRINGS = {
         "zh-Hans": "这个文件夹不是完整的 WhisperKit 模型，缺少：%@",
         "zh-Hant": "這個檔案夾不是完整的 WhisperKit 模型，缺少：%@",
     },
+    # Errors shown in the notch or in alerts
+    "Couldn’t create the audio archive: %@": {"zh-Hans": "创建音频存档失败：%@", "zh-Hant": "建立音訊存檔失敗：%@"},
+    "Couldn’t save the meeting audio: %@": {"zh-Hans": "保存会议音频失败：%@", "zh-Hant": "儲存會議音訊失敗：%@"},
+    "Couldn’t save the new session": {"zh-Hans": "创建会话失败", "zh-Hant": "建立工作階段失敗"},
+    "Couldn’t finish the session": {"zh-Hans": "结束会话失败", "zh-Hant": "結束工作階段失敗"},
+    "Couldn’t save a sentence": {"zh-Hans": "写入句子失败", "zh-Hant": "寫入句子失敗"},
+    "Couldn’t save a translation": {"zh-Hans": "写入译文失败", "zh-Hant": "寫入譯文失敗"},
+    "Couldn’t open the meeting records database: %@": {"zh-Hans": "无法打开会议记录数据库：%@", "zh-Hant": "無法開啟會議記錄資料庫：%@"},
+    "LLM translation failed; using Apple Translation instead: %@": {
+        "zh-Hans": "LLM 翻译失败，已改用 Apple 翻译：%@",
+        "zh-Hant": "LLM 翻譯失敗，已改用 Apple 翻譯：%@",
+    },
+    "Can’t use LLM translation; using Apple Translation instead: %@": {
+        "zh-Hans": "无法使用 LLM 翻译，已改用 Apple 翻译：%@",
+        "zh-Hant": "無法使用 LLM 翻譯，已改用 Apple 翻譯：%@",
+    },
+    "The translation is empty": {"zh-Hans": "译文为空", "zh-Hant": "譯文為空"},
+    "Unknown error": {"zh-Hans": "未知错误", "zh-Hant": "未知錯誤"},
+    "No API key entered": {"zh-Hans": "没有填写 API 密钥", "zh-Hant": "沒有填寫 API 金鑰"},
+    "No model entered": {"zh-Hans": "没有填写模型", "zh-Hant": "沒有填寫模型"},
+    "Not an HTTP response": {"zh-Hans": "不是 HTTP 响应", "zh-Hant": "不是 HTTP 回應"},
+    "(empty response)": {"zh-Hans": "（空响应）", "zh-Hant": "（空回應）"},
+    "The base URL must start with http:// or https://": {
+        "zh-Hans": "Base URL 必须以 http:// 或 https:// 开头",
+        "zh-Hant": "Base URL 必須以 http:// 或 https:// 開頭",
+    },
+    "The model declined to answer": {"zh-Hans": "模型拒绝回答", "zh-Hant": "模型拒絕回答"},
+    "The model declined to answer (%@)": {"zh-Hans": "模型拒绝回答（%@）", "zh-Hant": "模型拒絕回答（%@）"},
+    "The on-device model is unavailable: %@": {"zh-Hans": "设备端模型不可用：%@", "zh-Hant": "裝置端模型無法使用：%@"},
+    "LLM configuration problem: %@": {"zh-Hans": "LLM 配置有误：%@", "zh-Hant": "LLM 設定有誤：%@"},
+    "Couldn’t read the LLM response: %@": {"zh-Hans": "无法解析 LLM 的响应：%@", "zh-Hant": "無法解析 LLM 的回應：%@"},
+    "The LLM request timed out": {"zh-Hans": "LLM 请求超时", "zh-Hant": "LLM 請求逾時"},
 }
+
+
+def escape(value: str) -> str:
+    return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
 
 
 def main() -> None:
@@ -943,7 +973,8 @@ def main() -> None:
                 raise SystemExit(f"{lang}: placeholder mismatch in {key!r} → {value!r}")
         folder = root / f"{lang}.lproj"
         folder.mkdir(parents=True, exist_ok=True)
-        extra = [(k, t.get(lang, k)) for k, t in {**EXTRA_STRINGS, **MODEL_STRINGS}.items()]
+        # Strings without a translation for this language are left out: NSLocalizedString falls back to the key.
+        extra = [(k, t[lang]) for k, t in EXTRA_STRINGS.items() if lang in t]
         for key, value in extra:
             if key.count("%@") != value.count("%@") or key.count("%d") != value.count("%d"):
                 raise SystemExit(f"{lang}: placeholder mismatch in {key!r} → {value!r}")
@@ -953,7 +984,7 @@ def main() -> None:
             f'"{USAGE_KEY}" = "{escape(values[-1])}";\n"CFBundleDisplayName" = "NotchSub";\n',
             encoding="utf-8",
         )
-    print(f"✓ {len(LANGS)} languages × {len(KEYS) + len({**EXTRA_STRINGS, **MODEL_STRINGS})} strings")
+    print(f"✓ {len(LANGS)} languages × {len(KEYS) + len(EXTRA_STRINGS)} strings")
 
 
 if __name__ == "__main__":
