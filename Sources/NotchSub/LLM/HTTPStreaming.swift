@@ -65,7 +65,28 @@ enum HTTPStreaming {
             throw LLMError.invalidResponse(String(localized: "Not an HTTP response"))
         }
         guard !(200 ..< 300).contains(http.statusCode) else { return }
-        throw LLMError.http(status: http.statusCode, message: errorMessage(from: data))
+        throw LLMError.http(status: http.statusCode, message: errorMessage(from: data), retryAfter: retryAfter(from: http))
+    }
+
+    /// How long the server asks the client to wait, in seconds: `retry-after-ms` (OpenAI, Azure) or `Retry-After`
+    /// (delta-seconds or an HTTP date). `nil` if neither header is present or readable.
+    static func retryAfter(from response: HTTPURLResponse, now: Date = Date()) -> TimeInterval? {
+        if let milliseconds = response.value(forHTTPHeaderField: "retry-after-ms").flatMap({ Double($0.trimmingCharacters(in: .whitespaces)) }),
+           milliseconds >= 0 {
+            return milliseconds / 1000
+        }
+        return response.value(forHTTPHeaderField: "Retry-After").flatMap { retryAfter($0, now: now) }
+    }
+
+    static func retryAfter(_ value: String, now: Date) -> TimeInterval? {
+        let value = value.trimmingCharacters(in: .whitespaces)
+        if let seconds = Double(value) { return seconds >= 0 ? seconds : nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "GMT")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        guard let date = formatter.date(from: value) else { return nil }
+        return max(0, date.timeIntervalSince(now))
     }
 
     /// Handles several common error formats: `{"error":{"message":…}}` (OpenAI, Anthropic), `{"error":"…"}` (Ollama),

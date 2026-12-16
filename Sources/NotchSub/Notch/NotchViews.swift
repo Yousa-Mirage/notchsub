@@ -111,11 +111,19 @@ private struct HeaderBar: View {
             HStack(spacing: 4) {
                 // LLM translation: local shows a chip icon, network services show a cloud icon (text leaves this Mac).
                 if let profile = store.llmProfile {
-                    Image(systemName: profile.isLocal ? "cpu" : "cloud.fill")
-                        .font(.system(size: 9, weight: .semibold))
-                        .help(profile.isLocal
-                            ? String(localized: "Translating with \(profile.name) on \(profile.hostDescription)")
-                            : String(localized: "Translating with \(profile.name) — sentences are sent to \(profile.hostDescription)"))
+                    if let reason = store.llmPauseReason {
+                        // Paused: Apple Translation is used until the service works again.
+                        Image(systemName: profile.isLocal ? "cpu" : "icloud.slash")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.orange)
+                            .help(reason)
+                    } else {
+                        Image(systemName: profile.isLocal ? "cpu" : "cloud.fill")
+                            .font(.system(size: 9, weight: .semibold))
+                            .help(profile.isLocal
+                                ? String(localized: "Translating with \(profile.name) on \(profile.hostDescription)")
+                                : String(localized: "Translating with \(profile.name) — sentences are sent to \(profile.hostDescription)"))
+                    }
                 }
                 Text(verbatim: "\(settings.source.short) → \(settings.target.short)")
             }
@@ -152,7 +160,11 @@ private struct HeaderBar: View {
         case .idle: return String(localized: "Starting…")
         case .ready: break
         }
-        if store.isCapturing { return String(localized: "Live") }
+        if store.isCapturing {
+            if let reason = store.llmPauseReason { return reason }
+            if store.llmResumed { return String(localized: "Live — LLM translation resumed") }
+            return String(localized: "Live")
+        }
         return store.wantsListening ? String(localized: "Starting…") : String(localized: "Paused")
     }
 }

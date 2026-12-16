@@ -49,6 +49,38 @@
         }
       }
     },
+    "%@ is having problems — using Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 出现故障，已改用 Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 發生故障，已改用 Apple 翻譯"
+          }
+        }
+      }
+    },
+    "%@ isn’t responding — using Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有响应，已改用 Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 沒有回應，已改用 Apple 翻譯"
+          }
+        }
+      }
+    },
     "%@ translation pack is not installed" : {
       "localizations" : {
         "zh-Hans" : {
@@ -625,6 +657,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Base URL"
+          }
+        }
+      }
+    },
+    "Can’t reach %@ — using Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 %@，已改用 Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法連線至 %@，已改用 Apple 翻譯"
           }
         }
       }
@@ -1767,6 +1815,22 @@
         }
       }
     },
+    "Live — LLM translation resumed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时 · LLM 翻译已恢复"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時 · LLM 翻譯已恢復"
+          }
+        }
+      }
+    },
     "LLM configuration problem: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1815,18 +1879,34 @@
         }
       }
     },
-    "LLM translation failed; using Apple Translation instead: %@" : {
+    "LLM translation stopped — using Apple Translation" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "LLM 翻译失败，已改用 Apple 翻译：%@"
+            "value" : "LLM 翻译已停止，已改用 Apple 翻译"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "LLM 翻譯失敗，已改用 Apple 翻譯：%@"
+            "value" : "LLM 翻譯已停止，已改用 Apple 翻譯"
+          }
+        }
+      }
+    },
+    "LLM translation stopped; Apple Translation is used until the LLM service settings change: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLM 翻译已停止，在修改 LLM 服务设置之前使用 Apple 翻译：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LLM 翻譯已停止，在修改 LLM 服務設定之前使用 Apple 翻譯：%@"
           }
         }
       }
@@ -2216,6 +2296,22 @@
         }
       }
     },
+    "No network — LLM paused, using Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有网络，LLM 已暂停，改用 Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有網路，LLM 已暫停，改用 Apple 翻譯"
+          }
+        }
+      }
+    },
     "No Service Selected" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2452,6 +2548,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "裝置端"
+          }
+        }
+      }
+    },
+    "On-device model unavailable — using Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备端模型不可用，已改用 Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裝置端模型無法使用，已改用 Apple 翻譯"
           }
         }
       }
@@ -2693,6 +2805,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "結束 NotchSub"
+          }
+        }
+      }
+    },
+    "Rate-limited by %@ — using Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 限流中，已改用 Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 限流中，已改用 Apple 翻譯"
           }
         }
       }

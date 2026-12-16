@@ -7,6 +7,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     struct Reply {
         var status = 200
         var body: String
+        var headers: [String: String] = [:]
     }
 
     private static let lock = NSLock()
@@ -52,7 +53,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
             return
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/event-stream"])!
+        let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers.merging(["Content-Type": "text/event-stream"]) { current, _ in current })!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -145,6 +146,34 @@ private let request = LLMRequest(
         await #expect(throws: LLMError.http(status: 401, message: message)) {
             _ = try await collect(provider.stream(request))
         }
+    }
+
+    @Test func rateLimitCarriesRetryAfter() async throws {
+        let (host, session) = StubURLProtocol.session(reply: .init(status: 429, body: #"{"error":{"message":"Slow down"}}"#, headers: ["Retry-After": "7"]))
+        let provider = try OpenAICompatibleProvider(configuration: LLMConfiguration(
+            kind: .openAICompatible, baseURL: URL(string: "http://\(host)/v1")!, model: "m"
+        ), session: session)
+        await #expect(throws: LLMError.http(status: 429, message: "Slow down", retryAfter: 7)) {
+            _ = try await collect(provider.stream(request))
+        }
+    }
+
+    @Test func retryAfterHeaderFormats() throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(HTTPStreaming.retryAfter("30", now: now) == 30)
+        #expect(HTTPStreaming.retryAfter(" 2.5 ", now: now) == 2.5)
+        #expect(HTTPStreaming.retryAfter("-1", now: now) == nil)
+        #expect(HTTPStreaming.retryAfter("soon", now: now) == nil)
+        // 1_700_000_000 is Tue, 14 Nov 2023 22:13:20 GMT.
+        #expect(HTTPStreaming.retryAfter("Tue, 14 Nov 2023 22:14:20 GMT", now: now) == 60)
+        #expect(HTTPStreaming.retryAfter("Tue, 14 Nov 2023 22:00:00 GMT", now: now) == 0)
+
+        let url = URL(string: "https://example.test")!
+        let withMilliseconds = try #require(HTTPURLResponse(url: url, statusCode: 429, httpVersion: nil,
+                                                            headerFields: ["retry-after-ms": "1500", "Retry-After": "9"]))
+        #expect(HTTPStreaming.retryAfter(from: withMilliseconds, now: now) == 1.5)
+        let without = try #require(HTTPURLResponse(url: url, statusCode: 429, httpVersion: nil, headerFields: [:]))
+        #expect(HTTPStreaming.retryAfter(from: without, now: now) == nil)
     }
 
     @Test func listsModels() async throws {

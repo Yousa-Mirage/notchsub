@@ -30,6 +30,10 @@ final class SubtitleStore {
     var errorMessage: String?
     /// Current LLM translation service; `nil` when using Apple translation. Used to show the "text will be sent over the network" notice.
     var llmProfile: LLMProfile?
+    /// Set while LLM translation is paused and Apple Translation is used instead: why, for the status line.
+    var llmPauseReason: String?
+    /// Briefly set after LLM translation resumes.
+    var llmResumed = false
     /// The microphone channel is on while the Mac plays through its built-in speakers: suggest headphones.
     var speakerEchoHint = false
 
