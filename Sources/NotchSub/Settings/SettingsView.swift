@@ -97,6 +97,8 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            SummarySettingsSection(settings: settings, llmServices: llmServices)
+
             MicrophoneSettingsSection(settings: settings)
 
             Section("Appearance") {
