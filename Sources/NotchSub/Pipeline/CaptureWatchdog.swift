@@ -7,8 +7,8 @@ import Foundation
 /// watchdog acts only while another app keeps audio output running for the whole silent stretch.
 ///
 /// Meeting apps keep their output running while nobody speaks, so a long quiet stretch in a meeting can still look
-/// like a dead tap. A rebuild is cheap (the session and the transcript continue), backs off exponentially while
-/// nothing is heard, and the user is notified at most once until sound is heard again.
+/// like a dead tap. A rebuild is cheap (the session and the transcript continue) and backs off exponentially while
+/// nothing is heard. Only a stalled capture is shown to the user, at most once until sound is heard again.
 ///
 /// Pure logic: the caller feeds one `Tick` every `CaptureTunables.watchdogInterval` seconds and performs the action.
 struct CaptureWatchdog {
@@ -21,7 +21,7 @@ struct CaptureWatchdog {
 
     enum Action: Equatable, Sendable {
         case none
-        /// Rebuild the system capture. `notify`: tell the user (the first rebuild since sound was last heard).
+        /// Rebuild the system capture. `notify`: tell the user (the first stall since sound was last heard).
         case rebuild(Reason, notify: Bool)
         /// Sound is back after a notified rebuild: withdraw the notice.
         case recovered
@@ -95,8 +95,10 @@ struct CaptureWatchdog {
         guard tick.now >= nextRebuildAllowed else { return .none }
         rebuilds += 1
         nextRebuildAllowed = tick.now + backoff(afterRebuilds: rebuilds)
-        let notify = !notified
-        notified = true
+        // Only a stall is told to the user. A silent tap looks exactly like a meeting app playing digital silence
+        // while nobody speaks, so silent rebuilds stay quiet (they are logged).
+        let notify = reason == .stalled && !notified
+        if notify { notified = true }
         return .rebuild(reason, notify: notify)
     }
 

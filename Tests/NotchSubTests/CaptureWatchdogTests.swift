@@ -57,12 +57,12 @@ import Testing
         let actions = driver.run(10, peak: 0)
         #expect(actions.count == 1)
         #expect(actions.first?.0 == 10)
-        #expect(actions.first?.1 == .rebuild(.silent, notify: true))
+        #expect(actions.first?.1 == .rebuild(.silent, notify: false))
     }
 
     @Test func nearZeroLevelCountsAsSilence() {
         var driver = Driver()
-        #expect(driver.run(10, peak: 1e-6).map(\.1) == [.rebuild(.silent, notify: true)])
+        #expect(driver.run(10, peak: 1e-6).map(\.1) == [.rebuild(.silent, notify: false)])
     }
 
     @Test func playbackPausingResetsTheSilentStretch() {
@@ -71,7 +71,7 @@ import Testing
         // The other app stops its output for a moment: the stretch starts over.
         #expect(driver.run(1, peak: 0, outputRunning: false).isEmpty)
         #expect(driver.run(9, peak: 0).isEmpty)
-        #expect(driver.run(1, peak: 0).map(\.1) == [.rebuild(.silent, notify: true)])
+        #expect(driver.run(1, peak: 0).map(\.1) == [.rebuild(.silent, notify: false)])
     }
 
     @Test func audibleSoundResetsTheSilentStretch() {
@@ -104,21 +104,36 @@ import Testing
         }
         // Silence timeout 10 s; then each rebuild waits for the backoff (20, 40, 60, 60 … s) and a fresh 10 s stretch.
         #expect(Array(times.prefix(5)) == [10, 30, 70, 130, 190])
-        #expect(notified == 1)
+        // Silent rebuilds never notify (indistinguishable from a quiet meeting).
+        #expect(notified == 0)
         #expect(driver.watchdog.rebuilds == times.count)
+    }
+
+    @Test func stallsNotifyOnce() {
+        var driver = Driver()
+        var notified = 0
+        for _ in 0 ..< 200 {
+            for (_, action) in driver.run(1, callbacks: 0) {
+                guard case let .rebuild(reason, notify) = action else { continue }
+                #expect(reason == .stalled)
+                if notify { notified += 1 }
+                driver.restarted()
+            }
+        }
+        #expect(notified == 1)
     }
 
     @Test func soundAfterANotifiedRebuildRecoversAndResetsTheBackoff() {
         var driver = Driver()
-        #expect(driver.run(10, peak: 0).count == 1)
+        #expect(driver.run(5, callbacks: 0).map(\.1) == [.rebuild(.stalled, notify: true)])
         driver.restarted()
         #expect(driver.run(1, peak: 0.02).map(\.1) == [.recovered])
         #expect(driver.watchdog.rebuilds == 0)
         // Recovered only once.
         #expect(driver.run(5, peak: 0.02).isEmpty)
-        // A later failure notifies again, without waiting for the old backoff.
-        let actions = driver.run(10, peak: 0)
-        #expect(actions.map(\.1) == [.rebuild(.silent, notify: true)])
+        // A later stall notifies again, without waiting for the old backoff.
+        let actions = driver.run(5, callbacks: 0)
+        #expect(actions.map(\.1) == [.rebuild(.stalled, notify: true)])
     }
 
     @Test func restartBeginsANewStretch() {
