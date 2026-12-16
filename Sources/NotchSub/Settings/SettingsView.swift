@@ -6,7 +6,11 @@ struct SettingsView: View {
     @Bindable var settings: AppSettings
     let store: SubtitleStore
     let translator: AppleTranslator
+    /// LLM 服务列表；数据库打不开时为 `nil`（只能用 Apple 翻译）。
+    var llmServices: LLMServicesModel?
     var onLanguagesChanged: () -> Void
+    var onTranslationEngineChanged: () -> Void = {}
+    var openLLMServices: () -> Void = {}
     var onModelChanged: () -> Void
     var onAppearanceChanged: () -> Void
 
@@ -32,6 +36,30 @@ struct SettingsView: View {
                         }
                     }
                 }
+            }
+
+            Section(L("Translation engine")) {
+                Picker(L("Translate sentences with"), selection: $settings.translationEngine) {
+                    Text(L("Apple Translation (on-device)")).tag(AppSettings.appleTranslationEngine)
+                    if let profiles = llmServices?.profiles, !profiles.isEmpty {
+                        Divider()
+                        ForEach(profiles) { profile in
+                            Text(profile.isLocal ? profile.name : "\(profile.name) ☁︎").tag(profile.id.uuidString)
+                        }
+                    }
+                }
+                .disabled(llmServices == nil)
+                if let profile = llmServices?.profile(id: settings.translationProfileID) {
+                    Text(profile.isLocal
+                        ? L("Sentences stay on this Mac or your local network (%@).", profile.hostDescription)
+                        : L("Sentences are sent to %@ while translating.", profile.hostDescription))
+                        .font(.callout)
+                        .foregroundStyle(profile.isLocal ? Color.secondary : Color.orange)
+                    Text(L("Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation."))
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Button(L("LLM Services…")) { openLLMServices() }
+                    .disabled(llmServices == nil)
             }
 
             Section(L("Speech recognition model (Whisper, on-device)")) {
@@ -76,6 +104,7 @@ struct SettingsView: View {
         .fixedSize(horizontal: false, vertical: true)
         .onChange(of: settings.sourceLanguage) { onLanguagesChanged() }
         .onChange(of: settings.targetLanguage) { onLanguagesChanged() }
+        .onChange(of: settings.translationEngine) { onTranslationEngineChanged() }
         .onChange(of: settings.modelVariant) { onModelChanged() }
         .onChange(of: settings.fontSize) { onAppearanceChanged() }
         .onChange(of: settings.showOriginal) { onAppearanceChanged() }

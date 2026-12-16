@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notch: NotchWindowController!
     private var settingsWindow: SettingsWindowController!
     private var historyWindow: MeetingHistoryWindowController!
+    private var llmServicesWindow: LLMServicesWindowController!
+    private var llmServices: LLMServicesModel?
     private var statusItem: NSStatusItem!
     private var listenMenuItem: NSMenuItem!
     private var displayMenu: DisplayMenu!
@@ -16,12 +18,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = controller
         let settings = settings
 
+        llmServices = controller.profileStore.map(LLMServicesModel.init(store:))
+        llmServices?.onChange = { controller.translationEngineChanged() }
+        let llmServices = llmServices
+        llmServicesWindow = LLMServicesWindowController {
+            llmServices.map { AnyView(LLMServicesView(model: $0, targetCode: settings.target.code)) }
+        }
+
         settingsWindow = SettingsWindowController { [weak self] in
             AnyView(SettingsView(
                 settings: settings,
                 store: controller.store,
                 translator: controller.translator,
+                llmServices: llmServices,
                 onLanguagesChanged: { controller.languagesChanged() },
+                onTranslationEngineChanged: { controller.translationEngineChanged() },
+                openLLMServices: { self?.llmServicesWindow.show() },
                 onModelChanged: { controller.loadModel() },
                 onAppearanceChanged: { self?.notch.updateSize(fontSize: settings.fontSize, showOriginal: settings.showOriginal) }
             ))
@@ -65,6 +77,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Geliştirme: `open NotchSub.app --args --open` bölmeyi açık başlatır.
         if CommandLine.arguments.contains("--open") { notch.expand() }
         if CommandLine.arguments.contains("--history") { historyWindow.show() }
+        if CommandLine.arguments.contains("--llm") { llmServicesWindow.show() }
+        if CommandLine.arguments.contains("--settings") { settingsWindow.show() }
     }
 
     // MARK: - Menü çubuğu

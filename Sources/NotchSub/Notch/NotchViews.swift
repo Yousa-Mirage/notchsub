@@ -109,7 +109,17 @@ private struct HeaderBar: View {
                 LevelMeter(level: store.level)
             }
             Spacer(minLength: 8)
-            Text(verbatim: "\(settings.source.short) → \(settings.target.short)")
+            HStack(spacing: 4) {
+                // LLM 翻译：本地显示芯片图标，网络服务显示云图标（文字会发出这台 Mac）。
+                if let profile = store.llmProfile {
+                    Image(systemName: profile.isLocal ? "cpu" : "cloud.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .help(profile.isLocal
+                            ? L("Translating with %@ on %@", profile.name, profile.hostDescription)
+                            : L("Translating with %@ — sentences are sent to %@", profile.name, profile.hostDescription))
+                }
+                Text(verbatim: "\(settings.source.short) → \(settings.target.short)")
+            }
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.6))
                 .padding(.horizontal, 7)
