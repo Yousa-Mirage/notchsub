@@ -117,6 +117,28 @@ final class AppDatabase: Sendable {
             }
         }
 
+        // Stage 6: post-meeting summaries (see `MeetingSummaryRecord`). Key points, decisions and action items are one
+        // JSON column: they are always read and written together with their summary and never queried on their own.
+        migrator.registerMigration("v4") { db in
+            try db.create(table: "summaries") { t in
+                t.primaryKey("id", .text)
+                t.belongsTo("session", inTable: "sessions", onDelete: .cascade).notNull()
+                t.column("createdAt", .datetime).notNull()
+                t.column("finishedAt", .datetime)
+                t.column("status", .text).notNull().check { ["running", "done", "failed"].contains($0) }
+                t.column("error", .text)
+                t.column("profileId", .text)
+                t.column("profileName", .text).notNull().defaults(to: "")
+                t.column("model", .text).notNull().defaults(to: "")
+                t.column("language", .text).notNull()
+                t.column("promptVersion", .integer).notNull()
+                t.column("chunkCount", .integer)
+                t.column("overview", .text)
+                t.column("content", .text)
+            }
+            try db.create(index: "summaries_on_session_created", on: "summaries", columns: ["sessionId", "createdAt"])
+        }
+
         return migrator
     }
 }
