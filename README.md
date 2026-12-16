@@ -70,6 +70,8 @@ build/NotchSub.app/Contents/MacOS/NotchSub --selftest meeting.m4a --lang auto --
 
 Add `--db <file.sqlite>` to also save the run as a meeting record (audio goes to `sessions/` next to the database).
 
+`--llm`, `--settings` and `--history` open the LLM services, settings and meeting-records windows at launch.
+
 To try the meeting-records window against test data instead of your real records, point the data folder elsewhere (models are not affected):
 
 ```bash

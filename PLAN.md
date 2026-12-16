@@ -191,7 +191,30 @@ llm_profiles(id, name, kind, base_url, model, options_json, is_local, created_at
 
 ---
 
-## 阶段 3：通用 LLM 接口与 LLM 翻译（约 4–5 天）
+## 阶段 3：通用 LLM 接口与 LLM 翻译（已实现，待真实测试）
+
+**完成情况**（每项一个 jj change）：
+
+1. **LLM 接口**（`Sources/NotchSub/LLM/`）：`LLMProvider` 协议加 3 个适配器，用假的 URLProtocol 测过请求格式和 SSE 解析，没有发过真实请求。
+   - OpenAI 兼容：流式 `chat/completions`，`GET /models` 列模型，可加额外请求头；推理模型的思考内容（`reasoning_content`、`<think>`）不输出。
+   - Anthropic：`anthropic-version: 2026-10-21`，不发 `temperature`；`effort` 默认 `low`；官方 API 默认开启服务端拒答回退（`fallbacks: "default"`，beta 头 `server-side-fallback-2026-07-01`），第三方兼容端点默认关闭；拒答时回退到 Apple 翻译。
+   - Apple 设备端模型（FoundationModels）：检查 Apple 智能是否可用，流式快照换算成增量。
+2. **LLM 配置**：`llm_profiles` 表（迁移 v2），密钥存钥匙串（service `com.notchsub.app.llm`，account 是 profile id），不进数据库。按地址自动判断本地/网络，可手动改。预设：Ollama、LM Studio、Apple 智能、Claude、OpenAI、DeepSeek、OpenRouter、其他 OpenAI 兼容服务。
+3. **LLM 翻译**（`LLMTranslator`）：
+   - 只翻译已确认的句子；未说完的实时文本仍用 Apple 翻译。
+   - 每句附最近 4 句原文和译文作上下文；按提交顺序开始，并发数按 profile（默认 2）。
+   - 流式更新刘海里的译文；本地服务 20 秒、网络服务 10 秒超时；超时、出错、拒答都回退到 Apple 翻译，数据库记下实际用的引擎（`llm:<profile id>` 或 `apple`）和模型；同一配置下只提示一次失败。
+   - 相同原文加相同上下文直接用缓存。
+4. **界面**：设置里的"翻译引擎"选择（网络服务带 ☁︎，并说明句子会发到哪个地址）；"LLM 服务"窗口（增删改、刷新模型列表、测试连接：列模型 + 试翻一句，显示首字延迟和总耗时）；刘海标题栏在用 LLM 时显示芯片（本地）或云（网络）图标。
+5. **术语表**：`glossary_terms` 表（迁移 v3）和编辑窗口；每次请求只放进在当前句或上下文里出现过的术语。
+
+**待完成**
+- 真实测试：Ollama / LM Studio、Claude、Apple 智能各跑一次会议，看首字延迟、译文质量和回退是否正常。
+- 术语表注入 Whisper（`promptTokens`）：等阶段 4 合并后再做（阶段 4 正在改 `WhisperEngine`），并评估会不会诱发幻觉。
+- Apple 翻译改用 `TranslationSession(installedSource:target:)`，不再依赖刘海里不可见的 `TranslationHost`：现在刘海收起时 Apple 翻译（包括 LLM 失败后的回退）会暂停。改动大，需要真机测，单独做。
+- 可选"实时文本也走 LLM"（每秒最多 1 次）。
+- 设置窗口越来越长，阶段 3、4 合并后改成 `TabView`。
+
 
 ### 3.1 统一协议
 
