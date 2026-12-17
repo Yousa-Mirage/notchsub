@@ -71,18 +71,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 actions: NotchActions(
                     togglePause: { controller.toggleListening() },
                     openSettings: { [weak self] in self?.settingsWindow.show() },
-                    collapse: { [weak self] in
-                        controller.stopListening()
-                        self?.notch.collapse()
-                    },
+                    // Collapsing stops listening (`onCollapse`).
+                    collapse: { [weak self] in self?.notch.collapse() },
                     clear: { controller.store.clearAll() }
                 )
             )
         }
-        let shouldStayOpen = { settings.keepOpenWhileListening && controller.store.wantsListening }
         notch.onExpand = { controller.startListening() }
-        notch.onCollapse = { if !shouldStayOpen() { controller.stopListening() } }
-        notch.shouldStayOpen = shouldStayOpen
+        // Every way of collapsing the pane stops listening: the close button, the notch itself, the menu, and a click
+        // outside (which collapses only when `shouldStayOpen` allows it).
+        notch.onCollapse = { if controller.store.wantsListening { controller.stopListening() } }
+        notch.shouldStayOpen = { settings.keepOpenWhileListening && controller.store.wantsListening }
         notch.displayMode = { settings.displayMode }
         notch.fontSize = { settings.fontSize }
         notch.showOriginal = { settings.showOriginal }
@@ -127,10 +126,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleListening() {
         if controller.store.wantsListening {
             controller.stopListening()
+            // Already stopped, so `onCollapse` doesn't stop again.
             notch.collapse()
         } else {
+            // Expanding starts listening (`onExpand`); when the pane is already open (paused), start here.
             notch.expand()
-            controller.startListening()
+            if !controller.store.wantsListening { controller.startListening() }
         }
     }
 
