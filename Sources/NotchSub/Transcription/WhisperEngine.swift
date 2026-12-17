@@ -35,6 +35,11 @@ final class WhisperEngine: @unchecked Sendable {
     var stats: Stats { statsLock.withLock { _stats } }
     func resetStats() { statsLock.withLock { _stats = Stats() } }
 
+    /// `transcribe` calls currently waiting for the gate or running. A pipeline whose own call has returned sees a
+    /// non-zero value only when another pipeline wants the model, and can back off (see `WhisperCadence`).
+    var activeTranscriptions: Int { statsLock.withLock { _activeTranscriptions } }
+    private var _activeTranscriptions = 0
+
     /// - Parameter endpoint: Hugging Face download source (may be a mirror), used to download the model when it is not available locally.
     func load(
         variant: String,
@@ -86,6 +91,10 @@ final class WhisperEngine: @unchecked Sendable {
     struct Output {
         var segments: [TranscriptionSegment]
         var language: String?
+        /// Time spent running the model.
+        var computeSeconds: Double = 0
+        /// Time spent waiting for another pipeline's inference to finish.
+        var waitSeconds: Double = 0
     }
 
     /// - Parameter language: Whisper language code; if `nil`, the language is auto-detected.
@@ -107,9 +116,12 @@ final class WhisperEngine: @unchecked Sendable {
             logProbThreshold: -1.0,
             noSpeechThreshold: 0.6
         )
+        statsLock.withLock { _activeTranscriptions += 1 }
+        defer { statsLock.withLock { _activeTranscriptions -= 1 } }
+        let clock = ContinuousClock()
+        let requested = clock.now
         // One inference at a time: a second pipeline waits here for the current call to finish.
         try await gate.acquire()
-        let clock = ContinuousClock()
         let began = clock.now
         let results: [TranscriptionResult]
         do {
@@ -127,7 +139,9 @@ final class WhisperEngine: @unchecked Sendable {
         }
         return Output(
             segments: results.flatMap(\.segments),
-            language: results.first?.language
+            language: results.first?.language,
+            computeSeconds: elapsed.seconds,
+            waitSeconds: requested.duration(to: began).seconds
         )
     }
 }

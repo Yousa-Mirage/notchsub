@@ -6,6 +6,7 @@ import WhisperKit
 ///
 /// Strategy:
 /// - Audio accumulated since the last confirmed point is transcribed from the start on every round.
+/// - A round runs once enough new audio has arrived; how much adapts to the engine's load (see `WhisperCadence`).
 /// - If there are multiple segments, all but the last are confirmed and their audio is dropped from the buffer.
 /// - If there is ≥0.6 s of trailing silence, or the window exceeds 20 s, everything is confirmed.
 final class WhisperStreamingEngine: TranscriptionEngine, @unchecked Sendable {
@@ -19,7 +20,9 @@ final class WhisperStreamingEngine: TranscriptionEngine, @unchecked Sendable {
     private let sampleRate = SystemAudioCapture.targetSampleRate
 
     private let minAudioSeconds = 0.6
-    private let minNewAudioSeconds = 0.35
+    private let cadence = WhisperCadence()
+    /// While waiting for the cadence, how often to look whether a pending sentence has ended.
+    private let recheckSeconds = 0.1
     private let finalizeSilenceSeconds = 0.6
     private let maxWindowSeconds = 20.0
 
@@ -31,6 +34,9 @@ final class WhisperStreamingEngine: TranscriptionEngine, @unchecked Sendable {
     func run(language: String?, events: Events) async {
         var lastTotal = 0
         var pending: TranscriptSegment?
+        // Load seen by the previous round, which sets how much new audio the next one waits for.
+        var lastComputeSeconds = 0.0
+        var lastWaitSeconds = 0.0
 
         func flushPartial() {
             if let segment = pending {
@@ -40,13 +46,40 @@ final class WhisperStreamingEngine: TranscriptionEngine, @unchecked Sendable {
             }
         }
 
+        /// Sleeps until `seconds` more audio than `total` has arrived.
+        func waitForAudio(after total: Int, seconds: Double) async {
+            await buffer.waitUntilTotal(reaches: total + max(1, Int((seconds * sampleRate).rounded(.up))))
+        }
+
         while !Task.isCancelled {
             let (audio, total) = buffer.snapshot()
-            let newSeconds = Double(total - lastTotal) / sampleRate
+            let newCount = total - lastTotal
+            let newSeconds = Double(newCount) / sampleRate
             let duration = Double(audio.count) / sampleRate
 
-            guard duration >= minAudioSeconds, newSeconds >= minNewAudioSeconds else {
-                try? await Task.sleep(for: .milliseconds(80))
+            // Too little audio for any round: sleep until there is enough.
+            let missing = max(minAudioSeconds - duration, cadence.minimumSeconds - newSeconds)
+            if missing > 0 {
+                await waitForAudio(after: total, seconds: missing)
+                continue
+            }
+            let required = cadence.requiredNewAudio(
+                lastInferenceSeconds: lastComputeSeconds,
+                contended: lastWaitSeconds > 0.05 || engine.activeTranscriptions > 0
+            )
+            // Voice and silence only matter while a sentence is open; skip the energy scans otherwise.
+            let decision = cadence.decide(WhisperCadence.Input(
+                newSeconds: newSeconds,
+                requiredSeconds: required,
+                newAudioHasVoice: pending != nil && newSeconds >= required
+                    && EnergyVAD.hasVoice(Array(audio.suffix(newCount))),
+                trailingSilence: pending != nil ? EnergyVAD.trailingSilence(audio) : 0,
+                hasPending: pending != nil,
+                finalizeSilence: finalizeSilenceSeconds
+            ))
+            guard decision == .transcribe else {
+                let remaining = required - newSeconds
+                await waitForAudio(after: total, seconds: remaining > 0 ? min(remaining, recheckSeconds) : recheckSeconds)
                 continue
             }
             lastTotal = total
@@ -79,6 +112,8 @@ final class WhisperStreamingEngine: TranscriptionEngine, @unchecked Sendable {
                 continue
             }
             if Task.isCancelled { break }
+            lastComputeSeconds = output.computeSeconds
+            lastWaitSeconds = output.waitSeconds
 
             let segments = output.segments.compactMap(Self.clean)
             let detected = output.language ?? language
