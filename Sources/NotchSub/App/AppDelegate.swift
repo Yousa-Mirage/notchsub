@@ -5,7 +5,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var services = AppServices()
     private var notch: NotchWindowController!
-    private var settingsWindow: HostedWindowController!
+    private var settingsWindow: SettingsWindowController!
     private var historyWindow: HostedWindowController!
     private var llmServicesWindow: HostedWindowController!
     private var glossaryWindow: HostedWindowController!
@@ -45,19 +45,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             services.database.map { GlossaryView(database: $0) { translation.reconfigure() } }
         }
 
-        settingsWindow = HostedWindowController(title: String(localized: "NotchSub Settings"), styleMask: [.titled, .closable]) { [weak self] in
-            SettingsView(
-                settings: settings,
-                store: store,
-                translator: services.translator,
-                catalog: services.catalog,
-                models: services.models,
-                speechAssets: services.speechAssets,
-                actions: SettingsActions(
-                    openLLMServices: { self?.llmServicesWindow.show() },
-                    openGlossary: { self?.glossaryWindow.show() }
-                )
+        let settingsContext = SettingsContext(
+            settings: settings,
+            store: store,
+            translator: services.translator,
+            catalog: services.catalog,
+            models: services.models,
+            speechAssets: services.speechAssets,
+            hasDatabase: services.database != nil,
+            actions: SettingsActions(
+                openLLMServices: { [weak self] in self?.llmServicesWindow.show() },
+                openGlossary: { [weak self] in self?.glossaryWindow.show() },
+                openWelcome: { [weak self] in self?.showWelcome(at: .languages) },
+                openMeetingRecords: { [weak self] in self?.historyWindow.show() },
+                backUpMeetingRecords: { [weak self] in self?.backUpMeetingRecords() }
             )
+        )
+        settingsWindow = SettingsWindowController { tab in
+            AnyView(SettingsView(tab: tab, context: settingsContext))
         }
 
         historyWindow = HostedWindowController(
@@ -249,6 +254,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openWelcome() {
         showWelcome(at: .languages)
+    }
+
+    private func backUpMeetingRecords() {
+        guard let database = services.database else { return }
+        do {
+            try MeetingHistoryModel.backUp(database)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
     }
 
     /// Performs the action of a notice in the notch.

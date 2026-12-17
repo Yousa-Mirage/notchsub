@@ -1,11 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// Model management page: downloaded models, downloadable models, download endpoint, import, and cleanup. Opened as a sheet in the Settings window.
+/// Whisper model management: downloaded and downloadable models, import, and cleanup. Opened as a sheet from
+/// Settings → Speech Recognition (where the download source is set, under Advanced).
 struct ModelsSettingsView: View {
     @Bindable var settings: AppSettings
     let manager: ModelManager
-    let speechAssets: SpeechAssetManager
 
     @Environment(\.dismiss) private var dismiss
     @State private var pendingDelete: InstalledModel?
@@ -18,8 +18,6 @@ struct ModelsSettingsView: View {
                 overviewSection
                 installedSection
                 availableSection
-                endpointSection
-                SpeechAssetSection(settings: settings, manager: speechAssets)
             }
             .formStyle(.grouped)
 
@@ -31,7 +29,7 @@ struct ModelsSettingsView: View {
             }
             .padding(12)
         }
-        .frame(width: 640, height: 620)
+        .frame(width: 600, height: 540)
         .task {
             manager.refresh()
             manager.refreshCatalog()
@@ -118,28 +116,6 @@ struct ModelsSettingsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-        }
-    }
-
-    private var endpointSection: some View {
-        Section {
-            TextField("Address", text: $settings.modelEndpoint, prompt: Text(verbatim: ModelHub.defaultEndpoint))
-                .onSubmit { manager.refreshCatalog() }
-            HStack {
-                Button("Hugging Face") { setEndpoint("") }
-                Button { setEndpoint(ModelHub.mirrorEndpoint) } label: { Text(verbatim: "hf-mirror.com") }
-            }
-            if ModelHub.normalizedEndpoint(settings.modelEndpoint) == nil {
-                Text("This address is not valid. The official Hugging Face address will be used.")
-                    .font(.callout)
-                    .foregroundStyle(.orange)
-            }
-        } header: {
-            Text("Download Source")
-        } footer: {
-            Text("If huggingface.co is slow or blocked, use a mirror such as https://hf-mirror.com. Leave empty for the official address.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
         }
     }
 
@@ -263,11 +239,6 @@ struct ModelsSettingsView: View {
         } catch {
             alertMessage = error.localizedDescription
         }
-    }
-
-    private func setEndpoint(_ value: String) {
-        settings.modelEndpoint = value
-        manager.refreshCatalog()
     }
 
     private func importFolder() {

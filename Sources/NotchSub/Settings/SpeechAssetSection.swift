@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Apple Speech" section of the Manage Models sheet: the speech asset for the current spoken language
+/// "Apple Speech" section of Settings → Speech Recognition: the speech asset for the current spoken language
 /// (status, download, release) and the other languages NotchSub has reserved.
 struct SpeechAssetSection: View {
     let settings: AppSettings
@@ -45,7 +45,7 @@ struct SpeechAssetSection: View {
     @ViewBuilder
     private var currentRow: some View {
         if settings.source == .auto {
-            Text(TranscriptionFallback.automaticLanguage.message)
+            Text("Apple Speech needs a specific spoken language (General tab).")
                 .foregroundStyle(.secondary)
         } else if manager.languageCode != settings.source.recognitionCode || (manager.locale != nil && manager.status == nil) {
             HStack {
@@ -65,7 +65,7 @@ struct SpeechAssetSection: View {
             }
             .padding(.vertical, 2)
         } else {
-            Text(TranscriptionFallback.unsupportedLanguage(settings.source.code).message)
+            Text("Apple Speech doesn’t support \(settings.source.name).")
                 .foregroundStyle(.secondary)
         }
     }

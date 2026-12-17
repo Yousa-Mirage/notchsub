@@ -239,13 +239,19 @@ final class MeetingHistoryModel {
     }
 
     func backupDatabase() {
+        perform { try Self.backUp(database) }
+    }
+
+    /// Asks where to save a copy of every meeting record (the whole database) and writes it there. Also used by
+    /// Settings → Meetings.
+    static func backUp(_ database: AppDatabase) throws {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "sqlite") ?? .data]
         panel.nameFieldStringValue = "NotchSub \(TimeFormat.posix(Date(), format: "yyyy-MM-dd")).sqlite"
         panel.canCreateDirectories = true
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        perform { try self.database.backup(to: url) }
+        try database.backup(to: url)
     }
 
     private func perform(_ action: () throws -> Void) {
