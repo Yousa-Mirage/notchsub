@@ -164,6 +164,7 @@ private struct SummaryItemRow: View {
                         .foregroundStyle(Color.accentColor)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: TimeFormat.clock(startMs, withHours: false)))
                 .help(item.approximate
                     ? String(localized: "Show the part of the meeting this came from and play from there")
                     : String(localized: "Show the sentence this came from and play from there"))

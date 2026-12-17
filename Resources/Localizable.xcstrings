@@ -49,6 +49,22 @@
         }
       }
     },
+    "%@ → %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ → %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ → %2$@"
+          }
+        }
+      }
+    },
     "%@ is having problems — using Apple Translation" : {
       "localizations" : {
         "zh-Hans" : {
@@ -917,6 +933,22 @@
         }
       }
     },
+    "Apple Translation can’t translate this language pair" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 翻译无法翻译这对语言"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 翻譯無法翻譯這組語言"
+          }
+        }
+      }
+    },
     "Apple Translation runs on this Mac. It needs the languages downloaded (General tab)." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1157,6 +1189,22 @@
         }
       }
     },
+    "Change Languages…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改语言…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改語言…"
+          }
+        }
+      }
+    },
     "Check Again" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1281,6 +1329,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清理未使用的模型…"
+          }
+        }
+      }
+    },
+    "Clear Search" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除搜索"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除搜尋"
           }
         }
       }
@@ -2407,6 +2471,22 @@
         }
       }
     },
+    "Hidden from subtitles: probably misheard, uncertain or an echo" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未显示在字幕中：可能听错、把握不大或是回声"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未顯示在字幕中：可能聽錯、把握不大或是回音"
+          }
+        }
+      }
+    },
     "Hide" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2435,6 +2515,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隱藏（字幕繼續執行）"
+          }
+        }
+      }
+    },
+    "Hide subtitles" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏字幕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱藏字幕"
           }
         }
       }
@@ -4543,6 +4639,22 @@
         }
       }
     },
+    "Remove Term" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除术语"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除術語"
+          }
+        }
+      }
+    },
     "Requests" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6027,22 +6139,6 @@
         }
       }
     },
-    "This language pair can’t be translated on-device" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该语言组合无法在设备上翻译"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此語言組合無法在裝置上翻譯"
-          }
-        }
-      }
-    },
     "this Mac" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6391,6 +6487,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用"
+          }
+        }
+      }
+    },
+    "Use an AI Service…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用 AI 服务…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用 AI 服務…"
           }
         }
       }

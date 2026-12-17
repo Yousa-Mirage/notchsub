@@ -14,6 +14,7 @@ struct LLMServicesView: View {
                         Image(systemName: profile.isLocal ? "cpu" : "cloud")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
+                            .accessibilityLabel(profile.isLocal ? Text("Local") : Text("Network"))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(profile.name).lineLimit(1)
                             Text(profile.kind == .appleOnDevice ? String(localized: "On this Mac") : profile.model.isEmpty ? profile.hostDescription : profile.model)
@@ -36,6 +37,7 @@ struct LLMServicesView: View {
                     .menuStyle(.borderlessButton)
                     .fixedSize()
                     .help("Add a service")
+                    .accessibilityLabel(Text("Add a service"))
                     Spacer()
                 }
                 .padding(8)
@@ -135,6 +137,7 @@ private struct LLMProfileEditor: View {
                         .buttonStyle(.borderless)
                         .disabled(isFetchingModels)
                         .help("Lists the models this service reports")
+                        .accessibilityLabel(Text("Lists the models this service reports"))
                     }
                     if let modelsError {
                         Text("Could not list models: \(modelsError)").font(.caption).foregroundStyle(.secondary)

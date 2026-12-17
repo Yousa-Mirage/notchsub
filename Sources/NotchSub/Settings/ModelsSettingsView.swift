@@ -212,6 +212,7 @@ struct ModelsSettingsView: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Show in Finder")
+                .accessibilityLabel(Text("Show in Finder"))
                 Button {
                     pendingDelete = model
                 } label: {
@@ -219,6 +220,7 @@ struct ModelsSettingsView: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(!manager.canDelete(variant))
+                .accessibilityLabel(Text("Delete"))
                 .help(manager.canDelete(variant) ? String(localized: "Delete") : String(localized: "This model is in use. Switch to another model before deleting it."))
             }
         }

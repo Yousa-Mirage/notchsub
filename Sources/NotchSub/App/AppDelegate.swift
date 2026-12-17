@@ -95,10 +95,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 store: store,
                 settings: settings,
                 translator: services.translator,
+                aiAvailable: services.catalog != nil,
                 actions: NotchActions(
                     togglePause: { listening.togglePause() },
                     endMeeting: { [weak self] in self?.endMeeting() },
-                    openSettings: { [weak self] in self?.settingsWindow.show() },
+                    openSettings: { [weak self] tab in self?.settingsWindow.show(tab) },
                     hide: { [weak self] in self?.notch.collapse() },
                     clear: { store.clearAll() },
                     perform: { [weak self] action in self?.perform(action) }

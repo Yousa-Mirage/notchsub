@@ -32,7 +32,8 @@ struct NotchActions {
     var togglePause: () -> Void
     /// End the meeting and save it to Meeting Records.
     var endMeeting: () -> Void
-    var openSettings: () -> Void
+    /// Opens Settings, at a tab or (`nil`) the one shown last.
+    var openSettings: (SettingsTab?) -> Void
     /// Hide the pane; listening goes on.
     var hide: () -> Void
     /// Clear the lines on screen (the meeting record is kept).
@@ -46,6 +47,8 @@ struct NotchRootView: View {
     let store: SubtitleStore
     let settings: AppSettings
     let translator: AppleTranslator
+    /// AI services can be set up (the meeting records database opened).
+    var aiAvailable = true
     let actions: NotchActions
 
     var body: some View {
@@ -65,7 +68,7 @@ struct NotchRootView: View {
             }
 
             if state.isExpanded {
-                ExpandedContent(store: store, settings: settings, translator: translator, actions: actions)
+                ExpandedContent(store: store, settings: settings, translator: translator, aiAvailable: aiAvailable, actions: actions)
                     .padding(.top, state.geometry.notchSize.height + 4)
                     .padding(.horizontal, state.earRadius + 18)
                     .padding(.bottom, 14)
@@ -77,6 +80,10 @@ struct NotchRootView: View {
                     .frame(width: state.geometry.notchSize.width, height: state.geometry.notchSize.height)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: actions.hide)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text("Hide subtitles"))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { actions.hide() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -93,12 +100,22 @@ private struct ExpandedContent: View {
     let store: SubtitleStore
     let settings: AppSettings
     let translator: AppleTranslator
+    let aiAvailable: Bool
     let actions: NotchActions
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             HeaderBar(store: store, settings: settings, actions: actions)
-            SubtitleBody(store: store, settings: settings, translator: translator, openSettings: actions.openSettings)
+            if let notice = store.primaryNotice {
+                NoticeBanner(message: notice.message, action: notice.action, perform: actions.perform)
+            } else if store.phase == .listening, let reason = store.llmTranslation.pauseDescription {
+                // Not a problem to act on: Apple Translation stands in until the AI service answers again.
+                NoticeBanner(message: reason, action: nil, perform: actions.perform)
+            }
+            SubtitleBody(
+                store: store, settings: settings, translator: translator, aiAvailable: aiAvailable,
+                openSettings: actions.openSettings
+            )
         }
     }
 }
@@ -116,13 +133,12 @@ private struct HeaderBar: View {
                 .fill(statusColor)
                 .frame(width: 7, height: 7)
                 .shadow(color: statusColor.opacity(0.8), radius: store.isCapturing ? 4 : 0)
+                .accessibilityHidden(true)
             Text(statusText)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
-            if let action = store.primaryNotice?.action {
-                NoticeActionButton(action: action, perform: actions.perform)
-            }
+                .help(statusText)
             if store.isCapturing {
                 LevelMeter(level: store.level)
             }
@@ -136,15 +152,20 @@ private struct HeaderBar: View {
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(.orange)
                             .help(reason)
+                            .accessibilityLabel(Text(reason))
                     } else {
+                        let description = profile.isLocal
+                            ? String(localized: "Translating with \(profile.name) on \(profile.hostDescription)")
+                            : String(localized: "Translating with \(profile.name) — sentences are sent to \(profile.hostDescription)")
                         Image(systemName: profile.isLocal ? "cpu" : "cloud.fill")
                             .font(.system(size: 9, weight: .semibold))
-                            .help(profile.isLocal
-                                ? String(localized: "Translating with \(profile.name) on \(profile.hostDescription)")
-                                : String(localized: "Translating with \(profile.name) — sentences are sent to \(profile.hostDescription)"))
+                            .help(description)
+                            .accessibilityLabel(Text(description))
                     }
                 }
                 Text(verbatim: "\(settings.source.short) → \(settings.target.short)")
+                    .help(languagesDescription)
+                    .accessibilityLabel(Text(languagesDescription))
             }
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.6))
@@ -170,8 +191,13 @@ private struct HeaderBar: View {
         }
     }
 
+    /// "English → Chinese, Simplified".
+    private var languagesDescription: String {
+        String(localized: "\(settings.source.name) → \(settings.target.name)")
+    }
+
+    /// The meeting state. Problems are shown in full below the header (`NoticeBanner`).
     private var statusText: String {
-        if let notice = store.primaryNotice { return notice.message }
         switch store.phase {
         case .idle:
             return String(localized: "Not listening")
@@ -185,14 +211,42 @@ private struct HeaderBar: View {
             case .idle, .ready: break
             }
             guard store.isCapturing else { return String(localized: "Starting…") }
-            if let reason = store.llmTranslation.pauseDescription { return reason }
             if case .resumed = store.llmTranslation { return String(localized: "Live — AI translation resumed") }
             return String(localized: "Live")
         }
     }
 }
 
-/// The action of the notice shown in the header, e.g. "Open System Settings".
+/// A problem, in full (up to three lines, the whole text in the tooltip), with what the user can do about it.
+private struct NoticeBanner: View {
+    let message: String
+    let action: NoticeAction?
+    let perform: (NoticeAction) -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 10))
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.system(size: 11.5, weight: .medium))
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(message)
+            if let action {
+                NoticeActionButton(action: action, perform: perform)
+            }
+        }
+        .foregroundStyle(Color.orange)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.12)))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The action of the notice, e.g. "Open System Settings".
 private struct NoticeActionButton: View {
     let action: NoticeAction
     let perform: (NoticeAction) -> Void
@@ -231,7 +285,7 @@ private struct MeetingButtons: View {
                 IconButton(symbol: "stop.fill", help: String(localized: "End the meeting and save it to Meeting Records"), action: actions.endMeeting)
             }
             IconButton(symbol: "trash", help: String(localized: "Clear the lines on screen (the meeting record is kept)"), action: actions.clear)
-            IconButton(symbol: "gearshape.fill", help: String(localized: "Settings"), action: actions.openSettings)
+            IconButton(symbol: "gearshape.fill", help: String(localized: "Settings"), action: { actions.openSettings(nil) })
             IconButton(
                 symbol: "chevron.up",
                 help: phase == .listening ? String(localized: "Hide (subtitles keep running)") : String(localized: "Hide"),
@@ -258,6 +312,7 @@ private struct IconButton: View {
         }
         .buttonStyle(.plain)
         .help(help)
+        .accessibilityLabel(Text(help))
         .onHover { hovering = $0 }
     }
 }
@@ -275,6 +330,7 @@ private struct LevelMeter: View {
             }
         }
         .animation(.linear(duration: 0.08), value: lit)
+        .accessibilityHidden(true)
     }
 }
 
@@ -284,7 +340,8 @@ private struct SubtitleBody: View {
     let store: SubtitleStore
     let settings: AppSettings
     let translator: AppleTranslator
-    let openSettings: () -> Void
+    let aiAvailable: Bool
+    let openSettings: (SettingsTab?) -> Void
 
     /// The other side's lines, plus the user's own ("me") lines when "Also show my speech" is on.
     private var lines: [SubtitleLine] {
@@ -302,7 +359,7 @@ private struct SubtitleBody: View {
                 if isEmpty {
                     EmptyState(
                         isCapturing: store.isCapturing,
-                        notice: notice,
+                        hint: hint,
                         openSettings: openSettings
                     )
                 } else {
@@ -318,8 +375,8 @@ private struct SubtitleBody: View {
     private var subtitles: some View {
         let visible = Array(lines.suffix(store.partialOriginal.isEmpty ? 3 : 2))
         return VStack(spacing: 10) {
-            if let notice {
-                NoticePill(text: notice, action: openSettings)
+            if let hint {
+                NoticePill(hint: hint) { openSettings(hint.tab) }
             }
             Spacer(minLength: 0)
             ForEach(Array(visible.enumerated()), id: \.element.id) { index, line in
@@ -349,19 +406,18 @@ private struct SubtitleBody: View {
         .animation(.easeOut(duration: 0.18), value: store.lines)
     }
 
-    private var notice: String? {
-        switch translator.packStatus {
-        case .notInstalled: String(localized: "\(settings.target.name) isn’t downloaded for offline translation")
-        case .unsupported: String(localized: "This language pair can’t be translated on-device")
-        default: nil
-        }
+    private var hint: TranslationHint? {
+        TranslationHint.make(
+            packStatus: translator.packStatus, usesAI: store.llmTranslation.profile != nil,
+            aiAvailable: aiAvailable, targetName: settings.target.name
+        )
     }
 }
 
 private struct EmptyState: View {
     let isCapturing: Bool
-    let notice: String?
-    let openSettings: () -> Void
+    let hint: TranslationHint?
+    let openSettings: (SettingsTab?) -> Void
 
     var body: some View {
         VStack(spacing: 10) {
@@ -369,11 +425,12 @@ private struct EmptyState: View {
                 .font(.system(size: 22, weight: .medium))
                 .foregroundStyle(.white.opacity(0.3))
                 .symbolEffect(.variableColor.iterative, isActive: isCapturing)
+                .accessibilityHidden(true)
             Text(isCapturing ? String(localized: "Waiting for speech on your Mac…") : String(localized: "Subtitles will appear here"))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(.white.opacity(0.4))
-            if let notice {
-                NoticePill(text: notice, action: openSettings)
+            if let hint {
+                NoticePill(hint: hint) { openSettings(hint.tab) }
                     .padding(.top, 4)
             }
         }
@@ -381,8 +438,9 @@ private struct EmptyState: View {
     }
 }
 
+/// The translation hint and its button (the whole pill is the button).
 private struct NoticePill: View {
-    let text: String
+    let hint: TranslationHint
     let action: () -> Void
     @State private var hovering = false
 
@@ -391,18 +449,24 @@ private struct NoticePill: View {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 10))
-                Text(text)
-                Text("Download in Settings")
+                    .accessibilityHidden(true)
+                Text(hint.message)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(hint.actionTitle)
                     .fontWeight(.semibold)
+                    .fixedSize()
             }
+            .multilineTextAlignment(.leading)
             .font(.system(size: 11.5))
             .foregroundStyle(Color.orange)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
-            .background(Capsule().fill(Color.orange.opacity(hovering ? 0.22 : 0.14)))
-            .contentShape(Capsule())
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(hovering ? 0.22 : 0.14)))
+            .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
+        .help(hint.message)
         .onHover { hovering = $0 }
     }
 }
@@ -414,6 +478,7 @@ private struct SpeakerEchoHint: View {
             .font(.system(size: 11))
             .foregroundStyle(Color.orange.opacity(0.85))
             .lineLimit(1)
+            .help(String(localized: "Speakers in use: wear headphones so your mic doesn’t pick up the others"))
             .padding(.horizontal, 10)
             .padding(.vertical, 3)
             .background(Capsule().fill(Color.orange.opacity(0.12)))

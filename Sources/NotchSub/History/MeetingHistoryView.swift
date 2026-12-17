@@ -40,6 +40,8 @@ struct MeetingHistoryView: View {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .help("Clear Search")
+                    .accessibilityLabel(Text("Clear Search"))
                 }
             }
             .padding(7)
@@ -77,6 +79,7 @@ private struct SessionRow: View {
                     .lineLimit(1)
                 if isActive {
                     Image(systemName: "record.circle").foregroundStyle(.red).help("Recording")
+                        .accessibilityLabel(Text("Recording"))
                 }
             }
             if let line = summary.firstLine {
@@ -232,6 +235,8 @@ private struct LineRow: View {
             .buttonStyle(.plain)
             .disabled(!canPlay)
             .help(canPlay ? String(localized: "Play from here") : "")
+            .accessibilityLabel(Text(TimeFormat.clock(line.segment.startMs, withHours: false)))
+            .accessibilityHint(canPlay ? Text("Play from here") : Text(verbatim: ""))
             .frame(width: 52, alignment: .trailing)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -241,6 +246,8 @@ private struct LineRow: View {
                     }
                     if !line.segment.flags.isEmpty {
                         Image(systemName: "flag.fill").font(.caption).foregroundStyle(.orange)
+                            .help("Hidden from subtitles: probably misheard, uncertain or an echo")
+                            .accessibilityLabel(Text("Hidden from subtitles: probably misheard, uncertain or an echo"))
                     }
                     Text(line.segment.original)
                         .foregroundStyle(line.segment.flags.isEmpty ? .primary : .secondary)

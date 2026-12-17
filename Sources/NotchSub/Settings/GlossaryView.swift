@@ -42,6 +42,8 @@ struct GlossaryView: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.borderless)
+                        .help("Remove Term")
+                        .accessibilityLabel(Text("Remove Term"))
                         .frame(width: 20)
                     }
                     .textFieldStyle(.roundedBorder)
