@@ -23,7 +23,8 @@ final class SystemAudioCapture: @unchecked Sendable {
 
     /// Called on the audio processing queue.
     var onSamples: (([Float]) -> Void)?
-    /// RMS level (0...1), called on the audio processing queue.
+    /// RMS level (0...1), called on the audio processing queue for every callback (~100 per second).
+    /// For the UI, prefer `levelUpdates(maxRate:quantize:)`.
     var onLevel: ((Float) -> Void)?
     /// Called when the default output device changes (e.g. headphones plugged in).
     var onDefaultOutputChanged: (() -> Void)?
@@ -34,6 +35,9 @@ final class SystemAudioCapture: @unchecked Sendable {
     private var procID: AudioDeviceIOProcID?
     /// Installed while capturing (see `start()`), so a stopped capture gets no device notifications.
     private var outputListener: AudioObjectPropertyListenerBlock?
+    private let levelLock = NSLock()
+    /// The subscriber of `levelUpdates`, if any.
+    private var levelFeed: (coalescer: LevelCoalescer, continuation: AsyncStream<Float>.Continuation)?
 
     private(set) var isRunning = false
 
@@ -41,6 +45,39 @@ final class SystemAudioCapture: @unchecked Sendable {
 
     deinit {
         stop()
+        levelLock.withLock { levelFeed?.continuation.finish() }
+    }
+
+    /// The capture level for display, coalesced: at most `maxRate` values per second, only when the (quantized) value
+    /// changed, and 0 when the capture stops. Unlike `onLevel`, a consumer can hop to the main actor once per value
+    /// instead of once per callback:
+    ///
+    ///     Task { @MainActor in
+    ///         for await level in capture.levelUpdates() { store.level = level }
+    ///     }
+    ///
+    /// There is one subscriber at a time: calling this again finishes the previous stream. `onLevel` keeps working.
+    func levelUpdates(
+        maxRate: Double = 20,
+        quantize: @escaping @Sendable (Float) -> Float = { $0 }
+    ) -> AsyncStream<Float> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Float.self, bufferingPolicy: .bufferingNewest(1))
+        let coalescer = LevelCoalescer(minimumInterval: 1 / maxRate, quantize: quantize)
+        let previous = levelLock.withLock { () -> AsyncStream<Float>.Continuation? in
+            defer { levelFeed = (coalescer, continuation) }
+            return levelFeed?.continuation
+        }
+        previous?.finish()
+        return stream
+    }
+
+    /// Called on the audio queue for every callback.
+    private func publishLevel(_ level: Float) {
+        onLevel?(level)
+        let now = ProcessInfo.processInfo.systemUptime
+        levelLock.withLock {
+            if let value = levelFeed?.coalescer.offer(level, at: now) { levelFeed?.continuation.yield(value) }
+        }
     }
 
     // MARK: - Start / stop
@@ -73,6 +110,9 @@ final class SystemAudioCapture: @unchecked Sendable {
         aggregateID = kAudioObjectUnknown
         tapID = kAudioObjectUnknown
         isRunning = false
+        levelLock.withLock {
+            if let value = levelFeed?.coalescer.silence() { levelFeed?.continuation.yield(value) }
+        }
     }
 
     private func createTapAndAggregate() throws {
@@ -125,7 +165,7 @@ final class SystemAudioCapture: @unchecked Sendable {
         try check(
             AudioDeviceCreateIOProcIDWithBlock(&procID, aggregate, queue) { [weak self] _, inInputData, _, _, _ in
                 guard let self else { return }
-                processor.process(inInputData, level: { self.onLevel?($0) }, samples: { self.onSamples?($0) })
+                processor.process(inInputData, level: { self.publishLevel($0) }, samples: { self.onSamples?($0) })
             },
             String(localized: "Could not create the audio handler")
         )
