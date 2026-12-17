@@ -29,6 +29,9 @@ final class ListeningController {
         engines.makeMicrophoneEngine(buffer: buffer)
     }
 
+    /// Reactions to settings changes.
+    private var settingsObservers: [AnyObject] = []
+
     /// Id of the session being recorded (it cannot be deleted from the meeting-notes window).
     nonisolated var activeSessionId: UUID? { recorder?.currentSession?.id }
 
@@ -63,14 +66,31 @@ final class ListeningController {
     func bootstrap() {
         translation.start()
         Task { await translator.loadTargetLanguages() }
-        loadModel()
+        engines.reload()
+        observeSettings()
     }
 
-    // MARK: - Model
-
-    /// Prepares the transcription engine for the current settings (engine, spoken language, Whisper model).
-    func loadModel() {
+    /// Temporary hook for the Manage Models sheet.
+    func reloadEngine() {
         engines.reload()
+    }
+
+    // MARK: - Settings changes
+
+    private func observeSettings() {
+        let settings = settings
+        settingsObservers = [
+            // The spoken language can change the engine (Apple Speech locale, or the Whisper fallback), and is part
+            // of the translation (Apple's language pair, the LLM prompt).
+            ChangeObserver({ [settings.sourceLanguage, settings.transcriptionEngine.rawValue, settings.modelVariant] }) { [weak self] _ in
+                self?.engines.reload()
+                self?.translation.reconfigure()
+            },
+            // The target language and the translation engine concern only the translation.
+            ChangeObserver({ [settings.targetLanguage, settings.translationEngine.storageValue] }) { [weak self] _ in
+                self?.translation.reconfigure()
+            },
+        ]
     }
 
     // MARK: - Listening
@@ -101,19 +121,6 @@ final class ListeningController {
             return
         }
         subtitles.start(transcriber, language: settings.source.recognitionCode)
-    }
-
-    // MARK: - Settings changes
-
-    func languagesChanged() {
-        translation.reconfigure()
-        // The spoken language can change the engine (Apple Speech locale, or the Whisper fallback).
-        loadModel()
-    }
-
-    /// The translation engine or the LLM service configuration changed.
-    func translationEngineChanged() {
-        translation.reconfigure()
     }
 
     // MARK: - Meeting summaries

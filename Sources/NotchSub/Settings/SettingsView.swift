@@ -2,13 +2,12 @@ import AppKit
 import SwiftUI
 import Translation
 
-/// What the settings window asks the app to do.
+/// What the settings window asks the app to do. Setting changes need no action: the app observes the settings.
 struct SettingsActions {
-    var languagesChanged: () -> Void
-    var translationEngineChanged: () -> Void
-    var modelChanged: () -> Void
     /// Font size, original-text visibility or display mode changed.
     var appearanceChanged: () -> Void
+    /// Temporary: reload the engine after a model download (moves out of the views).
+    var reloadEngine: () -> Void
     var openLLMServices: () -> Void
     var openGlossary: () -> Void
 }
@@ -125,11 +124,6 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: settings.sourceLanguage) { actions.languagesChanged() }
-        .onChange(of: settings.targetLanguage) { actions.languagesChanged() }
-        .onChange(of: settings.translationEngine) { actions.translationEngineChanged() }
-        .onChange(of: settings.modelVariant) { actions.modelChanged() }
-        .onChange(of: settings.transcriptionEngine) { actions.modelChanged() }
         .onChange(of: settings.fontSize) { actions.appearanceChanged() }
         .onChange(of: settings.showOriginal) { actions.appearanceChanged() }
         .onChange(of: settings.displayMode) { actions.appearanceChanged() }
@@ -139,7 +133,7 @@ struct SettingsView: View {
             models.refresh()
         }
         .sheet(isPresented: $showingModels) {
-            ModelsSettingsView(settings: settings, manager: models, store: store, onModelChanged: actions.modelChanged)
+            ModelsSettingsView(settings: settings, manager: models, store: store, onModelChanged: actions.reloadEngine)
         }
         .task { await translator.refreshStatus() }
         .translationTask(downloadConfig) { session in

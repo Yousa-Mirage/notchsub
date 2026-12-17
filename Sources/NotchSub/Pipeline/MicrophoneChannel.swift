@@ -30,6 +30,7 @@ final class MicrophoneChannel {
     private var partialSegment: TranscriptSegment?
     /// Session buffer position, set while the system capture runs.
     private var sessionSeconds: (@Sendable () -> TimeInterval)?
+    private var settingObserver: ChangeObserver<Bool>?
     private(set) var isRunning = false
 
     init(
@@ -85,14 +86,8 @@ final class MicrophoneChannel {
     // MARK: - Running
 
     private func observeSetting() {
-        withObservationTracking {
-            _ = settings.transcribeMicrophone
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.update()
-                self?.observeSetting()
-            }
-        }
+        let settings = settings
+        settingObserver = ChangeObserver({ settings.transcribeMicrophone }) { [weak self] _ in self?.update() }
     }
 
     private func update() {

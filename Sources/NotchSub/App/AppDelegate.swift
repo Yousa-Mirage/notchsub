@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = settings
 
         llmServices = controller.catalog.map { LLMServicesModel(catalog: $0) { settings.target.code } }
-        llmServices?.onChange = { controller.translationEngineChanged() }
+        llmServices?.onChange = { controller.translation.reconfigure() }
         let llmServices = llmServices
         llmServicesWindow = HostedWindowController(
             title: String(localized: "LLM Services"), size: NSSize(width: 820, height: 600), autosaveName: "LLMServices"
@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             title: String(localized: "Glossary"), styleMask: [.titled, .closable, .resizable],
             size: NSSize(width: 680, height: 420), autosaveName: "Glossary"
         ) {
-            controller.database.map { GlossaryView(database: $0) { controller.translationEngineChanged() } }
+            controller.database.map { GlossaryView(database: $0) { controller.translation.reconfigure() } }
         }
 
         settingsWindow = HostedWindowController(title: String(localized: "NotchSub Settings"), styleMask: [.titled, .closable]) { [weak self] in
@@ -42,10 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 translator: controller.translator,
                 catalog: controller.catalog,
                 actions: SettingsActions(
-                    languagesChanged: { controller.languagesChanged() },
-                    translationEngineChanged: { controller.translationEngineChanged() },
-                    modelChanged: { controller.loadModel() },
                     appearanceChanged: { self?.notch.relayout() },
+                    reloadEngine: { controller.reloadEngine() },
                     openLLMServices: { self?.llmServicesWindow.show() },
                     openGlossary: { self?.glossaryWindow.show() }
                 )
