@@ -51,7 +51,6 @@ extension UppercaseUUIDRecord {
 /// One listening run (one meeting).
 struct MeetingSession: Codable, Identifiable, Sendable, Equatable, FetchableRecord, PersistableRecord, UppercaseUUIDRecord {
     static let databaseTableName = "sessions"
-    static let segments = hasMany(SegmentRecord.self)
 
     var id: UUID
     var startedAt: Date
@@ -66,15 +65,11 @@ struct MeetingSession: Codable, Identifiable, Sendable, Equatable, FetchableReco
     /// File name of the audio archive (located in `AppPaths.sessions`; see `audioURL(in:)`).
     var audioPath: String?
     var notes: String?
-
-    var segments: QueryInterfaceRequest<SegmentRecord> { request(for: Self.segments) }
 }
 
 /// One confirmed transcription sentence. Times are in milliseconds, measured from the audio at session start.
 struct SegmentRecord: Codable, Identifiable, Sendable, Equatable, FetchableRecord, PersistableRecord, UppercaseUUIDRecord {
     static let databaseTableName = "segments"
-    static let session = belongsTo(MeetingSession.self)
-    static let translations = hasMany(TranslationRecord.self)
 
     var id: UUID
     var sessionId: UUID
@@ -91,7 +86,6 @@ struct SegmentRecord: Codable, Identifiable, Sendable, Equatable, FetchableRecor
 /// One translation of a sentence. A sentence can hold translations from several engines/models, for comparison.
 struct TranslationRecord: Codable, Sendable, Equatable, FetchableRecord, PersistableRecord, UppercaseUUIDRecord {
     static let databaseTableName = "translations"
-    static let segment = belongsTo(SegmentRecord.self)
 
     var segmentId: UUID
     /// Translation engine, e.g. "apple", "llm:<profile id>".

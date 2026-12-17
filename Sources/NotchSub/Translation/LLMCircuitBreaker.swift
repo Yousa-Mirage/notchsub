@@ -100,8 +100,6 @@ struct LLMCircuitBreaker: Sendable {
         self.policy = policy
     }
 
-    var isPaused: Bool { state != .closed }
-
     // MARK: - Routing
 
     mutating func route(now: ContinuousClock.Instant) -> Route {
