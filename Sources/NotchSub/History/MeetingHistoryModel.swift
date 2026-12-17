@@ -321,6 +321,8 @@ struct TranscriptFingerprint: Equatable, Sendable, FetchableRecord {
     var translations: Int
     var flags: Int
     var textLength: Int
+    /// Sum of the first and last character codes of every text: catches a same-length edit that keeps the timestamp.
+    var checksum: Int
     var latestSentence: String?
     var latestTranslation: String?
 
@@ -329,6 +331,7 @@ struct TranscriptFingerprint: Equatable, Sendable, FetchableRecord {
         translations = row["translations"]
         flags = row["flags"]
         textLength = row["textLength"]
+        checksum = row["checksum"]
         latestSentence = row["latestSentence"]
         latestTranslation = row["latestTranslation"]
     }
@@ -341,6 +344,8 @@ extension AppDatabase {
                 count(translations.segmentId) AS translations,
                 coalesce(sum(segments.flags), 0) AS flags,
                 coalesce(sum(length(segments.original)), 0) + coalesce(sum(length(translations.text)), 0) AS textLength,
+                coalesce(sum(unicode(segments.original) + unicode(substr(segments.original, -1))), 0)
+                    + coalesce(sum(unicode(translations.text) + unicode(substr(translations.text, -1))), 0) AS checksum,
                 max(segments.createdAt) AS latestSentence,
                 max(translations.createdAt) AS latestTranslation
             FROM segments

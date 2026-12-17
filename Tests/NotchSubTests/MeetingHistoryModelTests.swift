@@ -121,6 +121,6 @@ import Testing
         recorder.end()
         await recorder.flush()
 
-        #expect(Set(seen.map { "\($0.map { [$0.rows, $0.translations, $0.flags, $0.textLength] } ?? [])\($0?.latestTranslation ?? "")" }).count == seen.count)
+        #expect(Set(seen.map { "\($0.map { [$0.rows, $0.translations, $0.flags, $0.textLength, $0.checksum] } ?? [])\($0?.latestTranslation ?? "")" }).count == seen.count)
     }
 }
