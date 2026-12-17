@@ -25,6 +25,8 @@ struct MeetingHistoryView: View {
         }
         .frame(minWidth: 720, minHeight: 440)
         .errorAlert($model.errorMessage)
+        // Stop observing the database while the window is closed or hidden.
+        .background(WindowVisibilityReader { [model] visible in model.setVisible(visible) })
     }
 
     private var sidebar: some View {
@@ -104,14 +106,16 @@ private struct TranscriptDetailView: View {
     private var session: MeetingSession { summary.session }
 
     var body: some View {
+        // Looked up once per update rather than per row: it asks the file system whether the audio exists.
+        let audioURL = model.audioURL(for: session)
         VStack(spacing: 0) {
-            header
+            header(hasAudio: audioURL != nil)
             Divider()
             if let service = model.summaries {
                 MeetingSummaryPanel(model: model, service: service, session: session)
                 Divider()
             }
-            transcript
+            transcript(canPlay: audioURL != nil)
         }
         .onAppear { title = session.title ?? "" }
         .confirmationDialog("Delete this meeting?", isPresented: $confirmDelete) {
@@ -122,7 +126,7 @@ private struct TranscriptDetailView: View {
         }
     }
 
-    private var header: some View {
+    private func header(hasAudio: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField(TranscriptExporter.title(of: session), text: $title)
                 .textFieldStyle(.plain)
@@ -130,7 +134,7 @@ private struct TranscriptDetailView: View {
                 .onSubmit { model.rename(session, to: title) }
             Text(metadata).font(.callout).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                if model.audioURL(for: session) != nil {
+                if hasAudio {
                     if model.playingSessionId == session.id {
                         Button { model.stopPlayback() } label: { Label("Stop", systemImage: "stop.fill") }
                     } else {
@@ -173,9 +177,11 @@ private struct TranscriptDetailView: View {
         return parts.joined(separator: " · ")
     }
 
-    private var transcript: some View {
+    private func transcript(canPlay: Bool) -> some View {
         // Label speakers only in meetings where the microphone was transcribed.
         let showSpeakers = TranscriptExporter.hasSpeakers(model.lines)
+        let hits = model.hits?.segmentIds ?? []
+        let focused = model.focus?.segmentId
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -183,8 +189,8 @@ private struct TranscriptDetailView: View {
                         LineRow(
                             line: line,
                             showSpeaker: showSpeakers,
-                            isHit: model.hits?.segmentIds.contains(line.id) ?? false || model.focus?.segmentId == line.id,
-                            canPlay: model.audioURL(for: session) != nil,
+                            isHit: hits.contains(line.id) || focused == line.id,
+                            canPlay: canPlay,
                             play: { model.play(session, fromMs: line.segment.startMs) }
                         )
                         .id(line.id)
