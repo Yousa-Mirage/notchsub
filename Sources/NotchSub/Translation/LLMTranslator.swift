@@ -61,6 +61,7 @@ final class LLMTranslator: @unchecked Sendable {
     private static let cacheLimit = 300
 
     /// Source text and (once finished) translation of submitted sentences, used as context for later sentences.
+    /// `translation` is read and written only under `lock`.
     private final class Entry: @unchecked Sendable {
         let original: String
         var translation: String?
@@ -102,8 +103,11 @@ final class LLMTranslator: @unchecked Sendable {
             // Created under the lock so `abandonAll()` always sees it; the body needs the lock too, so it can't finish first.
             running[id] = Task.detached(priority: .userInitiated) { [self] in
                 let result = await run(job)
-                lock.withLock { _ = running.removeValue(forKey: id) }
-                if case let .success(success) = result { job.entry.translation = success.text }
+                lock.withLock {
+                    _ = running.removeValue(forKey: id)
+                    // Later jobs read this entry as context (under the lock), possibly while this one finishes.
+                    if case let .success(success) = result { job.entry.translation = success.text }
+                }
                 job.completion(result)
                 startNext()
             }
@@ -125,7 +129,8 @@ final class LLMTranslator: @unchecked Sendable {
     }
 
     private func run(_ job: Job) async -> Result<Success, Error> {
-        let context = job.context.map { ($0.original, $0.translation) }
+        // A context entry's translation is written by its own job when it finishes, so read it under the lock.
+        let context = lock.withLock { job.context.map { ($0.original, $0.translation) } }
         let key = Self.cacheKey(text: job.entry.original, context: context, settings: settings)
         if let cached = lock.withLock({ cache[key] }) {
             return .success(Success(text: cached, engineID: settings.engineID, model: settings.model,
