@@ -1,5 +1,14 @@
 import Foundation
 
+/// Preparation state of the transcription engine (model download and load), shown in the notch and in Settings.
+enum EngineState: Equatable {
+    case idle
+    case downloading(Double)
+    case loading
+    case ready
+    case failed(String)
+}
+
 /// A confirmed sentence. `start`/`end` are absolute times (seconds) counted from the creation of this `SampleBuffer`.
 struct TranscriptSegment: Sendable, Equatable {
     var text: String

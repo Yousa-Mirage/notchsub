@@ -2,14 +2,6 @@ import Foundation
 import os
 import WhisperKit
 
-enum EngineState: Equatable {
-    case idle
-    case downloading(Double)
-    case loading
-    case ready
-    case failed(String)
-}
-
 /// WhisperKit wrapper: downloads and loads the model and transcribes audio chunks.
 ///
 /// Several pipelines may share one engine (system audio and the microphone "me" channel). `WhisperKit` is not
