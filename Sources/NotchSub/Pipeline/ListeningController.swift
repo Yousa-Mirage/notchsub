@@ -3,9 +3,9 @@ import Foundation
 import Observation
 import os
 
-/// Manages the audio → text → translation → UI flow.
+/// Starts and stops listening, and wires the parts of the audio → text → translation → UI flow together.
 @MainActor
-final class AppController {
+final class ListeningController {
     let settings: AppSettings
     let store = SubtitleStore()
     let translator = AppleTranslator()
@@ -133,7 +133,7 @@ final class AppController {
 
 // MARK: - System capture
 
-extension AppController: SystemCaptureSessionDelegate {
+extension ListeningController: SystemCaptureSessionDelegate {
     var captureCanStart: Bool { engines.transcriber != nil }
 
     func captureWillStart() {
@@ -174,7 +174,7 @@ extension AppController: SystemCaptureSessionDelegate {
 
 // MARK: - Engines
 
-extension AppController: EngineCoordinatorDelegate {
+extension ListeningController: EngineCoordinatorDelegate {
     func engineWillSwitch() {
         let resume = store.wantsListening
         capture.stop()

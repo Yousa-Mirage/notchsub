@@ -11,7 +11,7 @@ import os
 /// - Abandoning: `abandonAll()` fails queued requests at once and cancels running ones with `Abandoned`, so when the service
 ///   is known to be down the caller can fall back right away instead of waiting for each timeout.
 ///
-/// `submit` must be called on a single thread in sentence order (`AppController` calls it on the main thread); callbacks arrive on arbitrary threads.
+/// `submit` must be called on a single thread in sentence order (`LLMTranslationRouter` calls it on the main actor); callbacks arrive on arbitrary threads.
 final class LLMTranslator: @unchecked Sendable {
     struct Configuration: Sendable {
         /// Engine id, written to `translations.engine`, e.g. `llm:<profile id>`.

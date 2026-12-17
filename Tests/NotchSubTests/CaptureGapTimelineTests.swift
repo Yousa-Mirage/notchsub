@@ -4,7 +4,7 @@ import GRDB
 import Testing
 @testable import NotchSub
 
-/// The capture stops for sleep and starts again on wake (`AppController.suspendCapture` / `resumeCapture`) within
+/// The capture stops for sleep and starts again on wake (`SystemCaptureSession.suspend` / `resume`) within
 /// the same session. Replays that sequence on the real buffers, recorder and microphone clock.
 @Suite struct CaptureGapTimelineTests {
     private let rate = SystemAudioCapture.targetSampleRate

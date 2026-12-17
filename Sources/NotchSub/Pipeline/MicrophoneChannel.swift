@@ -47,7 +47,7 @@ final class MicrophoneChannel {
         observeSetting()
     }
 
-    // MARK: - Lifecycle (driven by AppController)
+    // MARK: - Lifecycle (driven by ListeningController)
 
     /// The system capture started or restarted. `sessionSeconds` returns the system buffer's position (seconds),
     /// the timeline `MeetingRecorder` records on.

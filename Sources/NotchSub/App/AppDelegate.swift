@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings.shared
-    private lazy var controller = AppController(settings: settings)
+    private lazy var controller = ListeningController(settings: settings)
     private var notch: NotchWindowController!
     private var settingsWindow: HostedWindowController!
     private var historyWindow: HostedWindowController!

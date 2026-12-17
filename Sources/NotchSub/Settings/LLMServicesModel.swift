@@ -9,7 +9,7 @@ final class LLMServicesModel {
     var store: LLMProfileStore { catalog.store }
     /// The current target language code, read when a connection test runs (it may change while the window is open).
     @ObservationIgnored let targetCode: @MainActor () -> String
-    /// Called after a profile is added, edited, or deleted (so `AppController` recreates the translator).
+    /// Called after a profile is added, edited, or deleted (so the translation coordinator recreates the LLM translator).
     @ObservationIgnored var onChange: () -> Void = {}
 
     var profiles: [LLMProfile] { catalog.profiles }
