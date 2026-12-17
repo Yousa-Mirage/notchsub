@@ -17,8 +17,8 @@ struct SettingsView: View {
     @Bindable var settings: AppSettings
     let store: SubtitleStore
     let translator: AppleTranslator
-    /// The LLM service list; `nil` when the database can't be opened (only Apple translation is available).
-    var llmServices: LLMServicesModel?
+    /// The LLM profiles; `nil` when the database can't be opened (only Apple translation is available).
+    var catalog: LLMProfileCatalog?
     let actions: SettingsActions
 
     @State private var downloadConfig: TranslationSession.Configuration?
@@ -50,16 +50,16 @@ struct SettingsView: View {
             Section("Translation engine") {
                 Picker("Translate sentences with", selection: $settings.translationEngine) {
                     Text("Apple Translation (on-device)").tag(TranslationEngineChoice.apple)
-                    if let profiles = llmServices?.profiles, !profiles.isEmpty {
+                    if let profiles = catalog?.profiles, !profiles.isEmpty {
                         Divider()
                         ForEach(profiles) { profile in
-                            Text(profile.isLocal ? profile.name : "\(profile.name) ☁︎").tag(TranslationEngineChoice.llm(profile.id))
+                            Text(profile.pickerLabel).tag(TranslationEngineChoice.llm(profile.id))
                         }
                     }
                 }
-                .disabled(llmServices == nil)
-                if let profile = llmServices?.profile(id: settings.translationEngine.profileID) {
-                    PrivacyNote(profile: profile)
+                .disabled(catalog == nil)
+                if let profile = LLMProfileResolver.translationProfile(settings.translationEngine, in: catalog?.profiles ?? []) {
+                    TranslationPrivacyNote(profile: profile)
                     Text("Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
@@ -67,7 +67,7 @@ struct SettingsView: View {
                     Button("LLM Services…") { actions.openLLMServices() }
                     Button("Glossary…") { actions.openGlossary() }
                 }
-                .disabled(llmServices == nil)
+                .disabled(catalog == nil)
             }
 
             Section("Speech recognition (on-device)") {
@@ -97,7 +97,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            SummarySettingsSection(settings: settings, llmServices: llmServices)
+            SummarySettingsSection(settings: settings, catalog: catalog)
 
             MicrophoneSettingsSection(settings: settings)
 

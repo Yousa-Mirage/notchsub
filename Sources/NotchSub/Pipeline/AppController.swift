@@ -13,7 +13,7 @@ final class AppController {
     let database: AppDatabase?
     private let recorder: MeetingRecorder?
     /// LLM service profiles; `nil` if the database cannot be opened (only Apple translation is available).
-    let profileStore: LLMProfileStore?
+    let catalog: LLMProfileCatalog?
     /// LLM translation for the current profile; pauses itself (falling back to Apple Translation) when the service fails.
     private var llmRouter: LLMTranslationRouter?
     /// Subtitle lines currently being translated by the LLM via streaming; removed once done, so late streaming chunks never overwrite the final translation.
@@ -77,7 +77,7 @@ final class AppController {
             recorder = nil
             store.errorMessage = String(localized: "Couldn’t open the meeting records database: \(error.localizedDescription)")
         }
-        profileStore = database.map { LLMProfileStore(database: $0) }
+        catalog = database.map { LLMProfileCatalog(store: LLMProfileStore(database: $0)) }
         recorder?.onError = { [weak store] message in
             Task { @MainActor in store?.errorMessage = message }
         }
@@ -558,13 +558,13 @@ final class AppController {
         llmResumedNoticeTask?.cancel()
         if let llmErrorMessage, store.errorMessage == llmErrorMessage { store.errorMessage = nil }
         llmErrorMessage = nil
-        guard let id = settings.translationEngine.profileID, let profileStore else { return }
+        guard settings.translationEngine != .apple, let catalog else { return }
         do {
-            guard let profile = try profileStore.profile(id: id) else {
+            guard let profile = LLMProfileResolver.translationProfile(settings.translationEngine, in: catalog.profiles) else {
                 settings.translationEngine = .apple
                 return
             }
-            let provider = try profileStore.provider(for: profile)
+            let provider = try catalog.store.provider(for: profile)
             let translator = LLMTranslator(provider: provider, configuration: LLMTranslator.Configuration(
                 engineID: profile.engineID,
                 model: profile.effectiveModel,
@@ -594,7 +594,7 @@ final class AppController {
 
     /// Post-meeting summaries; `nil` when the database can't be opened.
     private(set) lazy var summaries: MeetingSummaryService? = database.flatMap { database in
-        profileStore.map { MeetingSummaryService(database: database, profileStore: $0, settings: settings) }
+        catalog.map { MeetingSummaryService(database: database, catalog: $0, settings: settings) }
     }
 
     /// Hands a session that just ended to the summary service, which decides whether to summarize it automatically

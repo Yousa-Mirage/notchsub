@@ -156,7 +156,7 @@ private struct LLMProfileEditor: View {
                         Text("Local").tag(Bool?.some(true))
                         Text("Network").tag(Bool?.some(false))
                     }
-                    PrivacyNote(profile: draft)
+                    TranslationPrivacyNote(profile: draft)
                 }
             }
 
@@ -293,18 +293,5 @@ private struct TestResultView: View {
             }
         }
         .font(.callout)
-    }
-}
-
-/// Where a profile sends sentences: secondary for local services, orange for network ones.
-struct PrivacyNote: View {
-    let profile: LLMProfile
-
-    var body: some View {
-        Text(profile.isLocal
-            ? String(localized: "Sentences stay on this Mac or your local network (\(profile.hostDescription)).")
-            : String(localized: "Sentences are sent to \(profile.hostDescription) while translating."))
-            .font(.callout)
-            .foregroundStyle(profile.isLocal ? Color.secondary : Color.orange)
     }
 }

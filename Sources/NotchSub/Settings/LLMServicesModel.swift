@@ -1,42 +1,27 @@
 import Foundation
-import GRDB
 import Observation
 
-/// The list of LLM services (shared by the translation-engine picker in Settings and the "LLM Services" window), updated live from the database.
+/// The "LLM Services" window: adds, edits, deletes and tests profiles. The list itself is `LLMProfileCatalog`.
 @MainActor
 @Observable
 final class LLMServicesModel {
-    let store: LLMProfileStore
+    let catalog: LLMProfileCatalog
+    var store: LLMProfileStore { catalog.store }
     /// The current target language code, read when a connection test runs (it may change while the window is open).
     @ObservationIgnored let targetCode: @MainActor () -> String
     /// Called after a profile is added, edited, or deleted (so `AppController` recreates the translator).
     @ObservationIgnored var onChange: () -> Void = {}
 
-    private(set) var profiles: [LLMProfile] = []
+    var profiles: [LLMProfile] { catalog.profiles }
     var errorMessage: String?
 
-    @ObservationIgnored private var observation: Task<Void, Never>?
-
-    init(store: LLMProfileStore, targetCode: @escaping @MainActor () -> String) {
-        self.store = store
+    init(catalog: LLMProfileCatalog, targetCode: @escaping @MainActor () -> String) {
+        self.catalog = catalog
         self.targetCode = targetCode
-        profiles = (try? store.profiles()) ?? []
-        let observation = ValueObservation.tracking { try LLMProfile.order(Column("createdAt")).fetchAll($0) }
-        let writer = store.database.writer
-        self.observation = Task { [weak self] in
-            do {
-                for try await profiles in observation.values(in: writer) {
-                    self?.profiles = profiles
-                }
-            } catch is CancellationError {
-            } catch {
-                self?.errorMessage = error.localizedDescription
-            }
-        }
     }
 
     func profile(id: UUID?) -> LLMProfile? {
-        profiles.first { $0.id == id }
+        catalog.profile(id: id)
     }
 
     @discardableResult
@@ -57,6 +42,7 @@ final class LLMServicesModel {
     func save(_ profile: LLMProfile, apiKey: String?) -> Bool {
         do {
             try store.save(profile, apiKey: apiKey)
+            catalog.refresh()
             onChange()
             return true
         } catch {
@@ -68,6 +54,7 @@ final class LLMServicesModel {
     func delete(_ profile: LLMProfile) {
         do {
             try store.delete(profile)
+            catalog.refresh()
             onChange()
         } catch {
             errorMessage = error.localizedDescription

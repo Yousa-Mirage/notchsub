@@ -29,8 +29,7 @@ final class MeetingSummaryService {
 
     let database: AppDatabase
     let settings: AppSettings
-    /// LLM profiles, kept current from the database.
-    private(set) var profiles: [LLMProfile] = []
+    let catalog: LLMProfileCatalog
     /// Progress of running summaries by session id (absent while a run is waiting or not started).
     private(set) var progress: [UUID: MeetingSummarizer.Progress] = [:]
     /// Sessions with a summary task, including an automatic one still waiting for translations.
@@ -43,45 +42,23 @@ final class MeetingSummaryService {
     @ObservationIgnored var makeProvider: (LLMProfile) throws -> any LLMProvider
     @ObservationIgnored private var tasks: [UUID: (token: Int, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var nextToken = 0
-    @ObservationIgnored private var observation: Task<Void, Never>?
     private let logger = Logger(category: "summary")
 
-    init(database: AppDatabase, profileStore: LLMProfileStore, settings: AppSettings) {
+    init(database: AppDatabase, catalog: LLMProfileCatalog, settings: AppSettings) {
         self.database = database
+        self.catalog = catalog
         self.settings = settings
-        makeProvider = { try profileStore.provider(for: $0) }
+        let store = catalog.store
+        makeProvider = { try store.provider(for: $0) }
         // Runs cut off when the app last quit can be run again.
         try? database.interruptRunningSummaries()
-        profiles = (try? profileStore.profiles()) ?? []
-        let observation = ValueObservation.tracking { try LLMProfile.order(Column("createdAt")).fetchAll($0) }
-        let writer = database.writer
-        self.observation = Task { [weak self] in
-            do {
-                for try await profiles in observation.values(in: writer) {
-                    self?.profiles = profiles
-                }
-            } catch {}
-        }
     }
 
     // MARK: - Availability
 
-    /// The profile chosen in Settings. "Automatic" follows the translation profile when it is an LLM, else the first
-    /// profile; a chosen profile that was deleted also falls back to automatic.
-    nonisolated static func resolveProfile(
-        choice: SummaryProfileChoice, translation: TranslationEngineChoice, profiles: [LLMProfile]
-    ) -> LLMProfile? {
-        switch choice {
-        case .none: return nil
-        case let .profile(id): if let chosen = profiles.first(where: { $0.id == id }) { return chosen }
-        case .automatic: break
-        }
-        if let id = translation.profileID, let profile = profiles.first(where: { $0.id == id }) { return profile }
-        return profiles.first
-    }
-
+    /// The profile chosen in Settings (see `LLMProfileResolver.summaryProfile`).
     var profile: LLMProfile? {
-        Self.resolveProfile(choice: settings.summaryProfile, translation: settings.translationEngine, profiles: profiles)
+        LLMProfileResolver.summaryProfile(settings.summaryProfile, translation: settings.translationEngine, in: catalog.profiles)
     }
 
     var availability: Availability {

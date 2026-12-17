@@ -26,7 +26,7 @@ import Testing
 
     @Test func resolvesTheSummaryProfile() {
         let (a, b) = (profile("A"), profile("B"))
-        let resolve = MeetingSummaryService.resolveProfile
+        let resolve = LLMProfileResolver.summaryProfile
         #expect(resolve(.automatic, .apple, []) == nil)
         #expect(resolve(.automatic, .apple, [a, b]) == a)
         #expect(resolve(.automatic, .llm(b.id), [a, b]) == b)
@@ -56,7 +56,7 @@ import Testing
         let store = LLMProfileStore(database: database, secrets: InMemorySecretStore())
         for profile in profiles { try store.save(profile) }
         let settings = scratchSettings()
-        let service = MeetingSummaryService(database: database, profileStore: store, settings: settings)
+        let service = MeetingSummaryService(database: database, catalog: LLMProfileCatalog(store: store), settings: settings)
         service.makeProvider = { _ in FakeSummaryProvider() }
         return Fixture(database: database, service: service, settings: settings)
     }

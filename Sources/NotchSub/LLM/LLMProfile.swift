@@ -74,6 +74,9 @@ struct LLMProfile: Codable, Identifiable, Sendable, Equatable, Hashable, Fetchab
 
     /// Translation engine id, written to `translations.engine`.
     var engineID: String { "llm:\(id.uuidString)" }
+
+    /// The profile in a picker: its name, with a cloud for services that send text over the network.
+    var pickerLabel: String { isLocal ? name : "\(name) ☁︎" }
 }
 
 /// Template for creating a new profile.

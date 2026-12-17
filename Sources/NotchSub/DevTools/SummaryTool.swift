@@ -134,9 +134,7 @@ enum SummaryTool {
         let profiles = try store.profiles()
         guard let query else {
             let settings = AppSettings.snapshot()
-            return MeetingSummaryService.resolveProfile(
-                choice: settings.summaryProfile, translation: settings.translationEngine, profiles: profiles
-            )
+            return LLMProfileResolver.summaryProfile(settings.summaryProfile, translation: settings.translationEngine, in: profiles)
         }
         return profiles.first { $0.id.uuidString == query.uppercased() || $0.name.localizedCaseInsensitiveCompare(query) == .orderedSame }
     }

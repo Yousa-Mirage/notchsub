@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = controller
         let settings = settings
 
-        llmServices = controller.profileStore.map { LLMServicesModel(store: $0) { settings.target.code } }
+        llmServices = controller.catalog.map { LLMServicesModel(catalog: $0) { settings.target.code } }
         llmServices?.onChange = { controller.translationEngineChanged() }
         let llmServices = llmServices
         llmServicesWindow = HostedWindowController(
@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 settings: settings,
                 store: controller.store,
                 translator: controller.translator,
-                llmServices: llmServices,
+                catalog: controller.catalog,
                 actions: SettingsActions(
                     languagesChanged: { controller.languagesChanged() },
                     translationEngineChanged: { controller.translationEngineChanged() },
