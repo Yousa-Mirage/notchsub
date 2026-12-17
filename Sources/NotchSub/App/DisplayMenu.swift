@@ -5,13 +5,11 @@ import AppKit
 final class DisplayMenu: NSObject, NSMenuDelegate {
     let item = NSMenuItem(title: String(localized: "Show On"), action: nil, keyEquivalent: "")
     private let settings: AppSettings
-    private let onChange: () -> Void
     private var displays: [DisplayInfo] = []
 
-    /// - Parameter onChange: Called after the user changes the option (to re-lay out immediately).
-    init(settings: AppSettings, onChange: @escaping () -> Void) {
+    /// The notch observes the setting and moves by itself.
+    init(settings: AppSettings) {
         self.settings = settings
-        self.onChange = onChange
         super.init()
         let menu = NSMenu()
         menu.delegate = self
@@ -43,6 +41,5 @@ final class DisplayMenu: NSObject, NSMenuDelegate {
     @objc private func select(_ sender: NSMenuItem) {
         guard let value = sender.representedObject as? String else { return }
         settings.selectDisplay(DisplayMode(storageValue: value), among: displays)
-        onChange()
     }
 }

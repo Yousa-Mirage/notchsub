@@ -1,26 +1,29 @@
 import Foundation
+import os
 import WhisperKit
-
-enum EngineState: Equatable {
-    case idle
-    case downloading(Double)
-    case loading
-    case ready
-    case failed(String)
-}
 
 /// WhisperKit wrapper: downloads and loads the model and transcribes audio chunks.
 ///
 /// Several pipelines may share one engine (system audio and the microphone "me" channel). `WhisperKit` is not
 /// documented as thread-safe (each call mutates the shared `progress` object, and the Core ML models are shared),
 /// so `transcribe` calls are serialized first-come, first-served through `gate`.
+///
+/// `load`/`unload` run on the engine factory's task while `transcribe` and `loadedVariant` are used from the
+/// transcription tasks, so the loaded model and its variant are kept together under `model`'s lock.
 final class WhisperEngine: @unchecked Sendable {
     /// Recorded as `MeetingSession.asrEngine`.
     static let engineID = "whisper"
 
-    private var whisper: WhisperKit?
+    private struct Model {
+        var whisper: WhisperKit?
+        var variant: String?
+    }
+
+    private let model = OSAllocatedUnfairLock(uncheckedState: Model())
     private let gate = TranscriptionGate()
-    private(set) var loadedVariant: String?
+
+    /// The variant of the loaded model; `nil` while none is loaded.
+    var loadedVariant: String? { model.withLockUnchecked { $0.variant } }
 
     /// Inference timing statistics, used by `--selftest` to compute the real-time factor and engine utilization.
     struct Stats: Sendable {
@@ -46,8 +49,7 @@ final class WhisperEngine: @unchecked Sendable {
         endpoint: String = ModelHub.defaultEndpoint,
         onState: @escaping @Sendable (EngineState) -> Void
     ) async {
-        whisper = nil
-        loadedVariant = nil
+        setModel(Model())
         do {
             let folder: URL
             let storage = ModelStorage.standard
@@ -74,8 +76,8 @@ final class WhisperEngine: @unchecked Sendable {
                 load: true,
                 download: false
             )
-            whisper = try await WhisperKit(config)
-            loadedVariant = variant
+            let whisper = try await WhisperKit(config)
+            setModel(Model(whisper: whisper, variant: variant))
             onState(.ready)
         } catch {
             onState(.failed(error.localizedDescription))
@@ -84,8 +86,16 @@ final class WhisperEngine: @unchecked Sendable {
 
     /// Releases the model (e.g. when Apple Speech takes over). A transcription already running keeps its reference until it returns.
     func unload() {
-        whisper = nil
-        loadedVariant = nil
+        setModel(Model())
+    }
+
+    private func setModel(_ new: Model) {
+        // The replaced model is released after the lock is given up: freeing Core ML models takes a moment.
+        let old = model.withLockUnchecked { current in
+            defer { current = new }
+            return current
+        }
+        _ = old
     }
 
     struct Output {
@@ -99,7 +109,7 @@ final class WhisperEngine: @unchecked Sendable {
 
     /// - Parameter language: Whisper language code; if `nil`, the language is auto-detected.
     func transcribe(_ samples: [Float], language: String?) async throws -> Output {
-        guard let whisper else { return Output(segments: [], language: nil) }
+        guard let whisper = model.withLockUnchecked({ $0.whisper }) else { return Output(segments: [], language: nil) }
         let options = DecodingOptions(
             verbose: false,
             task: .transcribe,

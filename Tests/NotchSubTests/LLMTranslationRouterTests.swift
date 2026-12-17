@@ -60,7 +60,7 @@ private final class Harness {
     var transitions: [LLMCircuitBreaker.Transition] = []
 
     init(usesInternet: Bool = true, concurrency: Int = 1, timeout: Duration = .seconds(5)) {
-        let translator = LLMTranslator(provider: provider, settings: LLMTranslator.Settings(
+        let translator = LLMTranslator(provider: provider, configuration: LLMTranslator.Configuration(
             engineID: "llm:test", model: "fake", targetCode: "zh-Hans", targetName: "Chinese", sourceName: nil,
             maxConcurrency: concurrency, timeout: timeout, contextSize: 0
         ))

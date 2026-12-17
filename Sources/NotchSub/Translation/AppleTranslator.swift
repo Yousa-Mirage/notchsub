@@ -5,12 +5,15 @@ import Translation
 
 /// Apple's on-device (free, offline) translation engine.
 ///
-/// On macOS 15, a `TranslationSession` can only be obtained through SwiftUI's `.translationTask`.
-/// So an invisible `TranslationHost` view inside the split keeps the session open,
-/// and the `run(session:)` loop translates queued jobs in order. The loop sleeps while there is nothing to translate.
+/// The session comes from SwiftUI's `.translationTask`, which also asks the user to download a missing language pack.
+/// An invisible `TranslationHost` view in the notch panel keeps the session open, and the `run(session:)` loop
+/// translates queued jobs in order. The loop sleeps while there is nothing to translate.
 @MainActor
 @Observable
 final class AppleTranslator {
+    /// Recorded as `TranslationRecord.engine`; also the stored value of `TranslationEngineChoice.apple`.
+    nonisolated static let engineID = "apple"
+
     enum PackStatus: Equatable {
         case unknown, installed, notInstalled, unsupported, sameLanguage
     }
@@ -62,11 +65,8 @@ final class AppleTranslator {
     func loadTargetLanguages() async {
         var seen = Set<String>()
         let options = await LanguageAvailability().supportedLanguages.compactMap { language -> LanguageOption? in
-            guard let code = language.languageCode?.identifier else { return nil }
-            let id = code == "zh"
-                ? (language.maximalIdentifier.contains("Hant") ? "zh-Hant" : "zh-Hans")
-                : code
-            return seen.insert(id).inserted ? LanguageOption(code: id) : nil
+            guard let option = LanguageOption(language: language) else { return nil }
+            return seen.insert(option.code).inserted ? option : nil
         }
         targetLanguages = options.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

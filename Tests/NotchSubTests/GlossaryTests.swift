@@ -31,12 +31,12 @@ import Testing
         )
         #expect(relevant.map(\.source) == ["Billing Service", "onboarding"])
 
-        var settings = LLMTranslator.Settings(engineID: "llm:x", model: "m", targetCode: "zh-Hans", targetName: "Chinese", sourceName: nil)
-        settings.glossary = glossary
-        let request = LLMTranslator.makeRequest(text: "Deploy it to Kubernetes.", context: [], settings: settings)
+        var configuration = LLMTranslator.Configuration(engineID: "llm:x", model: "m", targetCode: "zh-Hans", targetName: "Chinese", sourceName: nil)
+        configuration.glossary = glossary
+        let request = LLMTranslator.makeRequest(text: "Deploy it to Kubernetes.", context: [], configuration: configuration)
         #expect(request.system.contains("Kubernetes → Kubernetes"))
         #expect(!request.system.contains("计费服务"))
-        let none = LLMTranslator.makeRequest(text: "Hello.", context: [], settings: settings)
+        let none = LLMTranslator.makeRequest(text: "Hello.", context: [], configuration: configuration)
         #expect(!none.system.contains("fixed translations"))
     }
 }

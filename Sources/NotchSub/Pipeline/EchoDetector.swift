@@ -31,23 +31,9 @@ enum TextSimilarity {
         return result
     }
 
-    /// Dice coefficient of the bigram multisets (0 = nothing in common, 1 = same).
-    static func dice(_ a: String, _ b: String) -> Double {
-        let (x, y) = (bigrams(normalize(a)), bigrams(normalize(b)))
-        let total = count(x) + count(y)
-        guard total > 0 else { return 0 }
-        return 2 * Double(shared(x, y)) / Double(total)
-    }
-
-    /// Share of the shorter sentence's bigrams that also occur in the longer one.
-    static func containment(_ a: String, _ b: String) -> Double {
-        let (x, y) = (bigrams(normalize(a)), bigrams(normalize(b)))
-        let shorter = min(count(x), count(y))
-        guard shorter > 0 else { return 0 }
-        return Double(shared(x, y)) / Double(shorter)
-    }
-
-    /// Whether the two sentences say the same thing (or one is a long enough piece of the other).
+    /// Whether the two sentences say the same thing (or one is a long enough piece of the other): the Dice
+    /// coefficient of their bigram multisets reaches `sameThreshold`, or the shorter one's bigrams are found in the
+    /// longer one at `fragmentThreshold` or more.
     static func isSimilar(_ a: String, _ b: String) -> Bool {
         let (left, right) = (normalize(a), normalize(b))
         guard !left.isEmpty, !right.isEmpty else { return false }
@@ -55,7 +41,9 @@ enum TextSimilarity {
         if left.count < 2 || right.count < 2 { return left == right }
         let (x, y) = (bigrams(left), bigrams(right))
         let common = Double(shared(x, y))
+        // Dice coefficient: 0 = nothing in common, 1 = same.
         if 2 * common / Double(count(x) + count(y)) >= sameThreshold { return true }
+        // Containment: the share of the shorter sentence's bigrams that also occur in the longer one.
         let shorter = min(count(x), count(y))
         return shorter >= minFragmentBigrams && common / Double(shorter) >= fragmentThreshold
     }

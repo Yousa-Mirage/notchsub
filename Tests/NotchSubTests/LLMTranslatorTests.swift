@@ -35,8 +35,8 @@ private final class FakeProvider: LLMProvider, @unchecked Sendable {
     }
 }
 
-private func settings(concurrency: Int = 1, timeout: Duration = .seconds(5)) -> LLMTranslator.Settings {
-    LLMTranslator.Settings(
+private func configuration(concurrency: Int = 1, timeout: Duration = .seconds(5)) -> LLMTranslator.Configuration {
+    LLMTranslator.Configuration(
         engineID: "llm:test", model: "fake", targetCode: "zh-Hans", targetName: "Chinese (Simplified)",
         sourceName: "English", maxConcurrency: concurrency, timeout: timeout, contextSize: 2
     )
@@ -76,7 +76,7 @@ private final class PartialLog: @unchecked Sendable {
 @Suite struct LLMTranslatorTests {
     @Test func streamsPartialsAndReturnsCleanResult() async throws {
         let provider = FakeProvider()
-        let translator = LLMTranslator(provider: provider, settings: settings())
+        let translator = LLMTranslator(provider: provider, configuration: configuration())
         let (result, partials) = await translate(translator, "Hello there.")
         let success = try result.get()
         #expect(success.text == "<Hello there.>")
@@ -92,7 +92,7 @@ private final class PartialLog: @unchecked Sendable {
 
     @Test func laterSentencesSeePreviousTranslationsAsContext() async throws {
         let provider = FakeProvider()
-        let translator = LLMTranslator(provider: provider, settings: settings())
+        let translator = LLMTranslator(provider: provider, configuration: configuration())
         _ = await translate(translator, "One.")
         _ = await translate(translator, "Two.")
         _ = await translate(translator, "Three.")
@@ -114,7 +114,7 @@ private final class PartialLog: @unchecked Sendable {
     @Test func submissionOrderIsPreservedWithSerialConcurrency() async throws {
         let provider = FakeProvider()
         provider.delay = .milliseconds(20)
-        let translator = LLMTranslator(provider: provider, settings: settings(concurrency: 1))
+        let translator = LLMTranslator(provider: provider, configuration: configuration(concurrency: 1))
         let log = PartialLog()
         await withTaskGroup(of: Void.self) { group in
             for text in ["a", "b", "c", "d"] {
@@ -135,7 +135,7 @@ private final class PartialLog: @unchecked Sendable {
 
     @Test func cachedWhenSameSentenceAndContext() async throws {
         let provider = FakeProvider()
-        let translator = LLMTranslator(provider: provider, settings: LLMTranslator.Settings(
+        let translator = LLMTranslator(provider: provider, configuration: LLMTranslator.Configuration(
             engineID: "llm:test", model: "fake", targetCode: "zh-Hans", targetName: "Chinese", sourceName: nil, contextSize: 0
         ))
         _ = await translate(translator, "Yes.")
@@ -147,7 +147,7 @@ private final class PartialLog: @unchecked Sendable {
     @Test func timeoutFails() async {
         let provider = FakeProvider()
         provider.delay = .seconds(5)
-        let translator = LLMTranslator(provider: provider, settings: settings(timeout: .milliseconds(50)))
+        let translator = LLMTranslator(provider: provider, configuration: configuration(timeout: .milliseconds(50)))
         let (result, _) = await translate(translator, "Slow.")
         #expect(throws: LLMError.timedOut) { try result.get() }
     }
@@ -155,24 +155,24 @@ private final class PartialLog: @unchecked Sendable {
     @Test func refusalAndErrorsFail() async {
         let refusing = FakeProvider()
         refusing.stopReason = "refusal"
-        let (refused, _) = await translate(LLMTranslator(provider: refusing, settings: settings()), "x")
+        let (refused, _) = await translate(LLMTranslator(provider: refusing, configuration: configuration()), "x")
         #expect(throws: LLMError.refused(nil)) { try refused.get() }
 
         let failing = FakeProvider()
         failing.failWith = LLMError.http(status: 500, message: "boom")
-        let (failed, _) = await translate(LLMTranslator(provider: failing, settings: settings()), "x")
+        let (failed, _) = await translate(LLMTranslator(provider: failing, configuration: configuration()), "x")
         #expect(throws: LLMError.http(status: 500, message: "boom")) { try failed.get() }
 
         let empty = FakeProvider()
         empty.reply = { _ in ["  "] }
-        let (blank, _) = await translate(LLMTranslator(provider: empty, settings: settings()), "x")
+        let (blank, _) = await translate(LLMTranslator(provider: empty, configuration: configuration()), "x")
         #expect(throws: LLMError.self) { try blank.get() }
     }
 
     @Test func abandonAllFailsQueuedAndRunningRequestsAtOnce() async throws {
         let provider = FakeProvider()
         provider.delay = .seconds(30)
-        let translator = LLMTranslator(provider: provider, settings: settings(concurrency: 1, timeout: .seconds(60)))
+        let translator = LLMTranslator(provider: provider, configuration: configuration(concurrency: 1, timeout: .seconds(60)))
         let results = ResultLog()
         for text in ["One.", "Two.", "Three."] {
             translator.submit(text, onPartial: { _ in }, completion: { results.append(text, $0) })
@@ -198,7 +198,7 @@ private final class PartialLog: @unchecked Sendable {
     @Test func thinkingIsHiddenWhileStreaming() async throws {
         let provider = FakeProvider()
         provider.reply = { _ in ["<think>", "plan…", "</think>", "\n你好"] }
-        let (result, partials) = await translate(LLMTranslator(provider: provider, settings: settings()), "Hi.")
+        let (result, partials) = await translate(LLMTranslator(provider: provider, configuration: configuration()), "Hi.")
         #expect(try result.get().text == "你好")
         #expect(!partials.contains { $0.contains("plan") })
         #expect(partials.last == "你好")
@@ -219,16 +219,16 @@ private final class PartialLog: @unchecked Sendable {
     }
 
     @Test func glossaryGoesIntoSystemPrompt() {
-        var s = settings()
+        var s = configuration()
         s.glossary = [.init(source: "billing service", target: "计费服务")]
         s.sourceName = nil
-        let prompt = LLMTranslator.systemPrompt(settings: s)
+        let prompt = LLMTranslator.systemPrompt(configuration: s)
         #expect(prompt.contains("billing service → 计费服务"))
         #expect(!prompt.contains("The speaker is speaking"))
     }
 
     @Test func englishLanguageNames() {
-        #expect(LLMTranslator.englishName(for: "zh-Hans") == "Chinese, Simplified" || LLMTranslator.englishName(for: "zh-Hans").contains("Chinese"))
-        #expect(LLMTranslator.englishName(for: "ja") == "Japanese")
+        #expect(LanguageOption(code: "zh-Hans").promptName.contains("Chinese"))
+        #expect(LanguageOption(code: "ja").promptName == "Japanese")
     }
 }

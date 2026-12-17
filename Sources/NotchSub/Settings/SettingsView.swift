@@ -2,13 +2,8 @@ import AppKit
 import SwiftUI
 import Translation
 
-/// What the settings window asks the app to do.
+/// What the settings window asks the app to do. Setting changes need no action: the app observes the settings.
 struct SettingsActions {
-    var languagesChanged: () -> Void
-    var translationEngineChanged: () -> Void
-    var modelChanged: () -> Void
-    /// Font size, original-text visibility or display mode changed.
-    var appearanceChanged: () -> Void
     var openLLMServices: () -> Void
     var openGlossary: () -> Void
 }
@@ -17,13 +12,14 @@ struct SettingsView: View {
     @Bindable var settings: AppSettings
     let store: SubtitleStore
     let translator: AppleTranslator
-    /// The LLM service list; `nil` when the database can't be opened (only Apple translation is available).
-    var llmServices: LLMServicesModel?
+    /// The LLM profiles; `nil` when the database can't be opened (only Apple translation is available).
+    var catalog: LLMProfileCatalog?
+    let models: ModelManager
+    let speechAssets: SpeechAssetManager
     let actions: SettingsActions
 
     @State private var downloadConfig: TranslationSession.Configuration?
     @State private var showingModels = false
-    private var models: ModelManager { .shared }
 
     var body: some View {
         Form {
@@ -49,17 +45,17 @@ struct SettingsView: View {
 
             Section("Translation engine") {
                 Picker("Translate sentences with", selection: $settings.translationEngine) {
-                    Text("Apple Translation (on-device)").tag(AppSettings.appleTranslationEngine)
-                    if let profiles = llmServices?.profiles, !profiles.isEmpty {
+                    Text("Apple Translation (on-device)").tag(TranslationEngineChoice.apple)
+                    if let profiles = catalog?.profiles, !profiles.isEmpty {
                         Divider()
                         ForEach(profiles) { profile in
-                            Text(profile.isLocal ? profile.name : "\(profile.name) ☁︎").tag(profile.id.uuidString)
+                            Text(profile.pickerLabel).tag(TranslationEngineChoice.llm(profile.id))
                         }
                     }
                 }
-                .disabled(llmServices == nil)
-                if let profile = llmServices?.profile(id: settings.translationProfileID) {
-                    PrivacyNote(profile: profile)
+                .disabled(catalog == nil)
+                if let profile = LLMProfileResolver.translationProfile(settings.translationEngine, in: catalog?.profiles ?? []) {
+                    TranslationPrivacyNote(profile: profile)
                     Text("Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
@@ -67,7 +63,7 @@ struct SettingsView: View {
                     Button("LLM Services…") { actions.openLLMServices() }
                     Button("Glossary…") { actions.openGlossary() }
                 }
-                .disabled(llmServices == nil)
+                .disabled(catalog == nil)
             }
 
             Section("Speech recognition (on-device)") {
@@ -97,7 +93,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            SummarySettingsSection(settings: settings, llmServices: llmServices)
+            SummarySettingsSection(settings: settings, catalog: catalog)
 
             MicrophoneSettingsSection(settings: settings)
 
@@ -125,21 +121,8 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: settings.sourceLanguage) { actions.languagesChanged() }
-        .onChange(of: settings.targetLanguage) { actions.languagesChanged() }
-        .onChange(of: settings.translationEngine) { actions.translationEngineChanged() }
-        .onChange(of: settings.modelVariant) { actions.modelChanged() }
-        .onChange(of: settings.transcriptionEngine) { actions.modelChanged() }
-        .onChange(of: settings.fontSize) { actions.appearanceChanged() }
-        .onChange(of: settings.showOriginal) { actions.appearanceChanged() }
-        .onChange(of: settings.displayMode) { actions.appearanceChanged() }
-        // After the engine finishes downloading the current model itself, rescan so the picker can show its size (not scanned while downloading).
-        .onChange(of: store.engineState) { _, state in
-            if case .downloading = state { return }
-            models.refresh()
-        }
         .sheet(isPresented: $showingModels) {
-            ModelsSettingsView(settings: settings, manager: models, store: store, onModelChanged: actions.modelChanged)
+            ModelsSettingsView(settings: settings, manager: models, speechAssets: speechAssets, store: store)
         }
         .task { await translator.refreshStatus() }
         .translationTask(downloadConfig) { session in

@@ -10,14 +10,6 @@ import Testing
         #expect(String(TextSimilarity.normalize("我们下周发布。")) == "我们下周发布")
     }
 
-    @Test func diceAndContainment() {
-        #expect(TextSimilarity.dice("abcd", "abcd") == 1)
-        #expect(TextSimilarity.dice("abcd", "wxyz") == 0)
-        #expect(TextSimilarity.dice("", "abc") == 0)
-        // "abcd" has 3 bigrams, all of them inside "xxabcdxx".
-        #expect(TextSimilarity.containment("abcd", "xxabcdxx") == 1)
-    }
-
     @Test(arguments: [
         ("We migrated the billing service last week.", "we migrated the billing service last week", true),
         ("We migrated the billing service last week.", "We migrated a billing service last week", true),

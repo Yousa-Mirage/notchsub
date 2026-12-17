@@ -110,8 +110,8 @@ private struct HeaderBar: View {
             Spacer(minLength: 8)
             HStack(spacing: 4) {
                 // LLM translation: local shows a chip icon, network services show a cloud icon (text leaves this Mac).
-                if let profile = store.llmProfile {
-                    if let reason = store.llmPauseReason {
+                if let profile = store.llmTranslation.profile {
+                    if let reason = store.llmTranslation.pauseDescription {
                         // Paused: Apple Translation is used until the service works again.
                         Image(systemName: profile.isLocal ? "cpu" : "icloud.slash")
                             .font(.system(size: 9, weight: .semibold))
@@ -142,7 +142,7 @@ private struct HeaderBar: View {
     }
 
     private var statusColor: Color {
-        if store.errorMessage != nil { return .orange }
+        if store.primaryNotice != nil { return .orange }
         if store.isCapturing { return .red }
         switch store.engineState {
         case .downloading, .loading: return .yellow
@@ -152,7 +152,7 @@ private struct HeaderBar: View {
     }
 
     private var statusText: String {
-        if let error = store.errorMessage { return error }
+        if let notice = store.primaryNotice { return notice.message }
         switch store.engineState {
         case let .downloading(progress): return String(localized: "Downloading model \(Int(progress * 100))%")
         case .loading: return String(localized: "Preparing model (first launch can take a few minutes)…")
@@ -161,8 +161,8 @@ private struct HeaderBar: View {
         case .ready: break
         }
         if store.isCapturing {
-            if let reason = store.llmPauseReason { return reason }
-            if store.llmResumed { return String(localized: "Live — LLM translation resumed") }
+            if let reason = store.llmTranslation.pauseDescription { return reason }
+            if case .resumed = store.llmTranslation { return String(localized: "Live — LLM translation resumed") }
             return String(localized: "Live")
         }
         return store.wantsListening ? String(localized: "Starting…") : String(localized: "Paused")
@@ -395,5 +395,29 @@ private struct SubtitleEntry: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, alignment: .center)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: - LLM translation status
+
+extension LLMTranslationStatus {
+    /// Why Apple Translation is used instead of the LLM, for the status line; `nil` while the LLM translates (or is off).
+    var pauseDescription: String? {
+        switch self {
+        case .off, .active, .resumed:
+            return nil
+        case .suspended:
+            return String(localized: "LLM translation stopped — using Apple Translation")
+        case let .paused(profile, reason):
+            let host = profile.hostDescription
+            switch reason {
+            case .offline: return String(localized: "No network — LLM paused, using Apple Translation")
+            case .timedOut: return String(localized: "\(profile.name) isn’t responding — using Apple Translation")
+            case .unreachable: return String(localized: "Can’t reach \(host) — using Apple Translation")
+            case .serverError: return String(localized: "\(host) is having problems — using Apple Translation")
+            case .rateLimited: return String(localized: "Rate-limited by \(host) — using Apple Translation")
+            case .unavailable: return String(localized: "On-device model unavailable — using Apple Translation")
+            }
+        }
     }
 }

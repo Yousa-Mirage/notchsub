@@ -10,7 +10,7 @@ struct MeetingHistoryView: View {
             sidebar
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 400)
         } detail: {
-            if let summary = model.selectedSummary {
+            if let summary = model.selectedItem {
                 TranscriptDetailView(model: model, summary: summary)
                     .id(summary.id)
             } else if model.hits != nil {
@@ -66,7 +66,7 @@ struct MeetingHistoryView: View {
 }
 
 private struct SessionRow: View {
-    let summary: SessionSummary
+    let summary: SessionListItem
     let isActive: Bool
 
     var body: some View {
@@ -89,8 +89,8 @@ private struct SessionRow: View {
 
     private var detail: String {
         var parts = [summary.session.startedAt.formatted(date: .abbreviated, time: .shortened)]
-        if let ended = summary.session.endedAt {
-            parts.append(TranscriptExporter.clock(Int(ended.timeIntervalSince(summary.session.startedAt) * 1000), withHours: false))
+        if let duration = summary.session.durationMs {
+            parts.append(TimeFormat.clock(duration, withHours: false))
         }
         parts.append(String(localized: "\(summary.segmentCount) sentences"))
         return parts.joined(separator: " · ")
@@ -99,7 +99,7 @@ private struct SessionRow: View {
 
 private struct TranscriptDetailView: View {
     @Bindable var model: MeetingHistoryModel
-    let summary: SessionSummary
+    let summary: SessionListItem
     @State private var title = ""
     @State private var confirmDelete = false
 
@@ -168,8 +168,8 @@ private struct TranscriptDetailView: View {
 
     private var metadata: String {
         var parts = [session.startedAt.formatted(date: .complete, time: .shortened)]
-        if let ended = session.endedAt {
-            parts.append(TranscriptExporter.clock(Int(ended.timeIntervalSince(session.startedAt) * 1000), withHours: true))
+        if let duration = session.durationMs {
+            parts.append(TimeFormat.clock(duration, withHours: true))
         }
         let languages = [session.sourceLanguage ?? String(localized: "Auto"), session.targetLanguage].compactMap { $0 }
         parts.append(languages.joined(separator: " → "))
@@ -179,7 +179,7 @@ private struct TranscriptDetailView: View {
 
     private func transcript(canPlay: Bool) -> some View {
         // Label speakers only in meetings where the microphone was transcribed.
-        let showSpeakers = TranscriptExporter.hasSpeakers(model.lines)
+        let showSpeakers = model.lines.hasSpeakers(includeFlagged: true)
         let hits = model.hits?.segmentIds ?? []
         let focused = model.focus?.segmentId
         return ScrollViewReader { proxy in
@@ -225,7 +225,7 @@ private struct LineRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Button(action: play) {
-                Text(TranscriptExporter.clock(line.segment.startMs, withHours: false))
+                Text(TimeFormat.clock(line.segment.startMs, withHours: false))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(canPlay ? Color.accentColor : .secondary)
             }

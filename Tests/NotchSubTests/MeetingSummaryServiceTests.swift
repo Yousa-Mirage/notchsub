@@ -20,20 +20,20 @@ import Testing
 
     @Test func settingsDefaultToAutomaticAndOff() {
         let settings = scratchSettings()
-        #expect(settings.summaryProfile == AppSettings.automaticSummaryProfile)
+        #expect(settings.summaryProfile == .automatic)
         #expect(!settings.autoSummarize)
     }
 
     @Test func resolvesTheSummaryProfile() {
         let (a, b) = (profile("A"), profile("B"))
-        let resolve = MeetingSummaryService.resolveProfile
-        #expect(resolve(AppSettings.automaticSummaryProfile, nil, []) == nil)
-        #expect(resolve(AppSettings.automaticSummaryProfile, nil, [a, b]) == a)
-        #expect(resolve(AppSettings.automaticSummaryProfile, b.id, [a, b]) == b)
-        #expect(resolve(a.id.uuidString, b.id, [a, b]) == a)
-        #expect(resolve(AppSettings.noSummaryProfile, b.id, [a, b]) == nil)
+        let resolve = LLMProfileResolver.summaryProfile
+        #expect(resolve(.automatic, .apple, []) == nil)
+        #expect(resolve(.automatic, .apple, [a, b]) == a)
+        #expect(resolve(.automatic, .llm(b.id), [a, b]) == b)
+        #expect(resolve(.profile(a.id), .llm(b.id), [a, b]) == a)
+        #expect(resolve(.none, .llm(b.id), [a, b]) == nil)
         // A chosen profile that was deleted falls back to automatic.
-        #expect(resolve(UUID().uuidString, nil, [b]) == b)
+        #expect(resolve(.profile(UUID()), .apple, [b]) == b)
     }
 
     @Test func autoRunGate() {
@@ -56,7 +56,7 @@ import Testing
         let store = LLMProfileStore(database: database, secrets: InMemorySecretStore())
         for profile in profiles { try store.save(profile) }
         let settings = scratchSettings()
-        let service = MeetingSummaryService(database: database, profileStore: store, settings: settings)
+        let service = MeetingSummaryService(database: database, catalog: LLMProfileCatalog(store: store), settings: settings)
         service.makeProvider = { _ in FakeSummaryProvider() }
         return Fixture(database: database, service: service, settings: settings)
     }
@@ -95,7 +95,7 @@ import Testing
     @Test func choosingNoneTurnsSummariesOff() throws {
         let fixture = try fixture(profiles: [profile("A")])
         #expect(fixture.service.availability.profile?.name == "A")
-        fixture.settings.summaryProfile = AppSettings.noSummaryProfile
+        fixture.settings.summaryProfile = .none
         #expect(fixture.service.availability.profile == nil)
     }
 

@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 
 /// One row of the meeting list: the session itself + sentence count + first sentence (for preview).
-struct SessionSummary: Identifiable, Equatable, Sendable, FetchableRecord {
+struct SessionListItem: Identifiable, Equatable, Sendable, FetchableRecord {
     var session: MeetingSession
     var segmentCount: Int
     var firstLine: String?
@@ -22,6 +22,25 @@ struct TranscriptLine: Identifiable, Equatable, Sendable {
     var translation: TranslationRecord?
 
     var id: UUID { segment.id }
+
+    /// See `SegmentRecord.isUsable`.
+    var isUsable: Bool { segment.isUsable }
+}
+
+extension SegmentRecord {
+    /// A sentence that counts: not flagged (suspected hallucination, low confidence, repetition, echo) and not blank.
+    /// Only these are listed by default, exported by default and summarized.
+    var isUsable: Bool {
+        flags.isEmpty && !original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
+extension Sequence<TranscriptLine> {
+    /// Whether the lines include the user's own ("me") sentences, so speakers need telling apart. With
+    /// `includeFlagged` false only usable sentences count.
+    func hasSpeakers(includeFlagged: Bool) -> Bool {
+        contains { $0.segment.channel == .me && (includeFlagged || $0.isUsable) }
+    }
 }
 
 /// A search result: the matching session and sentence.
@@ -32,7 +51,7 @@ struct SearchHits: Equatable, Sendable {
 
 extension AppDatabase {
     /// All sessions, newest first. When `only` is not `nil`, returns only those sessions.
-    static func sessionSummaries(_ db: Database, only ids: Set<UUID>? = nil) throws -> [SessionSummary] {
+    static func sessionListItems(_ db: Database, only ids: Set<UUID>? = nil) throws -> [SessionListItem] {
         var sql = """
             SELECT sessions.*,
                 (SELECT count(*) FROM segments WHERE sessionId = sessions.id) AS segmentCount,
@@ -47,7 +66,7 @@ extension AppDatabase {
             arguments = StatementArguments(ids.map(\.uuidString))
         }
         sql += " ORDER BY startedAt DESC"
-        return try SessionSummary.fetchAll(db, sql: sql, arguments: arguments)
+        return try SessionListItem.fetchAll(db, sql: sql, arguments: arguments)
     }
 
     /// All sentences of a meeting (in time order), each with its latest translation.
@@ -131,106 +150,5 @@ extension AppDatabase {
             try FileManager.default.removeItem(at: url)
         }
         try writer.vacuum(into: url.path)
-    }
-}
-
-/// Exports a meeting record as Markdown or SRT subtitles. Flagged sentences (suspected hallucinations, echo, etc.) are not exported by default.
-/// When the meeting has microphone ("me") sentences, every sentence is labelled with its speaker.
-enum TranscriptExporter {
-    static func markdown(
-        session: MeetingSession,
-        lines: [TranscriptLine],
-        summary: MeetingSummaryRecord? = nil,
-        includeFlagged: Bool = false,
-        timeZone: TimeZone = .current
-    ) -> String {
-        var output = "# \(title(of: session, timeZone: timeZone))\n\n"
-        var meta: [String] = ["- \(dateText(session.startedAt, timeZone: timeZone))"]
-        if let ended = session.endedAt {
-            meta.append("- \(clock(Int(ended.timeIntervalSince(session.startedAt) * 1000), withHours: true))")
-        }
-        let languages = [session.sourceLanguage, session.targetLanguage].compactMap { $0 }
-        if !languages.isEmpty { meta.append("- \(languages.joined(separator: " → "))") }
-        meta.append("- \([session.asrEngine, session.asrModel].compactMap { $0 }.joined(separator: " / "))")
-        output += meta.joined(separator: "\n") + "\n\n"
-        if let summary {
-            // The transcript gets its own heading after the summary.
-            output += summaryMarkdown(summary) + "## \(String(localized: "Transcript"))\n\n"
-        }
-        let lines = exported(lines, includeFlagged: includeFlagged)
-        let labelled = hasSpeakers(lines)
-        for line in lines {
-            let speaker = labelled ? " \(line.segment.channel.speakerLabel):" : ""
-            output += "**[\(clock(line.segment.startMs, withHours: false))]\(speaker)** \(line.segment.original)\n"
-            if let translation = line.translation?.text, !translation.isEmpty {
-                output += "> \(translation)\n"
-            }
-            output += "\n"
-        }
-        return output
-    }
-
-    static func srt(lines: [TranscriptLine], includeTranslation: Bool = true, includeFlagged: Bool = false) -> String {
-        var output = ""
-        let lines = exported(lines, includeFlagged: includeFlagged)
-        let labelled = hasSpeakers(lines)
-        for (index, line) in lines.enumerated() {
-            let end = max(line.segment.endMs, line.segment.startMs + 1)
-            output += "\(index + 1)\n"
-            output += "\(srtTime(line.segment.startMs)) --> \(srtTime(end))\n"
-            output += (labelled ? "\(line.segment.channel.speakerLabel): " : "") + line.segment.original + "\n"
-            if includeTranslation, let translation = line.translation?.text, !translation.isEmpty {
-                output += translation + "\n"
-            }
-            output += "\n"
-        }
-        return output
-    }
-
-    static func title(of session: MeetingSession, timeZone: TimeZone = .current) -> String {
-        if let title = session.title, !title.isEmpty { return title }
-        return dateText(session.startedAt, timeZone: timeZone)
-    }
-
-    /// A default name suitable for a file name, for example `2026-12-17 14-05`.
-    static func fileName(for session: MeetingSession, timeZone: TimeZone = .current) -> String {
-        if let title = session.title, !title.isEmpty {
-            return title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd HH-mm"
-        return formatter.string(from: session.startedAt)
-    }
-
-    /// `mm:ss`, or `h:mm:ss` beyond one hour or when `withHours` is set.
-    static func clock(_ milliseconds: Int, withHours: Bool) -> String {
-        let total = max(0, milliseconds) / 1000
-        let (h, m, s) = (total / 3600, total / 60 % 60, total % 60)
-        if withHours || h > 0 { return String(format: "%d:%02d:%02d", h, m, s) }
-        return String(format: "%02d:%02d", m, s)
-    }
-
-    static func srtTime(_ milliseconds: Int) -> String {
-        let ms = max(0, milliseconds)
-        return String(format: "%02d:%02d:%02d,%03d", ms / 3_600_000, ms / 60000 % 60, ms / 1000 % 60, ms % 1000)
-    }
-
-    /// Whether the lines include the user's own ("me") sentences, so speakers need telling apart.
-    static func hasSpeakers(_ lines: [TranscriptLine]) -> Bool {
-        lines.contains { $0.segment.channel == .me }
-    }
-
-    private static func exported(_ lines: [TranscriptLine], includeFlagged: Bool) -> [TranscriptLine] {
-        includeFlagged ? lines : lines.filter { $0.segment.flags.isEmpty }
-    }
-
-    private static func dateText(_ date: Date, timeZone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        return formatter.string(from: date)
     }
 }

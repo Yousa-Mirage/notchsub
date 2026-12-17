@@ -39,7 +39,7 @@ import Testing
             #expect(fetched.original == "Hello world")
             #expect(fetched.flags == [.possibleHallucination, .repetitive])
             #expect(fetched.channel == .remote)
-            let segmentCount = try session.segments.fetchCount(db)
+            let segmentCount = try SegmentRecord.filter(Column("sessionId") == session.id.uuidString).fetchCount(db)
             #expect(segmentCount == 1)
             let texts = try TranslationRecord.fetchAll(db).map(\.text)
             #expect(texts == ["你好，世界"])

@@ -56,6 +56,7 @@ import Testing
         var recorder: MeetingRecorder
         var store: SubtitleStore
         var database: AppDatabase
+        var settings: AppSettings
     }
 
     /// A session whose origin is the system buffer at 100 s; the microphone buffer was at 2 s when the system buffer was at 130 s.
@@ -68,7 +69,7 @@ import Testing
         let channel = MicrophoneChannel(settings: settings, store: store, recorder: recorder) { _ in SilentEngine() }
         recorder.begin(originSeconds: 100, sourceLanguage: "en", targetLanguage: "zh-Hans", asrEngine: "whisper", asrModel: nil)
         channel.clock.update(channelSeconds: 2, sessionSeconds: { 130 })
-        return Fixture(channel: channel, recorder: recorder, store: store, database: database)
+        return Fixture(channel: channel, recorder: recorder, store: store, database: database, settings: settings)
     }
 
     private func segment(_ text: String, _ start: Double, _ end: Double) -> TranscriptSegment {
@@ -129,5 +130,15 @@ import Testing
         #expect(records[0].flags == [.possibleHallucination])
         #expect(records[0].channel == .me)
         #expect(f.store.lines.isEmpty)
+    }
+
+    @Test func turningTheSettingOffWithdrawsTheMicrophoneNotice() async throws {
+        let f = try fixture()
+        f.store.post("The microphone failed.", from: .microphone)
+        f.settings.transcribeMicrophone = false
+        for _ in 0 ..< 100 where f.store.primaryNotice != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(f.store.primaryNotice == nil)
     }
 }

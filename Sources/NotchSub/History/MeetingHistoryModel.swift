@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 @Observable
 final class MeetingHistoryModel {
     private struct Snapshot: Equatable, Sendable {
-        var sessions: [SessionSummary]
+        var sessions: [SessionListItem]
         var hits: SearchHits?
     }
 
@@ -40,7 +40,7 @@ final class MeetingHistoryModel {
     var showFlagged = false
     var errorMessage: String?
 
-    private(set) var sessions: [SessionSummary] = []
+    private(set) var sessions: [SessionListItem] = []
     private(set) var hits: SearchHits?
     private(set) var lines: [TranscriptLine] = []
     private(set) var playingSessionId: UUID?
@@ -74,12 +74,12 @@ final class MeetingHistoryModel {
         self.activeSessionId = activeSessionId
     }
 
-    var selectedSummary: SessionSummary? {
+    var selectedItem: SessionListItem? {
         sessions.first { $0.id == selection }
     }
 
     var visibleLines: [TranscriptLine] {
-        showFlagged ? lines : lines.filter { $0.segment.flags.isEmpty }
+        showFlagged ? lines : lines.filter(\.isUsable)
     }
 
     func start() {
@@ -111,7 +111,7 @@ final class MeetingHistoryModel {
         let query = query
         let observation = ValueObservation.tracking { db -> Snapshot in
             let hits = try AppDatabase.search(db, query)
-            return Snapshot(sessions: try AppDatabase.sessionSummaries(db, only: hits?.sessionIds), hits: hits)
+            return Snapshot(sessions: try AppDatabase.sessionListItems(db, only: hits?.sessionIds), hits: hits)
         }
         .removeDuplicates()
         let writer = database.writer
@@ -239,12 +239,9 @@ final class MeetingHistoryModel {
     }
 
     func backupDatabase() {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "sqlite") ?? .data]
-        panel.nameFieldStringValue = "NotchSub \(formatter.string(from: Date())).sqlite"
+        panel.nameFieldStringValue = "NotchSub \(TimeFormat.posix(Date(), format: "yyyy-MM-dd")).sqlite"
         panel.canCreateDirectories = true
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }

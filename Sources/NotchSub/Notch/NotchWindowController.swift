@@ -9,11 +9,10 @@ final class NotchWindowController {
     var onCollapse: (() -> Void)?
     /// While this returns `true`, clicking outside does not close the pane.
     var shouldStayOpen: () -> Bool = { false }
-    /// The current display mode (wired to the settings by AppDelegate). Call `relayout()` after changing it.
-    var displayMode: () -> DisplayMode = { .auto }
-    /// Subtitle font size and whether the original text is shown; they determine the pane size. Call `relayout()` after changing them.
-    var fontSize: () -> Double = { 17 }
-    var showOriginal: () -> Bool = { true }
+    /// The display mode, font size and original-text visibility decide where the panel goes and how large it is.
+    private let settings: AppSettings
+    /// Lays the panel out again when those settings change.
+    private var layoutObserver: ChangeObserver<[String]>?
 
     private let panel = NotchPanel()
     /// Hover polling, only while NotchSub itself is the active app (see `HoverTracking`).
@@ -25,7 +24,8 @@ final class NotchWindowController {
     /// UUID of the screen the panel is currently on.
     private var currentDisplay: String?
 
-    init<Content: View>(content: (NotchState) -> Content) {
+    init<Content: View>(settings: AppSettings, content: (NotchState) -> Content) {
+        self.settings = settings
         let hosting = FirstMouseHostingView(rootView: content(state))
         hosting.sizingOptions = []
         panel.contentView = hosting
@@ -43,6 +43,13 @@ final class NotchWindowController {
                 MainActor.assumeIsolated { self?.updateHoverPolling() }
             }
         }
+        layoutObserver = ChangeObserver({
+            [settings.displayMode.storageValue, "\(settings.fontSize)", "\(settings.showOriginal)"]
+        }) { [weak self] _ in
+            self?.layout()
+            // The notch may have moved or resized under a resting pointer.
+            self?.updateHover()
+        }
     }
 
     func show() {
@@ -51,19 +58,13 @@ final class NotchWindowController {
         startTracking()
     }
 
-    /// Re-lays out immediately after the display mode or the appearance changes.
-    func relayout() {
-        layout()
-        updateHover()
-    }
-
     /// Picks a screen for the display mode and places the panel. Also called when screens are plugged/unplugged or the resolution changes: if the current screen disappears, move to the fallback screen,
     /// and move back once the fixed screen is reconnected.
     /// - Parameter followingMouse: In `followMouse` mode, pick the screen by mouse position (when expanding); otherwise stay on the current screen.
     private func layout(followingMouse: Bool = false) {
         displays = DisplayInfo.connected()
         guard let display = DisplayResolver.resolve(
-            displayMode(), displays: displays, mouse: NSEvent.mouseLocation,
+            settings.displayMode, displays: displays, mouse: NSEvent.mouseLocation,
             current: followingMouse ? nil : currentDisplay
         ) else { return }
         place(on: display)
@@ -75,7 +76,7 @@ final class NotchWindowController {
         if state.geometry != geometry { state.geometry = geometry }
         // The expanded size depends on the notch size, so recompute after switching screens.
         state.expandedSize = NotchState.expandedSize(
-            notch: geometry.notchSize, fontSize: fontSize(), showOriginal: showOriginal()
+            notch: geometry.notchSize, fontSize: settings.fontSize, showOriginal: settings.showOriginal
         )
         let size = state.expandedSize
         let screen = geometry.screenFrame
@@ -130,7 +131,7 @@ final class NotchWindowController {
 
     /// In `followMouse` mode the notch position on every screen is a hot zone: returns the screen whose hot zone contains the point. In other modes only the current screen has a hot zone.
     private func otherHotZoneDisplay(at point: CGPoint) -> DisplayInfo? {
-        guard displayMode() == .followMouse else { return nil }
+        guard settings.displayMode == .followMouse else { return nil }
         return displays.first { $0.uuid != currentDisplay && NotchGeometry(display: $0).hotZoneContains(point) }
     }
 

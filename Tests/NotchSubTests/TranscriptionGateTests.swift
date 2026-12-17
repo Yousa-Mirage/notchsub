@@ -22,11 +22,11 @@ import Testing
         try await withThrowingTaskGroup(of: Void.self) { group in
             for index in 0 ..< 6 {
                 group.addTask {
-                    try await gate.withGate {
-                        await probe.enter(index)
-                        try await Task.sleep(for: .milliseconds(10))
-                        await probe.leave()
-                    }
+                    try await gate.acquire()
+                    await probe.enter(index)
+                    try? await Task.sleep(for: .milliseconds(10))
+                    await probe.leave()
+                    await gate.release()
                 }
             }
             try await group.waitForAll()

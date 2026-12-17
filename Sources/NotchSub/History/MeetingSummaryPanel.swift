@@ -10,7 +10,7 @@ struct MeetingSummaryPanel: View {
 
     private var state: MeetingSummaryState { model.summary }
     private var isBusy: Bool { service.isBusy(session.id) }
-    private var hasSentences: Bool { model.lines.contains { $0.segment.flags.isEmpty } }
+    private var hasSentences: Bool { model.lines.contains(where: \.isUsable) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -159,7 +159,7 @@ private struct SummaryItemRow: View {
             Spacer(minLength: 4)
             if let startMs = item.startMs {
                 Button(action: jump) {
-                    Text(verbatim: (item.approximate ? "~" : "") + TranscriptExporter.clock(startMs, withHours: false))
+                    Text(verbatim: (item.approximate ? "~" : "") + TimeFormat.clock(startMs, withHours: false))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(Color.accentColor)
                 }
@@ -169,18 +169,5 @@ private struct SummaryItemRow: View {
                     : String(localized: "Show the sentence this came from and play from there"))
             }
         }
-    }
-}
-
-/// Where summarizing sends the transcript: secondary for local services, orange for network ones.
-struct SummaryPrivacyNote: View {
-    let profile: LLMProfile
-
-    var body: some View {
-        Text(profile.isLocal
-            ? String(localized: "The full transcript is sent to the model on this Mac or your local network (\(profile.hostDescription)).")
-            : String(localized: "The full transcript of the meeting is sent to \(profile.hostDescription)."))
-            .font(.callout)
-            .foregroundStyle(profile.isLocal ? Color.secondary : Color.orange)
     }
 }

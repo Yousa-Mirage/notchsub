@@ -39,7 +39,6 @@ struct MeetingSummaryContent: Codable, Sendable, Equatable {
 /// failed attempt (see `AppDatabase.beginSummary`).
 struct MeetingSummaryRecord: Codable, Identifiable, Sendable, Equatable, FetchableRecord, PersistableRecord, UppercaseUUIDRecord {
     static let databaseTableName = "summaries"
-    static let session = belongsTo(MeetingSession.self)
 
     var id: UUID
     var sessionId: UUID

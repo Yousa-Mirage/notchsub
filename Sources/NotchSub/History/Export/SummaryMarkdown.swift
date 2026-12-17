@@ -21,7 +21,7 @@ extension TranscriptExporter {
                 let details = [item.owner, item.due].compactMap { $0 }
                 if !details.isEmpty { output += " (\(details.joined(separator: ", ")))" }
                 if let startMs = item.startMs {
-                    output += " [\(item.approximate ? "~" : "")\(clock(startMs, withHours: false))]"
+                    output += " [\(item.approximate ? "~" : "")\(TimeFormat.clock(startMs, withHours: false))]"
                 }
                 output += "\n"
             }
