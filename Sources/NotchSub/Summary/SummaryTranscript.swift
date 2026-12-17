@@ -28,14 +28,11 @@ struct SummaryTranscript: Sendable, Equatable {
     var hasSpeakers: Bool
 
     init(lines transcript: [TranscriptLine]) {
-        let usable = transcript
-            .map(\.segment)
-            .filter { $0.flags.isEmpty && !$0.original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        lines = usable.enumerated().map { index, segment in
+        lines = transcript.filter(\.isUsable).map(\.segment).enumerated().map { index, segment in
             Line(ref: index + 1, segmentId: segment.id, startMs: segment.startMs, endMs: segment.endMs,
                  channel: segment.channel, text: segment.original.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        hasSpeakers = usable.contains { $0.channel == .me }
+        hasSpeakers = transcript.hasSpeakers(includeFlagged: false)
     }
 
     var isEmpty: Bool { lines.isEmpty }

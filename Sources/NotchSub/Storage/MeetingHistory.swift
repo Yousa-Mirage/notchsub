@@ -22,6 +22,25 @@ struct TranscriptLine: Identifiable, Equatable, Sendable {
     var translation: TranslationRecord?
 
     var id: UUID { segment.id }
+
+    /// See `SegmentRecord.isUsable`.
+    var isUsable: Bool { segment.isUsable }
+}
+
+extension SegmentRecord {
+    /// A sentence that counts: not flagged (suspected hallucination, low confidence, repetition, echo) and not blank.
+    /// Only these are listed by default, exported by default and summarized.
+    var isUsable: Bool {
+        flags.isEmpty && !original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
+extension Sequence<TranscriptLine> {
+    /// Whether the lines include the user's own ("me") sentences, so speakers need telling apart. With
+    /// `includeFlagged` false only usable sentences count.
+    func hasSpeakers(includeFlagged: Bool) -> Bool {
+        contains { $0.segment.channel == .me && (includeFlagged || $0.isUsable) }
+    }
 }
 
 /// A search result: the matching session and sentence.

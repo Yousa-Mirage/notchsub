@@ -62,7 +62,7 @@ import Testing
     @Test func meetingsWithoutMicrophoneHaveNoLabels() async throws {
         let (session, lines) = try await meeting()
         let remoteOnly = lines.filter { $0.segment.channel == .remote }
-        #expect(!TranscriptExporter.hasSpeakers(remoteOnly))
+        #expect(!remoteOnly.hasSpeakers(includeFlagged: true))
         #expect(TranscriptExporter.markdown(session: session, lines: remoteOnly, timeZone: utc).contains("**[00:01]** Can you hear me?"))
         #expect(TranscriptExporter.srt(lines: remoteOnly).contains("\nCan you hear me?\n"))
     }

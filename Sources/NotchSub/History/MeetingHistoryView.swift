@@ -175,7 +175,7 @@ private struct TranscriptDetailView: View {
 
     private var transcript: some View {
         // Label speakers only in meetings where the microphone was transcribed.
-        let showSpeakers = TranscriptExporter.hasSpeakers(model.lines)
+        let showSpeakers = model.lines.hasSpeakers(includeFlagged: true)
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {

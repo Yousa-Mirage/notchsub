@@ -23,8 +23,8 @@ enum TranscriptExporter {
             // The transcript gets its own heading after the summary.
             output += summaryMarkdown(summary) + "## \(String(localized: "Transcript"))\n\n"
         }
+        let labelled = lines.hasSpeakers(includeFlagged: includeFlagged)
         let lines = exported(lines, includeFlagged: includeFlagged)
-        let labelled = hasSpeakers(lines)
         for line in lines {
             let speaker = labelled ? " \(line.segment.channel.speakerLabel):" : ""
             output += "**[\(TimeFormat.clock(line.segment.startMs, withHours: false))]\(speaker)** \(line.segment.original)\n"
@@ -38,8 +38,8 @@ enum TranscriptExporter {
 
     static func srt(lines: [TranscriptLine], includeTranslation: Bool = true, includeFlagged: Bool = false) -> String {
         var output = ""
+        let labelled = lines.hasSpeakers(includeFlagged: includeFlagged)
         let lines = exported(lines, includeFlagged: includeFlagged)
-        let labelled = hasSpeakers(lines)
         for (index, line) in lines.enumerated() {
             let end = max(line.segment.endMs, line.segment.startMs + 1)
             output += "\(index + 1)\n"
@@ -66,13 +66,8 @@ enum TranscriptExporter {
         return TimeFormat.posix(session.startedAt, format: "yyyy-MM-dd HH-mm", timeZone: timeZone)
     }
 
-    /// Whether the lines include the user's own ("me") sentences, so speakers need telling apart.
-    static func hasSpeakers(_ lines: [TranscriptLine]) -> Bool {
-        lines.contains { $0.segment.channel == .me }
-    }
-
     private static func exported(_ lines: [TranscriptLine], includeFlagged: Bool) -> [TranscriptLine] {
-        includeFlagged ? lines : lines.filter { $0.segment.flags.isEmpty }
+        includeFlagged ? lines : lines.filter(\.isUsable)
     }
 
     private static func dateText(_ date: Date, timeZone: TimeZone) -> String {

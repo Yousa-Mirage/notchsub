@@ -58,7 +58,7 @@ final class MeetingHistoryModel {
     }
 
     var visibleLines: [TranscriptLine] {
-        showFlagged ? lines : lines.filter { $0.segment.flags.isEmpty }
+        showFlagged ? lines : lines.filter(\.isUsable)
     }
 
     func start() {

@@ -10,7 +10,7 @@ struct MeetingSummaryPanel: View {
 
     private var state: MeetingSummaryState { model.summary }
     private var isBusy: Bool { service.isBusy(session.id) }
-    private var hasSentences: Bool { model.lines.contains { $0.segment.flags.isEmpty } }
+    private var hasSentences: Bool { model.lines.contains(where: \.isUsable) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
