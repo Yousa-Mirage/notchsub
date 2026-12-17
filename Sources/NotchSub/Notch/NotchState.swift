@@ -8,13 +8,23 @@ final class NotchState {
     var isHovering = false
     var geometry = NotchGeometry(screenFrame: .zero, notchSize: CGSize(width: 180, height: 32), hasNotch: false)
     var expandedSize = CGSize(width: 640, height: 200)
+    /// The meeting state; while a meeting is open the collapsed notch grows wings that show it
+    /// (`CollapsedActivityIndicator`).
+    var activity: ListeningPhase = .idle
+
+    /// Width of each wing of the collapsed notch while a meeting is open.
+    nonisolated static let indicatorWing: CGFloat = 22
+
+    /// Extra width on each side of the hot zone, so the wings are clickable too.
+    var hotZoneExtraWidth: CGFloat { activity == .idle ? 0 : Self.indicatorWing }
 
     /// Radius of the concave "ear" at the top corners.
     var earRadius: CGFloat { isExpanded ? 14 : 6 }
 
     var collapsedSize: CGSize {
         let grow: CGFloat = isHovering ? 1 : 0
-        return CGSize(width: geometry.notchSize.width + 12 + grow * 16, height: geometry.notchSize.height + grow * 5)
+        let wings: CGFloat = activity == .idle ? 0 : 2 * Self.indicatorWing
+        return CGSize(width: geometry.notchSize.width + 12 + wings + grow * 16, height: geometry.notchSize.height + grow * 5)
     }
 
     var currentSize: CGSize { isExpanded ? expandedSize : collapsedSize }

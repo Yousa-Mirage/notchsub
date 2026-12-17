@@ -28,9 +28,14 @@ struct NotchShape: Shape {
 }
 
 struct NotchActions {
+    /// Start when idle, pause while listening, resume when paused.
     var togglePause: () -> Void
+    /// End the meeting and save it to Meeting Records.
+    var endMeeting: () -> Void
     var openSettings: () -> Void
-    var collapse: () -> Void
+    /// Hide the pane; listening goes on.
+    var hide: () -> Void
+    /// Clear the lines on screen (the meeting record is kept).
     var clear: () -> Void
     /// Performs a notice's action (its button in the header).
     var perform: (NoticeAction) -> Void
@@ -51,6 +56,14 @@ struct NotchRootView: View {
                 .frame(width: size.width, height: size.height)
                 .shadow(color: .black.opacity(state.isExpanded ? 0.35 : 0), radius: 12, y: 4)
 
+            if !state.isExpanded, state.activity != .idle {
+                CollapsedActivityIndicator(
+                    phase: state.activity, isCapturing: store.isCapturing, level: store.level,
+                    width: size.width, height: state.geometry.notchSize.height
+                )
+                .transition(.opacity)
+            }
+
             if state.isExpanded {
                 ExpandedContent(store: store, settings: settings, translator: translator, actions: actions)
                     .padding(.top, state.geometry.notchSize.height + 4)
@@ -59,11 +72,11 @@ struct NotchRootView: View {
                     .frame(width: size.width, height: size.height, alignment: .top)
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
 
-                // When open, clicking the notch itself closes the pane.
+                // When open, clicking the notch itself hides the pane.
                 Color.clear
                     .frame(width: state.geometry.notchSize.width, height: state.geometry.notchSize.height)
                     .contentShape(Rectangle())
-                    .onTapGesture(perform: actions.collapse)
+                    .onTapGesture(perform: actions.hide)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -71,6 +84,7 @@ struct NotchRootView: View {
         .animation(.spring(response: 0.42, dampingFraction: 0.8), value: state.isExpanded)
         .animation(.easeInOut(duration: 0.2), value: state.expandedSize)
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: state.isHovering)
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: state.activity)
         .environment(\.colorScheme, .dark)
     }
 }
@@ -137,11 +151,7 @@ private struct HeaderBar: View {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
                 .background(Capsule().fill(.white.opacity(0.1)))
-            IconButton(symbol: store.wantsListening ? "pause.fill" : "play.fill",
-                       help: store.wantsListening ? String(localized: "Pause") : String(localized: "Start"), action: actions.togglePause)
-            IconButton(symbol: "trash", help: String(localized: "Clear"), action: actions.clear)
-            IconButton(symbol: "gearshape.fill", help: String(localized: "Settings"), action: actions.openSettings)
-            IconButton(symbol: "chevron.up", help: String(localized: "Close"), action: actions.collapse)
+            MeetingButtons(phase: store.phase, actions: actions)
         }
         .frame(height: 20)
     }
@@ -149,28 +159,36 @@ private struct HeaderBar: View {
     private var statusColor: Color {
         if store.primaryNotice != nil { return .orange }
         if store.isCapturing { return .red }
-        switch store.engineState {
-        case .downloading, .loading: return .yellow
-        case .failed: return .orange
-        default: return .gray
+        switch store.phase {
+        case .idle: return .gray
+        case .paused: return .orange
+        case .listening:
+            switch store.engineState {
+            case .failed: return .orange
+            default: return .yellow
+            }
         }
     }
 
     private var statusText: String {
         if let notice = store.primaryNotice { return notice.message }
-        switch store.engineState {
-        case let .downloading(progress): return String(localized: "Downloading model \(Int(progress * 100))%")
-        case .loading: return String(localized: "Preparing model (first launch can take a few minutes)…")
-        case let .failed(message): return String(localized: "Model error: \(message)")
-        case .idle: return String(localized: "Starting…")
-        case .ready: break
-        }
-        if store.isCapturing {
+        switch store.phase {
+        case .idle:
+            return String(localized: "Not listening")
+        case .paused:
+            return String(localized: "Paused — the meeting stays open")
+        case .listening:
+            switch store.engineState {
+            case let .downloading(progress): return String(localized: "Downloading model \(Int(progress * 100))%")
+            case .loading: return String(localized: "Preparing model (first launch can take a few minutes)…")
+            case let .failed(message): return String(localized: "Model error: \(message)")
+            case .idle, .ready: break
+            }
+            guard store.isCapturing else { return String(localized: "Starting…") }
             if let reason = store.llmTranslation.pauseDescription { return reason }
             if case .resumed = store.llmTranslation { return String(localized: "Live — LLM translation resumed") }
             return String(localized: "Live")
         }
-        return store.wantsListening ? String(localized: "Starting…") : String(localized: "Paused")
     }
 }
 
@@ -191,6 +209,35 @@ private struct NoticeActionButton: View {
             .padding(.vertical, 2)
             .background(Capsule().fill(Color.orange.opacity(hovering ? 0.28 : 0.16)))
             .onHover { hovering = $0 }
+    }
+}
+
+/// Pause/Resume (or Start), End Meeting, Clear, Settings and Hide.
+private struct MeetingButtons: View {
+    let phase: ListeningPhase
+    let actions: NotchActions
+
+    var body: some View {
+        HStack(spacing: 10) {
+            switch phase {
+            case .idle:
+                IconButton(symbol: "play.fill", help: String(localized: "Start subtitles"), action: actions.togglePause)
+            case .listening:
+                IconButton(symbol: "pause.fill", help: String(localized: "Pause (the meeting stays open)"), action: actions.togglePause)
+            case .paused:
+                IconButton(symbol: "play.fill", help: String(localized: "Resume the meeting"), action: actions.togglePause)
+            }
+            if phase != .idle {
+                IconButton(symbol: "stop.fill", help: String(localized: "End the meeting and save it to Meeting Records"), action: actions.endMeeting)
+            }
+            IconButton(symbol: "trash", help: String(localized: "Clear the lines on screen (the meeting record is kept)"), action: actions.clear)
+            IconButton(symbol: "gearshape.fill", help: String(localized: "Settings"), action: actions.openSettings)
+            IconButton(
+                symbol: "chevron.up",
+                help: phase == .listening ? String(localized: "Hide (subtitles keep running)") : String(localized: "Hide"),
+                action: actions.hide
+            )
+        }
     }
 }
 

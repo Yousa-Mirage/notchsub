@@ -32,7 +32,8 @@ final class AppSettings {
     var modelVariant: String { didSet { defaults.set(modelVariant, forKey: SettingsKey.modelVariant) } }
     var fontSize: Double { didSet { defaults.set(fontSize, forKey: SettingsKey.fontSize) } }
     var showOriginal: Bool { didSet { defaults.set(showOriginal, forKey: SettingsKey.showOriginal) } }
-    /// Don't close the pane when clicking outside while listening.
+    /// While listening, keep the pane open when clicking outside it (e.g. into the meeting app). Hiding the pane
+    /// never stops listening; this only decides whether the subtitles stay in view.
     var keepOpenWhileListening: Bool { didSet { defaults.set(keepOpenWhileListening, forKey: SettingsKey.keepOpenWhileListening) } }
     /// Which screen the subtitles are shown on.
     var displayMode: DisplayMode { didSet { defaults.set(displayMode.storageValue, forKey: SettingsKey.displayMode) } }

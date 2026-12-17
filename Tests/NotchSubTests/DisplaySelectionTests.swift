@@ -124,6 +124,14 @@ private enum Fixture {
         #expect(!geometry.hotZoneContains(CGPoint(x: midX, y: 1400)))
         #expect(!geometry.hotZoneContains(CGPoint(x: midX + 200, y: 1440)))
     }
+
+    @Test func theCollapsedNotchsWingsWidenTheHotZone() {
+        let geometry = NotchGeometry(display: Fixture.right)
+        let edge = Fixture.right.frame.midX + geometry.notchSize.width / 2 + 10
+        let onWing = CGPoint(x: edge + 15, y: 1440)
+        #expect(!geometry.hotZoneContains(onWing))
+        #expect(geometry.hotZoneContains(onWing, extraWidth: NotchState.indicatorWing))
+    }
 }
 
 @Suite struct DisplayChoiceTests {
