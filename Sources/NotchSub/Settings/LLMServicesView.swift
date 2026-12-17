@@ -4,7 +4,6 @@ import SwiftUI
 /// The "LLM Services" window: service list on the left, editing and connection testing on the right.
 struct LLMServicesView: View {
     @Bindable var model: LLMServicesModel
-    let targetCode: String
     @State private var selection: UUID?
 
     var body: some View {
@@ -44,7 +43,7 @@ struct LLMServicesView: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
             if let profile = model.profile(id: selection) {
-                LLMProfileEditor(model: model, original: profile, targetCode: targetCode)
+                LLMProfileEditor(model: model, original: profile)
                     .id(profile.id)
             } else {
                 ContentUnavailableView(
@@ -63,7 +62,6 @@ struct LLMServicesView: View {
 private struct LLMProfileEditor: View {
     let model: LLMServicesModel
     let original: LLMProfile
-    let targetCode: String
 
     @State private var draft: LLMProfile
     @State private var apiKey = ""
@@ -76,10 +74,9 @@ private struct LLMProfileEditor: View {
     @State private var isTesting = false
     @State private var confirmDelete = false
 
-    init(model: LLMServicesModel, original: LLMProfile, targetCode: String) {
+    init(model: LLMServicesModel, original: LLMProfile) {
         self.model = model
         self.original = original
-        self.targetCode = targetCode
         _draft = State(initialValue: original)
         _headersText = State(initialValue: Self.headersText(original.headers))
     }
@@ -255,7 +252,7 @@ private struct LLMProfileEditor: View {
         testResult = nil
         let draft = editedProfile
         let key = apiKey
-        let target = targetCode
+        let target = model.targetCode()
         Task {
             testResult = await LLMServicesModel.test(draft: draft, apiKey: key, targetCode: target)
             isTesting = false

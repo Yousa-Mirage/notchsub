@@ -7,6 +7,8 @@ import Observation
 @Observable
 final class LLMServicesModel {
     let store: LLMProfileStore
+    /// The current target language code, read when a connection test runs (it may change while the window is open).
+    @ObservationIgnored let targetCode: @MainActor () -> String
     /// Called after a profile is added, edited, or deleted (so `AppController` recreates the translator).
     @ObservationIgnored var onChange: () -> Void = {}
 
@@ -15,8 +17,9 @@ final class LLMServicesModel {
 
     @ObservationIgnored private var observation: Task<Void, Never>?
 
-    init(store: LLMProfileStore) {
+    init(store: LLMProfileStore, targetCode: @escaping @MainActor () -> String) {
         self.store = store
+        self.targetCode = targetCode
         profiles = (try? store.profiles()) ?? []
         let observation = ValueObservation.tracking { try LLMProfile.order(Column("createdAt")).fetchAll($0) }
         let writer = store.database.writer

@@ -19,13 +19,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = controller
         let settings = settings
 
-        llmServices = controller.profileStore.map(LLMServicesModel.init(store:))
+        llmServices = controller.profileStore.map { LLMServicesModel(store: $0) { settings.target.code } }
         llmServices?.onChange = { controller.translationEngineChanged() }
         let llmServices = llmServices
         llmServicesWindow = HostedWindowController(
             title: String(localized: "LLM Services"), size: NSSize(width: 820, height: 600), autosaveName: "LLMServices"
         ) {
-            llmServices.map { LLMServicesView(model: $0, targetCode: settings.target.code) }
+            llmServices.map { LLMServicesView(model: $0) }
         }
 
         glossaryWindow = HostedWindowController(
