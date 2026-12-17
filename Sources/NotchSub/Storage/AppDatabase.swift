@@ -139,6 +139,17 @@ final class AppDatabase: Sendable {
             try db.create(index: "summaries_on_session_created", on: "summaries", columns: ["sessionId", "createdAt"])
         }
 
+        // `belongsTo` also created a one-column index on each foreign key, and every one of them is a prefix of
+        // another index: `segments_on_sessionId` of `segments_on_session_start` (sessionId, startMs),
+        // `translations_on_segmentId` of the primary key (segmentId, engine, model), and `summaries_on_sessionId` of
+        // `summaries_on_session_created` (sessionId, createdAt). SQLite uses the longer indexes for the same lookups,
+        // including the cascading deletes, so the copies only cost disk space and work on every insert.
+        migrator.registerMigration("v5-drop-redundant-indexes") { db in
+            for index in ["segments_on_sessionId", "translations_on_segmentId", "summaries_on_sessionId"] {
+                try db.execute(sql: "DROP INDEX IF EXISTS \(index.quotedDatabaseIdentifier)")
+            }
+        }
+
         return migrator
     }
 }

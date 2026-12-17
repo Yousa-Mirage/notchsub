@@ -130,4 +130,50 @@ import Testing
         let sessionCount = try reopened.writer.read { try MeetingSession.fetchCount($0) }
         #expect(sessionCount == 1)
     }
+
+    /// The one-column foreign key indexes are gone, and the queries that used them use the longer indexes instead.
+    @Test func redundantForeignKeyIndexesAreDropped() throws {
+        let database = try AppDatabase.inMemory()
+        try database.writer.read { db in
+            let names = try ["segments", "translations", "summaries"].flatMap { try db.indexes(on: $0).map(\.name) }
+            #expect(!names.contains("segments_on_sessionId"))
+            #expect(!names.contains("translations_on_segmentId"))
+            #expect(!names.contains("summaries_on_sessionId"))
+            #expect(names.contains("segments_on_session_start"))
+            #expect(names.contains("summaries_on_session_created"))
+
+            func plan(_ sql: String) throws -> String {
+                try Row.fetchAll(db, sql: "EXPLAIN QUERY PLAN " + sql, arguments: ["x"])
+                    .map { $0["detail"] as String }.joined(separator: "\n")
+            }
+            let count = try plan("SELECT count(*) FROM segments WHERE sessionId = ?")
+            #expect(count.contains("segments_on_session_start"))
+            let translations = try plan("""
+                SELECT translations.* FROM translations JOIN segments ON segments.id = translations.segmentId
+                WHERE segments.sessionId = ?
+                """)
+            #expect(translations.contains("segments_on_session_start"))
+            #expect(translations.contains("sqlite_autoindex_translations_1"))
+            #expect(!translations.contains("SCAN"))
+            let summaries = try plan("SELECT * FROM summaries WHERE sessionId = ? ORDER BY createdAt DESC")
+            #expect(summaries.contains("summaries_on_session_created"))
+        }
+    }
+
+    /// Deleting a session still cascades to its sentences and their translations.
+    @Test func deletingASessionCascadesWithoutTheDroppedIndexes() throws {
+        let database = try AppDatabase.inMemory()
+        let session = try makeSession(database)
+        let segment = makeSegment(session, "Hello", at: 0)
+        try database.writer.write { db in
+            try segment.insert(db)
+            try TranslationRecord(
+                segmentId: segment.id, engine: "apple", model: "", targetLanguage: "zh-Hans",
+                text: "你好", latencyMs: nil, createdAt: Date()
+            ).insert(db)
+            _ = try session.delete(db)
+            #expect(try SegmentRecord.fetchCount(db) == 0)
+            #expect(try TranslationRecord.fetchCount(db) == 0)
+        }
+    }
 }
