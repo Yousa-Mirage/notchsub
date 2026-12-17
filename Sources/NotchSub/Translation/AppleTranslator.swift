@@ -63,11 +63,8 @@ final class AppleTranslator {
     func loadTargetLanguages() async {
         var seen = Set<String>()
         let options = await LanguageAvailability().supportedLanguages.compactMap { language -> LanguageOption? in
-            guard let code = language.languageCode?.identifier else { return nil }
-            let id = code == "zh"
-                ? (language.maximalIdentifier.contains("Hant") ? "zh-Hant" : "zh-Hans")
-                : code
-            return seen.insert(id).inserted ? LanguageOption(code: id) : nil
+            guard let option = LanguageOption(language: language) else { return nil }
+            return seen.insert(option.code).inserted ? option : nil
         }
         targetLanguages = options.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

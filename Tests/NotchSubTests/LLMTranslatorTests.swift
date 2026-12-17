@@ -228,7 +228,7 @@ private final class PartialLog: @unchecked Sendable {
     }
 
     @Test func englishLanguageNames() {
-        #expect(LLMTranslator.englishName(for: "zh-Hans") == "Chinese, Simplified" || LLMTranslator.englishName(for: "zh-Hans").contains("Chinese"))
-        #expect(LLMTranslator.englishName(for: "ja") == "Japanese")
+        #expect(LanguageOption(code: "zh-Hans").promptName.contains("Chinese"))
+        #expect(LanguageOption(code: "ja").promptName == "Japanese")
     }
 }

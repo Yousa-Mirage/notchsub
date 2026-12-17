@@ -102,7 +102,7 @@ final class LLMServicesModel {
         }
         let configuration = LLMTranslator.Configuration(
             engineID: draft.engineID, model: draft.model, targetCode: targetCode,
-            targetName: LLMTranslator.englishName(for: targetCode), sourceName: "English"
+            targetName: LanguageOption(code: targetCode).promptName, sourceName: "English"
         )
         let request = LLMTranslator.makeRequest(
             text: "Hi everyone, let's get started with the weekly sync.", context: [], configuration: configuration

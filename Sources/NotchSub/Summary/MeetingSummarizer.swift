@@ -11,7 +11,7 @@ import os
 /// Parts run one after another: gentle on local models and rate limits, and the progress reads naturally.
 struct MeetingSummarizer: Sendable {
     struct Configuration: Sendable {
-        /// English name of the language to write in (`LLMTranslator.englishName(for:)`), used in the prompt.
+        /// English name of the language to write in (`LanguageOption.promptName`), used in the prompt.
         var languageName: String
         var budget: SummaryPrompt.Budget
         var temperature: Double? = 0.2

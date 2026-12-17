@@ -569,8 +569,8 @@ final class AppController {
                 engineID: profile.engineID,
                 model: profile.effectiveModel,
                 targetCode: settings.target.code,
-                targetName: LLMTranslator.englishName(for: settings.target.code),
-                sourceName: settings.source.recognitionCode.map(LLMTranslator.englishName(for:)),
+                targetName: settings.target.promptName,
+                sourceName: settings.source.recognitionCode.map { LanguageOption(code: $0).promptName },
                 maxConcurrency: profile.maxConcurrency,
                 // The first request to a local model may need to load the model first, so allow more time.
                 timeout: .seconds(profile.isLocal ? 20 : 10),

@@ -174,7 +174,7 @@ final class MeetingSummaryService {
         do {
             try await database.beginSummary(record)
             let summarizer = MeetingSummarizer(provider: try makeProvider(profile), configuration: .init(
-                languageName: LLMTranslator.englishName(for: target),
+                languageName: LanguageOption(code: target).promptName,
                 budget: SummaryPrompt.budget(for: profile)
             ))
             let token = tasks[sessionId]?.token

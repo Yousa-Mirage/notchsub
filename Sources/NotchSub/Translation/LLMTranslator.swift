@@ -252,9 +252,4 @@ final class LLMTranslator: @unchecked Sendable {
         ([configuration.engineID, configuration.model, configuration.targetCode, text] + context.map { $0.0 + "\u{1}" + ($0.1 ?? "") })
             .joined(separator: "\u{2}")
     }
-
-    /// English name of a language code, used in the prompt (`zh-Hans` → "Chinese (Simplified)").
-    static func englishName(for code: String) -> String {
-        Locale(identifier: "en").localizedString(forIdentifier: code) ?? code
-    }
 }

@@ -91,7 +91,7 @@ enum SummaryTool {
 
             let started = ContinuousClock.now
             let summarizer = MeetingSummarizer(provider: provider, configuration: .init(
-                languageName: LLMTranslator.englishName(for: language), budget: budget
+                languageName: LanguageOption(code: language).promptName, budget: budget
             ))
             let output = try await summarizer.summarize(transcript) { progress in
                 print("[summary] \(progress.completed)/\(progress.total)")
