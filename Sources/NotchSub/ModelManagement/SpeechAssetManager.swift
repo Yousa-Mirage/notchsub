@@ -6,8 +6,6 @@ import Observation
 @MainActor
 @Observable
 final class SpeechAssetManager {
-    static let shared = SpeechAssetManager()
-
     /// Source-language code the state below belongs to; `nil` for automatic detection.
     private(set) var languageCode: String?
     /// Apple Speech locale for `languageCode`; `nil` if there is none (automatic or unsupported).

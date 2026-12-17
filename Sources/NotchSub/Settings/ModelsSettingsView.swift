@@ -5,13 +5,13 @@ import SwiftUI
 struct ModelsSettingsView: View {
     @Bindable var settings: AppSettings
     let manager: ModelManager
+    let speechAssets: SpeechAssetManager
     let store: SubtitleStore
 
     @Environment(\.dismiss) private var dismiss
     @State private var pendingDelete: InstalledModel?
     @State private var confirmingCleanup = false
     @State private var alertMessage: String?
-    private var speechAssets: SpeechAssetManager { .shared }
 
     var body: some View {
         VStack(spacing: 0) {

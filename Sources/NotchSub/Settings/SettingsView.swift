@@ -14,11 +14,12 @@ struct SettingsView: View {
     let translator: AppleTranslator
     /// The LLM profiles; `nil` when the database can't be opened (only Apple translation is available).
     var catalog: LLMProfileCatalog?
+    let models: ModelManager
+    let speechAssets: SpeechAssetManager
     let actions: SettingsActions
 
     @State private var downloadConfig: TranslationSession.Configuration?
     @State private var showingModels = false
-    private var models: ModelManager { .shared }
 
     var body: some View {
         Form {
@@ -121,7 +122,7 @@ struct SettingsView: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .sheet(isPresented: $showingModels) {
-            ModelsSettingsView(settings: settings, manager: models, store: store)
+            ModelsSettingsView(settings: settings, manager: models, speechAssets: speechAssets, store: store)
         }
         .task { await translator.refreshStatus() }
         .translationTask(downloadConfig) { session in

@@ -25,8 +25,6 @@ enum SettingsKey {
 @MainActor
 @Observable
 final class AppSettings {
-    static let shared = AppSettings()
-
     private let defaults: UserDefaults
 
     var sourceLanguage: String { didSet { defaults.set(sourceLanguage, forKey: SettingsKey.sourceLanguage) } }

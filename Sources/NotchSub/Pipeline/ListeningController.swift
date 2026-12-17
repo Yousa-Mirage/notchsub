@@ -1,21 +1,13 @@
-import AppKit
 import Foundation
-import Observation
-import os
 
 /// Starts and stops listening, and wires the parts of the audio → text → translation → UI flow together.
 @MainActor
 final class ListeningController {
-    let settings: AppSettings
-    let store = SubtitleStore()
-    let translator = AppleTranslator()
-    /// Meeting-notes database; `nil` if it failed to open (subtitles still work, they just are not saved).
-    let database: AppDatabase?
+    private let settings: AppSettings
+    private let store: SubtitleStore
     private let recorder: MeetingRecorder?
-    /// LLM service profiles; `nil` if the database cannot be opened (only Apple translation is available).
-    let catalog: LLMProfileCatalog?
     /// Apple vs LLM translation of the subtitles.
-    let translation: TranslationCoordinator
+    private let translation: TranslationCoordinator
 
     private let buffer = SampleBuffer()
     /// Chooses and loads the transcription engines.
@@ -32,32 +24,24 @@ final class ListeningController {
     /// Reactions to settings changes.
     private var settingsObservers: [AnyObject] = []
 
-    /// Id of the session being recorded (it cannot be deleted from the meeting-notes window).
-    nonisolated var activeSessionId: UUID? { recorder?.currentSession?.id }
+    /// Called with the id of a recorded session once listening stops.
+    var onSessionEnded: ((UUID) -> Void)?
 
-    init(settings: AppSettings) {
+    init(
+        settings: AppSettings,
+        store: SubtitleStore,
+        translation: TranslationCoordinator,
+        recorder: MeetingRecorder?,
+        models: ModelManager,
+        speechAssets: SpeechAssetManager
+    ) {
         self.settings = settings
-
-        do {
-            let database = try AppDatabase.openOnDisk()
-            try database.closeUnfinishedSessions()
-            self.database = database
-            recorder = MeetingRecorder(database: database)
-        } catch {
-            database = nil
-            recorder = nil
-            store.post(String(localized: "Couldn’t open the meeting records database: \(error.localizedDescription)"), from: .database)
-        }
-        catalog = database.map { LLMProfileCatalog(store: LLMProfileStore(database: $0)) }
-        translation = TranslationCoordinator(
-            settings: settings, store: store, apple: translator, catalog: catalog, database: database, recorder: recorder
-        )
-        recorder?.onError = { [weak store] message in
-            Task { @MainActor in store?.post(message, from: .recording) }
-        }
+        self.store = store
+        self.translation = translation
+        self.recorder = recorder
         capture = SystemCaptureSession(source: SystemAudioCapture(), buffer: buffer, recorder: recorder, store: store)
         engines = EngineCoordinator(
-            settings: settings, store: store, buffer: buffer, models: .shared, speechAssets: .shared
+            settings: settings, store: store, buffer: buffer, models: models, speechAssets: speechAssets
         )
         subtitles = SubtitleFlow(store: store, recorder: recorder, translation: translation)
         capture.delegate = self
@@ -65,9 +49,8 @@ final class ListeningController {
         subtitles.onConfirmed = { [weak self] segment in self?.microphone.noteRemote(segment) }
     }
 
+    /// Loads the engines and starts reacting to settings changes.
     func bootstrap() {
-        translation.start()
-        Task { await translator.loadTargetLanguages() }
         engines.reload()
         observeSettings()
     }
@@ -105,7 +88,7 @@ final class ListeningController {
         capture.cancelRetry()
         capture.stop()
         recorder?.end()
-        meetingEnded(endedSession)
+        if let endedSession { onSessionEnded?(endedSession) }
     }
 
     func toggleListening() {
@@ -118,20 +101,6 @@ final class ListeningController {
             return
         }
         subtitles.start(transcriber, language: settings.source.recognitionCode)
-    }
-
-    // MARK: - Meeting summaries
-
-    /// Post-meeting summaries; `nil` when the database can't be opened.
-    private(set) lazy var summaries: MeetingSummaryService? = database.flatMap { database in
-        catalog.map { MeetingSummaryService(database: database, catalog: $0, settings: settings) }
-    }
-
-    /// Hands a session that just ended to the summary service, which decides whether to summarize it automatically
-    /// (after the session's LLM translations still streaming have finished).
-    private func meetingEnded(_ sessionId: UUID?) {
-        guard let sessionId else { return }
-        summaries?.sessionEnded(sessionId) { [weak self] in self?.translation.hasStreamingTranslations ?? false }
     }
 }
 
