@@ -5,9 +5,9 @@ import Translation
 
 /// Apple's on-device (free, offline) translation engine.
 ///
-/// On macOS 15, a `TranslationSession` can only be obtained through SwiftUI's `.translationTask`.
-/// So an invisible `TranslationHost` view inside the split keeps the session open,
-/// and the `run(session:)` loop translates queued jobs in order.
+/// The session comes from SwiftUI's `.translationTask`, which also asks the user to download a missing language pack.
+/// An invisible `TranslationHost` view in the notch panel keeps the session open, and the `run(session:)` loop
+/// translates queued jobs in order.
 @MainActor
 @Observable
 final class AppleTranslator {
