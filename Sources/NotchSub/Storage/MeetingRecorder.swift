@@ -67,7 +67,7 @@ final class MeetingRecorder: @unchecked Sendable {
             return created
         }
         guard let new else { return }
-        write(String(localized: "Couldn’t save the new session")) { try new.insert($0) }
+        write(String(localized: "Couldn’t save the new meeting")) { try new.insert($0) }
     }
 
     /// Appends session audio (16 kHz mono). It must match the samples fed to the transcription buffer exactly,
@@ -94,7 +94,7 @@ final class MeetingRecorder: @unchecked Sendable {
                 if count == 0 { try? FileManager.default.removeItem(at: url) }
             }
         }
-        write(String(localized: "Couldn’t finish the session")) { db in
+        write(String(localized: "Couldn’t finish saving the meeting")) { db in
             if count == 0 {
                 _ = try current.delete(db)
             } else {

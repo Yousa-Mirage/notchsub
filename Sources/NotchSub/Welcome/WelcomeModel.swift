@@ -60,11 +60,10 @@ final class WelcomeModel {
     /// Apple Speech can transcribe the spoken language: it is a specific language (not "Detect automatically") and
     /// Apple has a model for it on this Mac. `nil` while that is being checked.
     var appleSpeechSupported: Bool? {
-        if settings.source == .auto { return false }
-        guard speechStateIsCurrent else { return nil }
-        guard speechAssets.locale != nil else { return false }
-        guard let status = speechAssets.status else { return nil }
-        return status != .unsupported
+        SettingsRules.appleSpeechSupport(
+            source: settings.source, stateLanguageCode: speechAssets.languageCode,
+            locale: speechAssets.locale, status: speechAssets.status
+        )
     }
 
     var appleSpeechStatus: SpeechAssets.Status? {

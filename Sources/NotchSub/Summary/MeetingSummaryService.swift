@@ -66,7 +66,7 @@ final class MeetingSummaryService {
             return .unavailable(String(localized: "Meeting summaries are turned off in Settings."))
         }
         guard let profile else {
-            return .unavailable(String(localized: "Summaries need an LLM service. Add one in Settings → LLM Services."))
+            return .unavailable(String(localized: "Summaries need an AI service. Add one in Settings → Meetings."))
         }
         if profile.kind == .appleOnDevice, let reason = AppleOnDeviceProvider.unavailableReason {
             return .unavailable(reason)

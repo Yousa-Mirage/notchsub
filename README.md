@@ -31,7 +31,7 @@ curl -fsSL https://wutlu.github.io/notchsub/install.sh | bash
 
 Requirements: Apple Silicon Mac (M1 or newer), macOS 26 or later.
 
-On first launch a welcome window walks you through the languages, the speech recognition engine and the System Audio Recording permission. Nothing is downloaded until you click: Apple Speech needs a small system download for your language; Whisper (any language, automatic detection) needs a ~630 MB model, which macOS compiles for the Neural Engine the first time it is used (this can take several minutes; later starts take a few seconds). The model loads when you start subtitles and is unloaded again after 15 idle minutes. To get translations, download the language pack in the welcome window or in Settings → Translation pack → Download. You can reopen the welcome window from the menu bar (Getting Started…).
+On first launch a welcome window walks you through the languages, the speech recognition engine and the System Audio Recording permission. Nothing is downloaded until you click: Apple Speech needs a small system download for your language; Whisper (any language, automatic detection) needs a ~630 MB model, which macOS compiles for the Neural Engine the first time it is used (this can take several minutes; later starts take a few seconds). The model loads when you start subtitles and is unloaded again after 15 idle minutes. To get translations, download the offline translation languages in the welcome window or in Settings → General → Offline translation languages → Download. You can reopen the welcome window from the menu bar (Getting Started…).
 
 Click the notch to start. **Pause** keeps the same meeting open and **Resume** continues it; **End Meeting** saves it to Meeting Records (and runs the automatic summary if it is on). Hiding the panel doesn't stop the subtitles: a red dot beside the notch shows that NotchSub is listening.
 
@@ -84,7 +84,7 @@ build/NotchSub.app/Contents/MacOS/NotchSub --selftest meeting.m4a --lang auto --
 
 Add `--db <file.sqlite>` to also save the run as a meeting record (audio goes to `sessions/` next to the database).
 
-`--llm`, `--settings`, `--history` and `--welcome` open the LLM services, settings, meeting-records and welcome windows at launch.
+`--llm`, `--settings`, `--history` and `--welcome` open the AI Services, Settings, Meeting Records and welcome windows at launch.
 
 To try the meeting-records window against test data instead of your real records, point the data folder elsewhere (models are not affected):
 

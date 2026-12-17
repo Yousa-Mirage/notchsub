@@ -14,7 +14,7 @@ struct AppleOnDeviceProvider: LLMProvider {
             switch reason {
             case .deviceNotEligible: return String(localized: "This Mac does not support Apple Intelligence.")
             case .appleIntelligenceNotEnabled: return String(localized: "Apple Intelligence is turned off in System Settings.")
-            case .modelNotReady: return String(localized: "The on-device model is still downloading or preparing.")
+            case .modelNotReady: return String(localized: "Apple Intelligence is still getting its model ready.")
             @unknown default: return String(describing: reason)
             }
         }

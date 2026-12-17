@@ -132,7 +132,7 @@ enum HTTPStreaming {
 
     static func endpoint(_ base: URL?, _ path: String) throws -> URL {
         guard let base, let scheme = base.scheme?.lowercased(), ["http", "https"].contains(scheme) else {
-            throw LLMError.invalidConfiguration(String(localized: "The base URL must start with http:// or https://"))
+            throw LLMError.invalidConfiguration(String(localized: "The server address must start with http:// or https://"))
         }
         return path.split(separator: "/").reduce(base) { $0.appendingPathComponent(String($1)) }
     }

@@ -5,124 +5,64 @@ import SwiftUI
 struct SettingsActions {
     var openLLMServices: () -> Void
     var openGlossary: () -> Void
+    /// Reopens the welcome window.
+    var openWelcome: () -> Void
+    var openMeetingRecords: () -> Void
+    var backUpMeetingRecords: () -> Void
 }
 
-struct SettingsView: View {
-    @Bindable var settings: AppSettings
+/// Everything the Settings tabs read and change.
+struct SettingsContext {
+    let settings: AppSettings
     let store: SubtitleStore
     let translator: AppleTranslator
-    /// The LLM profiles; `nil` when the database can't be opened (only Apple translation is available).
-    var catalog: LLMProfileCatalog?
+    /// The AI services; `nil` when the database can't be opened (only Apple Translation is available).
+    let catalog: LLMProfileCatalog?
     let models: ModelManager
     let speechAssets: SpeechAssetManager
+    /// The meeting records database opened.
+    let hasDatabase: Bool
     let actions: SettingsActions
+}
 
-    @State private var showingModels = false
+/// The content of one Settings tab (`SettingsWindowController` puts them in a toolbar-style tab view).
+struct SettingsView: View {
+    let tab: SettingsTab
+    let context: SettingsContext
 
     var body: some View {
-        Form {
-            Section("Languages") {
-                Picker("Spoken language", selection: $settings.sourceLanguage) {
-                    Text(LanguageOption.auto.name).tag(LanguageOption.auto.code)
-                    Divider()
-                    ForEach(LanguageOption.spokenLanguages) { Text($0.name).tag($0.code) }
-                }
-                Picker("Translate to", selection: $settings.targetLanguage) {
-                    ForEach(translationTargetOptions(settings, translator)) { Text($0.name).tag($0.code) }
-                }
-                TranslationPackRow(settings: settings, translator: translator)
-            }
-
-            Section("Translation engine") {
-                Picker("Translate sentences with", selection: $settings.translationEngine) {
-                    Text("Apple Translation (on-device)").tag(TranslationEngineChoice.apple)
-                    if let profiles = catalog?.profiles, !profiles.isEmpty {
-                        Divider()
-                        ForEach(profiles) { profile in
-                            Text(profile.pickerLabel).tag(TranslationEngineChoice.llm(profile.id))
-                        }
-                    }
-                }
-                .disabled(catalog == nil)
-                if let profile = LLMProfileResolver.translationProfile(settings.translationEngine, in: catalog?.profiles ?? []) {
-                    TranslationPrivacyNote(profile: profile)
-                    Text("Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                HStack {
-                    Button("LLM Services…") { actions.openLLMServices() }
-                    Button("Glossary…") { actions.openGlossary() }
-                }
-                .disabled(catalog == nil)
-            }
-
-            Section("Speech recognition (on-device)") {
-                Picker("Speech recognition engine", selection: $settings.transcriptionEngine) {
-                    ForEach(TranscriptionEngineKind.allCases) { Text($0.name).tag($0) }
-                }
-                if let fallback = store.transcriptionFallback {
-                    Text(fallback.message).font(.callout).foregroundStyle(.secondary)
-                }
-                // List only downloaded models (the currently selected one is kept even if not on disk); download and delete live in "Manage Models".
-                Picker("Whisper model", selection: $settings.modelVariant) {
-                    ForEach(models.pickerVariants, id: \.self) { Text(models.pickerLabel(for: $0)).tag($0) }
-                }
-                LabeledContent("Status") { Text(engineStatusText).foregroundStyle(.secondary) }
-                if store.engineState == .loading {
-                    Text("The first time a model is used, macOS compiles it for the Neural Engine. This can take a few minutes; later launches are fast.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                Button("Manage Models…") { showingModels = true }
-            }
-
-            Section("Meeting Records") {
-                Toggle("Save meeting audio", isOn: $settings.archiveAudio)
-                Text("Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next session.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-
-            SummarySettingsSection(settings: settings, catalog: catalog)
-
-            MicrophoneSettingsSection(settings: settings)
-
-            Section("Appearance") {
-                LabeledContent("Text size") {
-                    HStack {
-                        Slider(value: $settings.fontSize, in: 13 ... 28, step: 1)
-                        Text(verbatim: "\(Int(settings.fontSize)) pt").monospacedDigit().frame(width: 44)
-                    }
-                }
-                Toggle("Also show original text", isOn: $settings.showOriginal)
-                Toggle("Stay open when clicking outside while listening", isOn: $settings.keepOpenWhileListening)
-                DisplayPicker(settings: settings)
-            }
-
-            Section {
-                Text("NotchSub listens to audio your Mac plays. It uses the microphone only if you turn on “Transcribe my microphone” above. On first launch macOS asks for “System Audio Recording” permission. If you denied it, go to System Settings → Privacy & Security → Screen & System Audio Recording.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                Button("Open Privacy Settings") {
-                    NSWorkspace.shared.open(SystemAudioPermission.settingsURL)
-                }
+        Group {
+            switch tab {
+            case .general: GeneralSettingsTab(context: context)
+            case .subtitles: SubtitlesSettingsTab(settings: context.settings)
+            case .speech: SpeechSettingsTab(context: context)
+            case .translation: TranslationSettingsTab(context: context)
+            case .meetings: MeetingsSettingsTab(context: context)
+            case .about: AboutSettingsTab(context: context)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
-        .sheet(isPresented: $showingModels) {
-            ModelsSettingsView(settings: settings, manager: models, speechAssets: speechAssets)
-        }
+        .frame(width: SettingsWindowController.contentSize.width, height: SettingsWindowController.contentSize.height)
+    }
+}
+
+/// A short secondary note under a setting.
+struct SettingsNote: View {
+    let text: String
+
+    init(_ text: LocalizedStringResource) {
+        self.text = String(localized: text)
     }
 
-    private var engineStatusText: String {
-        switch store.engineState {
-        case .idle: String(localized: "Loads when subtitles start")
-        case let .downloading(progress): String(localized: "Downloading \(Int(progress * 100))%")
-        case .loading: String(localized: "Preparing…")
-        case .ready: String(localized: "Ready ✓")
-        case let .failed(message): String(localized: "Error: \(message)")
-        }
+    /// An already localized text.
+    init(verbatim text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

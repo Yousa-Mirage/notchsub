@@ -25,6 +25,8 @@ final class MeetingHistoryModel {
     let activeSessionId: () -> UUID?
     /// Post-meeting summaries; `nil` when unavailable (no database for LLM profiles).
     let summaries: MeetingSummaryService?
+    /// The AI services, to name the ones that translated a meeting.
+    let profiles: () -> [LLMProfile]
 
     var query = "" { didSet { if query != oldValue { observeSessions(debounce: true) } } }
     var selection: UUID? {
@@ -66,11 +68,13 @@ final class MeetingHistoryModel {
         database: AppDatabase,
         audioDirectory: URL = AppPaths.sessions,
         summaries: MeetingSummaryService? = nil,
+        profiles: @escaping () -> [LLMProfile] = { [] },
         activeSessionId: @escaping () -> UUID?
     ) {
         self.database = database
         self.audioDirectory = audioDirectory
         self.summaries = summaries
+        self.profiles = profiles
         self.activeSessionId = activeSessionId
     }
 
@@ -239,13 +243,19 @@ final class MeetingHistoryModel {
     }
 
     func backupDatabase() {
+        perform { try Self.backUp(database) }
+    }
+
+    /// Asks where to save a copy of every meeting record (the whole database) and writes it there. Also used by
+    /// Settings → Meetings.
+    static func backUp(_ database: AppDatabase) throws {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "sqlite") ?? .data]
         panel.nameFieldStringValue = "NotchSub \(TimeFormat.posix(Date(), format: "yyyy-MM-dd")).sqlite"
         panel.canCreateDirectories = true
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        perform { try self.database.backup(to: url) }
+        try database.backup(to: url)
     }
 
     private func perform(_ action: () throws -> Void) {

@@ -56,7 +56,7 @@ enum SpeechAssets {
         var errorDescription: String? {
             switch self {
             case let .tooManyLocales(limit):
-                String(localized: "NotchSub can reserve speech models for at most \(limit) languages. Release one in Manage Models and try again.")
+                String(localized: "NotchSub can keep speech models for at most \(limit) languages. Remove one in Settings → Speech Recognition and try again.")
             }
         }
     }

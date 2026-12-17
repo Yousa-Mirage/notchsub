@@ -5,7 +5,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var services = AppServices()
     private var notch: NotchWindowController!
-    private var settingsWindow: HostedWindowController!
+    private var settingsWindow: SettingsWindowController!
     private var historyWindow: HostedWindowController!
     private var llmServicesWindow: HostedWindowController!
     private var glossaryWindow: HostedWindowController!
@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         llmServices?.onChange = { translation.reconfigure() }
         let llmServices = llmServices
         llmServicesWindow = HostedWindowController(
-            title: String(localized: "LLM Services"), size: NSSize(width: 820, height: 600), autosaveName: "LLMServices"
+            title: String(localized: "AI Services"), size: NSSize(width: 820, height: 600), autosaveName: "LLMServices"
         ) {
             llmServices.map { LLMServicesView(model: $0) }
         }
@@ -45,26 +45,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             services.database.map { GlossaryView(database: $0) { translation.reconfigure() } }
         }
 
-        settingsWindow = HostedWindowController(title: String(localized: "NotchSub Settings"), styleMask: [.titled, .closable]) { [weak self] in
-            SettingsView(
-                settings: settings,
-                store: store,
-                translator: services.translator,
-                catalog: services.catalog,
-                models: services.models,
-                speechAssets: services.speechAssets,
-                actions: SettingsActions(
-                    openLLMServices: { self?.llmServicesWindow.show() },
-                    openGlossary: { self?.glossaryWindow.show() }
-                )
+        let settingsContext = SettingsContext(
+            settings: settings,
+            store: store,
+            translator: services.translator,
+            catalog: services.catalog,
+            models: services.models,
+            speechAssets: services.speechAssets,
+            hasDatabase: services.database != nil,
+            actions: SettingsActions(
+                openLLMServices: { [weak self] in self?.llmServicesWindow.show() },
+                openGlossary: { [weak self] in self?.glossaryWindow.show() },
+                openWelcome: { [weak self] in self?.showWelcome(at: .languages) },
+                openMeetingRecords: { [weak self] in self?.historyWindow.show() },
+                backUpMeetingRecords: { [weak self] in self?.backUpMeetingRecords() }
             )
+        )
+        settingsWindow = SettingsWindowController { tab in
+            AnyView(SettingsView(tab: tab, context: settingsContext))
         }
 
         historyWindow = HostedWindowController(
             title: String(localized: "Meeting Records"), size: NSSize(width: 900, height: 600), autosaveName: "MeetingHistory"
         ) {
             services.database.map { database in
-                let model = MeetingHistoryModel(database: database, summaries: services.summaries) { services.activeSessionId }
+                let model = MeetingHistoryModel(
+                    database: database, summaries: services.summaries, profiles: { services.catalog?.profiles ?? [] }
+                ) { services.activeSessionId }
                 model.start()
                 return MeetingHistoryView(model: model)
             }
@@ -90,10 +97,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 store: store,
                 settings: settings,
                 translator: services.translator,
+                aiAvailable: services.catalog != nil,
                 actions: NotchActions(
                     togglePause: { listening.togglePause() },
                     endMeeting: { [weak self] in self?.endMeeting() },
-                    openSettings: { [weak self] in self?.settingsWindow.show() },
+                    openSettings: { [weak self] tab in self?.settingsWindow.show(tab) },
                     hide: { [weak self] in self?.notch.collapse() },
                     clear: { store.clearAll() },
                     perform: { [weak self] action in self?.perform(action) }
@@ -249,6 +257,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openWelcome() {
         showWelcome(at: .languages)
+    }
+
+    private func backUpMeetingRecords() {
+        guard let database = services.database else { return }
+        do {
+            try MeetingHistoryModel.backUp(database)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
     }
 
     /// Performs the action of a notice in the notch.

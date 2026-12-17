@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The "LLM Services" window: service list on the left, editing and connection testing on the right.
+/// The "AI Services" window (`LLMServicesModel`): service list on the left, editing and connection testing on the right.
 struct LLMServicesView: View {
     @Bindable var model: LLMServicesModel
     @State private var selection: UUID?
@@ -14,9 +14,10 @@ struct LLMServicesView: View {
                         Image(systemName: profile.isLocal ? "cpu" : "cloud")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
+                            .accessibilityLabel(profile.isLocal ? Text("Local") : Text("Network"))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(profile.name).lineLimit(1)
-                            Text(profile.kind == .appleOnDevice ? String(localized: "On-device") : profile.model.isEmpty ? profile.hostDescription : profile.model)
+                            Text(profile.kind == .appleOnDevice ? String(localized: "On this Mac") : profile.model.isEmpty ? profile.hostDescription : profile.model)
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
@@ -36,6 +37,7 @@ struct LLMServicesView: View {
                     .menuStyle(.borderlessButton)
                     .fixedSize()
                     .help("Add a service")
+                    .accessibilityLabel(Text("Add a service"))
                     Spacer()
                 }
                 .padding(8)
@@ -113,7 +115,7 @@ private struct LLMProfileEditor: View {
                 }
             } else {
                 Section("Connection") {
-                    TextField("Base URL", text: Binding(get: { draft.baseURL ?? "" }, set: { draft.baseURL = $0 }),
+                    TextField("Server address", text: Binding(get: { draft.baseURL ?? "" }, set: { draft.baseURL = $0 }),
                               prompt: Text(verbatim: draft.kind == .anthropic ? "https://api.anthropic.com" : "http://localhost:11434/v1"))
                     HStack {
                         TextField("Model", text: $draft.model)
@@ -135,6 +137,7 @@ private struct LLMProfileEditor: View {
                         .buttonStyle(.borderless)
                         .disabled(isFetchingModels)
                         .help("Lists the models this service reports")
+                        .accessibilityLabel(Text("Lists the models this service reports"))
                     }
                     if let modelsError {
                         Text("Could not list models: \(modelsError)").font(.caption).foregroundStyle(.secondary)
@@ -170,9 +173,11 @@ private struct LLMProfileEditor: View {
                     LabeledContent("Parallel requests", value: "\(draft.maxConcurrency)")
                 }
                 if draft.kind == .anthropic {
-                    Picker("Effort", selection: Binding(get: { draft.effort ?? "" }, set: { draft.effort = $0.isEmpty ? nil : $0 })) {
+                    Picker("Thinking level", selection: Binding(get: { draft.effort ?? "" }, set: { draft.effort = $0.isEmpty ? nil : $0 })) {
                         Text("Default").tag("")
-                        ForEach(["low", "medium", "high"], id: \.self) { Text(verbatim: $0).tag($0) }
+                        Text("Low").tag("low")
+                        Text("Medium").tag("medium")
+                        Text("High").tag("high")
                     }
                     Toggle("Retry refusals on another model (Anthropic API only)", isOn: $draft.serverSideFallback)
                 }
@@ -288,7 +293,7 @@ private struct TestResultView: View {
             if let error = result.error {
                 Label(error, systemImage: "xmark.octagon").foregroundStyle(.red)
             } else if let output = result.output {
-                Label("First token \(result.firstTokenMs ?? 0) ms · total \(result.totalMs ?? 0) ms", systemImage: "timer")
+                Label("First words after \(result.firstTokenMs ?? 0) ms · done after \(result.totalMs ?? 0) ms", systemImage: "timer")
                 Text(output).textSelection(.enabled).foregroundStyle(.secondary)
             }
         }

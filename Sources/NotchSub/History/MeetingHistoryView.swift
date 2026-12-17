@@ -40,6 +40,8 @@ struct MeetingHistoryView: View {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .help("Clear Search")
+                    .accessibilityLabel(Text("Clear Search"))
                 }
             }
             .padding(7)
@@ -55,7 +57,7 @@ struct MeetingHistoryView: View {
             Divider()
             HStack {
                 Button { model.backupDatabase() } label: {
-                    Label("Back Up Database…", systemImage: "externaldrive")
+                    Label("Back Up All Meeting Records…", systemImage: "externaldrive")
                 }
                 .buttonStyle(.borderless)
                 Spacer()
@@ -77,6 +79,7 @@ private struct SessionRow: View {
                     .lineLimit(1)
                 if isActive {
                     Image(systemName: "record.circle").foregroundStyle(.red).help("Recording")
+                        .accessibilityLabel(Text("Recording"))
                 }
             }
             if let line = summary.firstLine {
@@ -154,7 +157,7 @@ private struct TranscriptDetailView: View {
                 Spacer()
                 Toggle("Show flagged sentences", isOn: $model.showFlagged)
                     .toggleStyle(.checkbox)
-                    .help("Sentences that look like Whisper hallucinations, have low confidence or echo the other side in your microphone are hidden from subtitles but still saved.")
+                    .help("Sentences that were probably misheard (for example made up during silence), are uncertain, or are the other side echoing in your microphone are hidden from subtitles but still saved.")
                 Button(role: .destructive) { confirmDelete = true } label: {
                     Label("Delete", systemImage: "trash")
                 }
@@ -171,10 +174,13 @@ private struct TranscriptDetailView: View {
         if let duration = session.durationMs {
             parts.append(TimeFormat.clock(duration, withHours: true))
         }
-        let languages = [session.sourceLanguage ?? String(localized: "Auto"), session.targetLanguage].compactMap { $0 }
-        parts.append(languages.joined(separator: " → "))
-        if let model = session.asrModel { parts.append(model) }
-        return parts.joined(separator: " · ")
+        parts.append(MeetingDisplayNames.languages(source: session.sourceLanguage, target: session.targetLanguage))
+        var metadata = parts.joined(separator: " · ")
+        // Speech recognition and translation on a line of their own: their names are long.
+        var engines = [MeetingDisplayNames.speechRecognition(engine: session.asrEngine, model: session.asrModel)]
+        engines += MeetingDisplayNames.translations(of: model.lines, profiles: model.profiles())
+        metadata += "\n" + engines.joined(separator: " · ")
+        return metadata
     }
 
     private func transcript(canPlay: Bool) -> some View {
@@ -232,6 +238,8 @@ private struct LineRow: View {
             .buttonStyle(.plain)
             .disabled(!canPlay)
             .help(canPlay ? String(localized: "Play from here") : "")
+            .accessibilityLabel(Text(TimeFormat.clock(line.segment.startMs, withHours: false)))
+            .accessibilityHint(canPlay ? Text("Play from here") : Text(verbatim: ""))
             .frame(width: 52, alignment: .trailing)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -241,6 +249,8 @@ private struct LineRow: View {
                     }
                     if !line.segment.flags.isEmpty {
                         Image(systemName: "flag.fill").font(.caption).foregroundStyle(.orange)
+                            .help("Hidden from subtitles: probably misheard, uncertain or an echo")
+                            .accessibilityLabel(Text("Hidden from subtitles: probably misheard, uncertain or an echo"))
                     }
                     Text(line.segment.original)
                         .foregroundStyle(line.segment.flags.isEmpty ? .primary : .secondary)
