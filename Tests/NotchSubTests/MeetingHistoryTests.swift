@@ -29,13 +29,13 @@ import Testing
 
     @Test func summariesAreNewestFirstWithCountsAndUnflaggedPreview() async throws {
         let (database, older, newer) = try await populated()
-        let summaries = try await database.writer.read { try AppDatabase.sessionSummaries($0) }
+        let summaries = try await database.writer.read { try AppDatabase.sessionListItems($0) }
         #expect(summaries.map(\.id) == [newer.id, older.id])
         #expect(summaries.map(\.segmentCount) == [1, 2])
         #expect(summaries[1].firstLine == "We migrated the billing service.")
-        let only = try await database.writer.read { try AppDatabase.sessionSummaries($0, only: [older.id]) }
+        let only = try await database.writer.read { try AppDatabase.sessionListItems($0, only: [older.id]) }
         #expect(only.map(\.id) == [older.id])
-        let none = try await database.writer.read { try AppDatabase.sessionSummaries($0, only: []) }
+        let none = try await database.writer.read { try AppDatabase.sessionListItems($0, only: []) }
         #expect(none.isEmpty)
     }
 

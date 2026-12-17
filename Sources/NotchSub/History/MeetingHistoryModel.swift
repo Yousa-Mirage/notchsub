@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 @Observable
 final class MeetingHistoryModel {
     private struct Snapshot: Sendable {
-        var sessions: [SessionSummary]
+        var sessions: [SessionListItem]
         var hits: SearchHits?
     }
 
@@ -26,7 +26,7 @@ final class MeetingHistoryModel {
     var showFlagged = false
     var errorMessage: String?
 
-    private(set) var sessions: [SessionSummary] = []
+    private(set) var sessions: [SessionListItem] = []
     private(set) var hits: SearchHits?
     private(set) var lines: [TranscriptLine] = []
     private(set) var playingSessionId: UUID?
@@ -53,7 +53,7 @@ final class MeetingHistoryModel {
         self.activeSessionId = activeSessionId
     }
 
-    var selectedSummary: SessionSummary? {
+    var selectedItem: SessionListItem? {
         sessions.first { $0.id == selection }
     }
 
@@ -72,7 +72,7 @@ final class MeetingHistoryModel {
         let query = query
         let observation = ValueObservation.tracking { db -> Snapshot in
             let hits = try AppDatabase.search(db, query)
-            return Snapshot(sessions: try AppDatabase.sessionSummaries(db, only: hits?.sessionIds), hits: hits)
+            return Snapshot(sessions: try AppDatabase.sessionListItems(db, only: hits?.sessionIds), hits: hits)
         }
         let writer = database.writer
         sessionsTask = Task { [weak self] in

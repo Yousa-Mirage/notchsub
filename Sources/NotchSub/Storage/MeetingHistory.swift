@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 
 /// One row of the meeting list: the session itself + sentence count + first sentence (for preview).
-struct SessionSummary: Identifiable, Equatable, Sendable, FetchableRecord {
+struct SessionListItem: Identifiable, Equatable, Sendable, FetchableRecord {
     var session: MeetingSession
     var segmentCount: Int
     var firstLine: String?
@@ -32,7 +32,7 @@ struct SearchHits: Equatable, Sendable {
 
 extension AppDatabase {
     /// All sessions, newest first. When `only` is not `nil`, returns only those sessions.
-    static func sessionSummaries(_ db: Database, only ids: Set<UUID>? = nil) throws -> [SessionSummary] {
+    static func sessionListItems(_ db: Database, only ids: Set<UUID>? = nil) throws -> [SessionListItem] {
         var sql = """
             SELECT sessions.*,
                 (SELECT count(*) FROM segments WHERE sessionId = sessions.id) AS segmentCount,
@@ -47,7 +47,7 @@ extension AppDatabase {
             arguments = StatementArguments(ids.map(\.uuidString))
         }
         sql += " ORDER BY startedAt DESC"
-        return try SessionSummary.fetchAll(db, sql: sql, arguments: arguments)
+        return try SessionListItem.fetchAll(db, sql: sql, arguments: arguments)
     }
 
     /// All sentences of a meeting (in time order), each with its latest translation.

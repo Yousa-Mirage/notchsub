@@ -10,7 +10,7 @@ struct MeetingHistoryView: View {
             sidebar
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 400)
         } detail: {
-            if let summary = model.selectedSummary {
+            if let summary = model.selectedItem {
                 TranscriptDetailView(model: model, summary: summary)
                     .id(summary.id)
             } else if model.hits != nil {
@@ -64,7 +64,7 @@ struct MeetingHistoryView: View {
 }
 
 private struct SessionRow: View {
-    let summary: SessionSummary
+    let summary: SessionListItem
     let isActive: Bool
 
     var body: some View {
@@ -97,7 +97,7 @@ private struct SessionRow: View {
 
 private struct TranscriptDetailView: View {
     @Bindable var model: MeetingHistoryModel
-    let summary: SessionSummary
+    let summary: SessionListItem
     @State private var title = ""
     @State private var confirmDelete = false
 
