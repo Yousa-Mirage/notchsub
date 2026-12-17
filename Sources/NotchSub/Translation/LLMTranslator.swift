@@ -13,7 +13,7 @@ import os
 ///
 /// `submit` must be called on a single thread in sentence order (`AppController` calls it on the main thread); callbacks arrive on arbitrary threads.
 final class LLMTranslator: @unchecked Sendable {
-    struct Settings: Sendable {
+    struct Configuration: Sendable {
         /// Engine id, written to `translations.engine`, e.g. `llm:<profile id>`.
         var engineID: String
         var model: String
@@ -47,7 +47,7 @@ final class LLMTranslator: @unchecked Sendable {
         var fromCache: Bool
     }
 
-    let settings: Settings
+    let configuration: Configuration
     private let provider: any LLMProvider
     private let lock = NSLock()
     private var queue: [Job] = []
@@ -75,9 +75,9 @@ final class LLMTranslator: @unchecked Sendable {
         let completion: @Sendable (Result<Success, Error>) -> Void
     }
 
-    init(provider: any LLMProvider, settings: Settings) {
+    init(provider: any LLMProvider, configuration: Configuration) {
         self.provider = provider
-        self.settings = settings
+        self.configuration = configuration
     }
 
     func submit(
@@ -87,7 +87,7 @@ final class LLMTranslator: @unchecked Sendable {
     ) {
         let entry = Entry(original: text)
         lock.withLock {
-            let context = Array(history.suffix(settings.contextSize))
+            let context = Array(history.suffix(configuration.contextSize))
             history.append(entry)
             if history.count > 32 { history.removeFirst(history.count - 32) }
             queue.append(Job(entry: entry, context: context, onPartial: onPartial, completion: completion))
@@ -97,7 +97,7 @@ final class LLMTranslator: @unchecked Sendable {
 
     private func startNext() {
         let started: Bool = lock.withLock {
-            guard running.count < max(1, settings.maxConcurrency), !queue.isEmpty else { return false }
+            guard running.count < max(1, configuration.maxConcurrency), !queue.isEmpty else { return false }
             let job = queue.removeFirst()
             let id = UUID()
             // Created under the lock so `abandonAll()` always sees it; the body needs the lock too, so it can't finish first.
@@ -131,15 +131,15 @@ final class LLMTranslator: @unchecked Sendable {
     private func run(_ job: Job) async -> Result<Success, Error> {
         // A context entry's translation is written by its own job when it finishes, so read it under the lock.
         let context = lock.withLock { job.context.map { ($0.original, $0.translation) } }
-        let key = Self.cacheKey(text: job.entry.original, context: context, settings: settings)
+        let key = Self.cacheKey(text: job.entry.original, context: context, configuration: configuration)
         if let cached = lock.withLock({ cache[key] }) {
-            return .success(Success(text: cached, engineID: settings.engineID, model: settings.model,
-                                    targetLanguage: settings.targetCode, latencyMs: 0, fromCache: true))
+            return .success(Success(text: cached, engineID: configuration.engineID, model: configuration.model,
+                                    targetLanguage: configuration.targetCode, latencyMs: 0, fromCache: true))
         }
-        let request = Self.makeRequest(text: job.entry.original, context: context, settings: settings)
+        let request = Self.makeRequest(text: job.entry.original, context: context, configuration: configuration)
         let started = ContinuousClock.now
         let provider = provider
-        let timeout = settings.timeout
+        let timeout = configuration.timeout
         let onPartial = job.onPartial
         do {
             let raw = try await withThrowingTaskGroup(of: String.self) { group in
@@ -166,8 +166,8 @@ final class LLMTranslator: @unchecked Sendable {
                 if cacheOrder.count > Self.cacheLimit { cache[cacheOrder.removeFirst()] = nil }
             }
             let ms = started.duration(to: .now).milliseconds
-            return .success(Success(text: text, engineID: settings.engineID, model: settings.model,
-                                    targetLanguage: settings.targetCode, latencyMs: ms, fromCache: false))
+            return .success(Success(text: text, engineID: configuration.engineID, model: configuration.model,
+                                    targetLanguage: configuration.targetCode, latencyMs: ms, fromCache: false))
         } catch {
             if Task.isCancelled { return .failure(Abandoned()) }
             logger.error("LLM translation failed: \(error.localizedDescription, privacy: .public)")
@@ -177,16 +177,16 @@ final class LLMTranslator: @unchecked Sendable {
 
     // MARK: - Prompt (pure functions, easy to test)
 
-    static func systemPrompt(settings: Settings, glossary: [GlossaryEntry]? = nil) -> String {
-        let glossary = glossary ?? settings.glossary
+    static func systemPrompt(configuration: Configuration, glossary: [GlossaryEntry]? = nil) -> String {
+        let glossary = glossary ?? configuration.glossary
         var lines = [
-            "You are a simultaneous interpreter for a live meeting. Translate the speaker's current sentence into \(settings.targetName).",
+            "You are a simultaneous interpreter for a live meeting. Translate the speaker's current sentence into \(configuration.targetName).",
             "- The text comes from automatic speech recognition and may contain recognition errors or be cut mid-sentence; translate the intended meaning and do not complete unfinished thoughts.",
             "- Keep names, numbers, product names and technical terms accurate.",
-            "- Use natural, concise spoken \(settings.targetName).",
+            "- Use natural, concise spoken \(configuration.targetName).",
             "- Output only the translation of the current sentence: no quotes, notes, explanations, or the original text.",
         ]
-        if let source = settings.sourceName { lines.insert("The speaker is speaking \(source).", at: 1) }
+        if let source = configuration.sourceName { lines.insert("The speaker is speaking \(source).", at: 1) }
         if !glossary.isEmpty {
             lines.append("- Use these fixed translations for terms:")
             lines += glossary.map { "  \($0.source) → \($0.target)" }
@@ -213,13 +213,13 @@ final class LLMTranslator: @unchecked Sendable {
         return glossary.filter { !$0.source.isEmpty && haystack.range(of: $0.source, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
 
-    static func makeRequest(text: String, context: [(String, String?)], settings: Settings) -> LLMRequest {
+    static func makeRequest(text: String, context: [(String, String?)], configuration: Configuration) -> LLMRequest {
         LLMRequest(
-            system: systemPrompt(settings: settings, glossary: relevantGlossary(settings.glossary, text: text, context: context)),
+            system: systemPrompt(configuration: configuration, glossary: relevantGlossary(configuration.glossary, text: text, context: context)),
             messages: [LLMMessage(role: .user, content: userMessage(text: text, context: context))],
             // Reasoning models (and Claude, which always thinks first) need extra output space.
             maxOutputTokens: 1024,
-            temperature: settings.temperature
+            temperature: configuration.temperature
         )
     }
 
@@ -248,8 +248,8 @@ final class LLMTranslator: @unchecked Sendable {
         return text
     }
 
-    static func cacheKey(text: String, context: [(String, String?)], settings: Settings) -> String {
-        ([settings.engineID, settings.model, settings.targetCode, text] + context.map { $0.0 + "\u{1}" + ($0.1 ?? "") })
+    static func cacheKey(text: String, context: [(String, String?)], configuration: Configuration) -> String {
+        ([configuration.engineID, configuration.model, configuration.targetCode, text] + context.map { $0.0 + "\u{1}" + ($0.1 ?? "") })
             .joined(separator: "\u{2}")
     }
 

@@ -113,12 +113,12 @@ final class LLMServicesModel {
             // Some services don't provide a model list; this doesn't affect translation.
             result.modelsError = error.localizedDescription
         }
-        let settings = LLMTranslator.Settings(
+        let configuration = LLMTranslator.Configuration(
             engineID: draft.engineID, model: draft.model, targetCode: targetCode,
             targetName: LLMTranslator.englishName(for: targetCode), sourceName: "English"
         )
         let request = LLMTranslator.makeRequest(
-            text: "Hi everyone, let's get started with the weekly sync.", context: [], settings: settings
+            text: "Hi everyone, let's get started with the weekly sync.", context: [], configuration: configuration
         )
         let started = ContinuousClock.now
         do {

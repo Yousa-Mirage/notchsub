@@ -565,7 +565,7 @@ final class AppController {
                 return
             }
             let provider = try profileStore.provider(for: profile)
-            let translator = LLMTranslator(provider: provider, settings: LLMTranslator.Settings(
+            let translator = LLMTranslator(provider: provider, configuration: LLMTranslator.Configuration(
                 engineID: profile.engineID,
                 model: profile.effectiveModel,
                 targetCode: settings.target.code,
