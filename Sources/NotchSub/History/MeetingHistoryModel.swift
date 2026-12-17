@@ -192,12 +192,9 @@ final class MeetingHistoryModel {
     }
 
     func backupDatabase() {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "sqlite") ?? .data]
-        panel.nameFieldStringValue = "NotchSub \(formatter.string(from: Date())).sqlite"
+        panel.nameFieldStringValue = "NotchSub \(TimeFormat.posix(Date(), format: "yyyy-MM-dd")).sqlite"
         panel.canCreateDirectories = true
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }

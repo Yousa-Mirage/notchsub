@@ -154,7 +154,7 @@ struct MeetingSummarizer: Sendable {
     }
 
     static func range(of chunk: SummaryTranscript.Chunk) -> String {
-        "\(TranscriptExporter.clock(chunk.startMs, withHours: false))–\(TranscriptExporter.clock(chunk.endMs, withHours: false))"
+        "\(TimeFormat.clock(chunk.startMs, withHours: false))–\(TimeFormat.clock(chunk.endMs, withHours: false))"
     }
 
     // MARK: - Merging overviews

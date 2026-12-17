@@ -50,7 +50,7 @@ struct SummaryTranscript: Sendable, Equatable {
     }
 
     func render(_ line: Line) -> String {
-        let clock = TranscriptExporter.clock(line.startMs, withHours: false)
+        let clock = TimeFormat.clock(line.startMs, withHours: false)
         let speaker = hasSpeakers ? " \(Self.speaker(line.channel)):" : ""
         return "[\(line.ref)] \(clock)\(speaker) \(line.text)"
     }

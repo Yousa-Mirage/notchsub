@@ -87,8 +87,8 @@ private struct SessionRow: View {
 
     private var detail: String {
         var parts = [summary.session.startedAt.formatted(date: .abbreviated, time: .shortened)]
-        if let ended = summary.session.endedAt {
-            parts.append(TranscriptExporter.clock(Int(ended.timeIntervalSince(summary.session.startedAt) * 1000), withHours: false))
+        if let duration = summary.session.durationMs {
+            parts.append(TimeFormat.clock(duration, withHours: false))
         }
         parts.append(String(localized: "\(summary.segmentCount) sentences"))
         return parts.joined(separator: " · ")
@@ -164,8 +164,8 @@ private struct TranscriptDetailView: View {
 
     private var metadata: String {
         var parts = [session.startedAt.formatted(date: .complete, time: .shortened)]
-        if let ended = session.endedAt {
-            parts.append(TranscriptExporter.clock(Int(ended.timeIntervalSince(session.startedAt) * 1000), withHours: true))
+        if let duration = session.durationMs {
+            parts.append(TimeFormat.clock(duration, withHours: true))
         }
         let languages = [session.sourceLanguage ?? String(localized: "Auto"), session.targetLanguage].compactMap { $0 }
         parts.append(languages.joined(separator: " → "))
@@ -219,7 +219,7 @@ private struct LineRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Button(action: play) {
-                Text(TranscriptExporter.clock(line.segment.startMs, withHours: false))
+                Text(TimeFormat.clock(line.segment.startMs, withHours: false))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(canPlay ? Color.accentColor : .secondary)
             }

@@ -100,6 +100,11 @@ struct TranslationRecord: Codable, Sendable, Equatable, FetchableRecord, Persist
 }
 
 extension MeetingSession {
+    /// How long the meeting lasted; `nil` while it is still being recorded.
+    var durationMs: Int? {
+        endedAt.map { Int($0.timeIntervalSince(startedAt) * 1000) }
+    }
+
     /// Location of the archived audio inside `directory`; `nil` when the session has no archive.
     func audioURL(in directory: URL) -> URL? {
         audioPath.map { directory.appendingPathComponent($0) }

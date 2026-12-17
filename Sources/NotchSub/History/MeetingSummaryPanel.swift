@@ -159,7 +159,7 @@ private struct SummaryItemRow: View {
             Spacer(minLength: 4)
             if let startMs = item.startMs {
                 Button(action: jump) {
-                    Text(verbatim: (item.approximate ? "~" : "") + TranscriptExporter.clock(startMs, withHours: false))
+                    Text(verbatim: (item.approximate ? "~" : "") + TimeFormat.clock(startMs, withHours: false))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(Color.accentColor)
                 }
