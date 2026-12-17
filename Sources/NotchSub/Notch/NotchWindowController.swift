@@ -29,8 +29,6 @@ final class NotchWindowController {
         let hosting = FirstMouseHostingView(rootView: content(state))
         hosting.sizingOptions = []
         panel.contentView = hosting
-        // Escape only hides the pane; listening goes on.
-        panel.onEscape = { [weak self] in self?.collapse() }
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -171,7 +169,6 @@ final class NotchWindowController {
         state.isHovering = false
         state.isExpanded = true
         panel.ignoresMouseEvents = false
-        panel.acceptsKey = true
         updateHoverPolling()
         onExpand?()
     }
@@ -181,9 +178,6 @@ final class NotchWindowController {
         guard state.isExpanded else { return }
         state.isExpanded = false
         panel.ignoresMouseEvents = true
-        // If a click made the pane key, it stays key until the user clicks another window (AppKit can't hand the
-        // keyboard back to another app's window); it can't become key again until it reopens.
-        panel.acceptsKey = false
         updateHoverPolling()
         // The mouse may rest on the notch after it closes: show the hover state without waiting for a move.
         updateHover()

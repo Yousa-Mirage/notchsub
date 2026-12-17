@@ -39,31 +39,11 @@ import Testing
 
 @MainActor
 @Suite struct NotchPanelTests {
-    private func key(_ keyCode: UInt16, in panel: NSPanel) -> NSEvent {
-        NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
-            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode
-        )!
-    }
-
-    @Test func escapeHidesThePane() {
-        _ = NSApplication.shared
-        let panel = NotchPanel()
-        var escapes = 0
-        panel.onEscape = { escapes += 1 }
-        panel.sendEvent(key(NotchPanel.escapeKeyCode, in: panel))
-        #expect(escapes == 1)
-        // Other keys are not taken.
-        panel.sendEvent(key(0x00, in: panel))
-        #expect(escapes == 1)
-    }
-
-    @Test func thePaneTakesTheKeyboardOnlyWhileOpen() {
+    /// A click into the notch must never move the keyboard away from the app the user is typing in.
+    @Test func thePaneNeverTakesTheKeyboard() {
         _ = NSApplication.shared
         let panel = NotchPanel()
         #expect(!panel.canBecomeKey)
-        panel.acceptsKey = true
-        #expect(panel.canBecomeKey)
         #expect(!panel.canBecomeMain)
     }
 }

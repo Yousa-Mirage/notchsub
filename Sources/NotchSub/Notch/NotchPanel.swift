@@ -21,25 +21,10 @@ final class NotchPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
     }
 
-    /// Set while the pane is open: then a click into it makes it the key window (without activating NotchSub), so
-    /// it gets Escape. Closed, it never takes the keyboard from the app the user is in.
-    var acceptsKey = false
-    /// Escape was pressed while the panel was key.
-    var onEscape: (() -> Void)?
-
-    override var canBecomeKey: Bool { acceptsKey }
+    /// Never key: a click into the notch must not take the keyboard from the app the user is in (e.g. the meeting
+    /// app's chat). This is also why Escape can't hide the pane.
+    override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
-
-    override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, event.keyCode == Self.escapeKeyCode, let onEscape {
-            onEscape()
-            return
-        }
-        super.sendEvent(event)
-    }
-
-    /// `kVK_Escape`.
-    static let escapeKeyCode: UInt16 = 0x35
 
     // Prevent the system from pushing the window down so it can sit above the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
