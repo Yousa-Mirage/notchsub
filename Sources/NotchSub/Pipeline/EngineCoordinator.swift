@@ -15,6 +15,10 @@ protocol EngineCoordinatorDelegate: AnyObject {
 /// Chooses, loads and switches the transcription engine for the current settings (engine, spoken language, Whisper
 /// model), and makes the microphone channel's engine. Whisper is loaded only when it is selected or Apple Speech
 /// can't handle the spoken language. Reports progress in `store.engineState` and `store.transcriptionFallback`.
+///
+/// Also reacts to models becoming available: a Whisper model or Apple speech asset downloaded in "Manage Models"
+/// reloads an engine that failed (e.g. offline), and the model list is rescanned when the engine has downloaded a
+/// model itself.
 @MainActor
 final class EngineCoordinator {
     weak var delegate: EngineCoordinatorDelegate?
@@ -26,6 +30,7 @@ final class EngineCoordinator {
     /// The system channel's buffer, which the engine transcribes.
     private let buffer: SampleBuffer
     private let engines: TranscriptionEngineFactory
+    private let models: ModelManager
     private var transcriptionPlan: TranscriptionPlan?
     private var planTask: Task<Void, Never>?
     /// Prepares the engine for `transcriptionPlan`; `nil` when done.
@@ -33,11 +38,30 @@ final class EngineCoordinator {
     /// Apple Speech locale for the microphone channel (`nil`: share Whisper); set with the system plan in `reload()`.
     private var microphoneLocale: Locale?
 
-    init(settings: AppSettings, store: SubtitleStore, buffer: SampleBuffer, engines: TranscriptionEngineFactory = TranscriptionEngineFactory()) {
+    init(
+        settings: AppSettings,
+        store: SubtitleStore,
+        buffer: SampleBuffer,
+        models: ModelManager,
+        speechAssets: SpeechAssetManager,
+        engines: TranscriptionEngineFactory = TranscriptionEngineFactory()
+    ) {
         self.settings = settings
         self.store = store
         self.buffer = buffer
+        self.models = models
         self.engines = engines
+        models.onDownloadFinished = { [weak self] variant in
+            guard let self, variant == settings.modelVariant else { return }
+            switch store.engineState {
+            case .failed, .idle: reload()
+            default: break
+            }
+        }
+        speechAssets.onInstalled = { [weak self] in
+            guard let self, case .failed = store.engineState else { return }
+            reload()
+        }
     }
 
     /// Prepares the transcription engine for the current settings.
@@ -73,7 +97,7 @@ final class EngineCoordinator {
         loadTask?.cancel()
         transcriber = nil
         transcriptionPlan = plan
-        store.engineState = .loading
+        setEngineState(.loading)
         let engines = engines
         let buffer = buffer
         let endpoint = ModelHub.endpoint(from: settings.modelEndpoint)
@@ -83,7 +107,7 @@ final class EngineCoordinator {
                 result = .success(try await engines.makeEngine(for: plan, buffer: buffer, endpoint: endpoint) { state in
                     Task { @MainActor in
                         guard let self, self.transcriber == nil else { return }
-                        self.store.engineState = state
+                        self.setEngineState(state)
                     }
                 })
             } catch {
@@ -95,11 +119,20 @@ final class EngineCoordinator {
             switch result {
             case let .success(engine):
                 transcriber = engine
-                store.engineState = .ready
+                setEngineState(.ready)
                 if store.wantsListening { delegate?.engineDidBecomeReady() }
             case let .failure(error):
-                store.engineState = .failed(error.localizedDescription)
+                setEngineState(.failed(error.localizedDescription))
             }
         }
+    }
+
+    private func setEngineState(_ state: EngineState) {
+        guard store.engineState != state else { return }
+        store.engineState = state
+        // After the engine finished downloading the current model itself, rescan so the model picker can show its
+        // size (not scanned while downloading).
+        if case .downloading = state { return }
+        models.refresh()
     }
 }

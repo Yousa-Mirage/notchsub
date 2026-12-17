@@ -42,7 +42,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 translator: controller.translator,
                 catalog: controller.catalog,
                 actions: SettingsActions(
-                    reloadEngine: { controller.reloadEngine() },
                     openLLMServices: { self?.llmServicesWindow.show() },
                     openGlossary: { self?.glossaryWindow.show() }
                 )

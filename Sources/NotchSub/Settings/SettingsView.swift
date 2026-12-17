@@ -4,8 +4,6 @@ import Translation
 
 /// What the settings window asks the app to do. Setting changes need no action: the app observes the settings.
 struct SettingsActions {
-    /// Temporary: reload the engine after a model download (moves out of the views).
-    var reloadEngine: () -> Void
     var openLLMServices: () -> Void
     var openGlossary: () -> Void
 }
@@ -122,13 +120,8 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
-        // After the engine finishes downloading the current model itself, rescan so the picker can show its size (not scanned while downloading).
-        .onChange(of: store.engineState) { _, state in
-            if case .downloading = state { return }
-            models.refresh()
-        }
         .sheet(isPresented: $showingModels) {
-            ModelsSettingsView(settings: settings, manager: models, store: store, onModelChanged: actions.reloadEngine)
+            ModelsSettingsView(settings: settings, manager: models, store: store)
         }
         .task { await translator.refreshStatus() }
         .translationTask(downloadConfig) { session in

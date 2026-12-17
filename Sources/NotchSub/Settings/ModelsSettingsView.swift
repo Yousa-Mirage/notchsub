@@ -6,8 +6,6 @@ struct ModelsSettingsView: View {
     @Bindable var settings: AppSettings
     let manager: ModelManager
     let store: SubtitleStore
-    /// If the current model failed to load earlier (e.g. offline), reload it after the download finishes here.
-    var onModelChanged: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var pendingDelete: InstalledModel?
@@ -38,19 +36,6 @@ struct ModelsSettingsView: View {
         .task {
             manager.refresh()
             manager.refreshCatalog()
-            let settings = settings
-            let store = store
-            let reload = onModelChanged
-            manager.onDownloadFinished = { variant in
-                guard variant == settings.modelVariant else { return }
-                switch store.engineState {
-                case .failed, .idle: reload()
-                default: break
-                }
-            }
-            speechAssets.onInstalled = {
-                if case .failed = store.engineState { reload() }
-            }
         }
         .confirmationDialog(
             "Delete “\(pendingDelete.map { ModelManager.displayName(for: $0.variant) } ?? "")”?",

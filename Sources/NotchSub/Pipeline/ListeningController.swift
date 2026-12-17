@@ -56,7 +56,9 @@ final class ListeningController {
             Task { @MainActor in store?.post(message, from: .recording) }
         }
         capture = SystemCaptureSession(source: SystemAudioCapture(), buffer: buffer, recorder: recorder, store: store)
-        engines = EngineCoordinator(settings: settings, store: store, buffer: buffer)
+        engines = EngineCoordinator(
+            settings: settings, store: store, buffer: buffer, models: .shared, speechAssets: .shared
+        )
         subtitles = SubtitleFlow(store: store, recorder: recorder, translation: translation)
         capture.delegate = self
         engines.delegate = self
@@ -68,11 +70,6 @@ final class ListeningController {
         Task { await translator.loadTargetLanguages() }
         engines.reload()
         observeSettings()
-    }
-
-    /// Temporary hook for the Manage Models sheet.
-    func reloadEngine() {
-        engines.reload()
     }
 
     // MARK: - Settings changes
