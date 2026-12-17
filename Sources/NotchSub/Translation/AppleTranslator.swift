@@ -76,8 +76,7 @@ final class AppleTranslator {
             packStatus = .sameLanguage
             return
         }
-        // With auto-detected source, check the most common pair (English).
-        let from = source == .auto ? Locale.Language(identifier: "en") : source.localeLanguage
+        let from = source == .auto ? Self.representativeSource(for: target) : source.localeLanguage
         let status = await LanguageAvailability().status(from: from, to: target.localeLanguage)
         switch status {
         case .installed: packStatus = .installed
@@ -85,6 +84,15 @@ final class AppleTranslator {
         case .unsupported: packStatus = .unsupported
         @unknown default: packStatus = .unknown
         }
+    }
+
+    /// With a detected spoken language, the pair whose status stands for the setup: English (the most common
+    /// meeting language), or, when the target is English, the user's own language (Chinese if that is English too).
+    nonisolated static func representativeSource(
+        for target: LanguageOption, preferred: Locale.Language = Locale.current.language
+    ) -> Locale.Language {
+        let candidates = [Locale.Language(identifier: "en"), preferred, Locale.Language(identifier: "zh-Hans")]
+        return candidates.first { $0.languageCode?.identifier != target.baseCode } ?? candidates[0]
     }
 
     /// No translation is needed if the spoken language equals the target language.
