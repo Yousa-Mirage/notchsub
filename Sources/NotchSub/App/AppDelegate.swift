@@ -42,7 +42,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 translator: controller.translator,
                 catalog: controller.catalog,
                 actions: SettingsActions(
-                    appearanceChanged: { self?.notch.relayout() },
                     reloadEngine: { controller.reloadEngine() },
                     openLLMServices: { self?.llmServicesWindow.show() },
                     openGlossary: { self?.glossaryWindow.show() }
@@ -60,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        notch = NotchWindowController { [unowned self] state in
+        notch = NotchWindowController(settings: settings) { [unowned self] state in
             NotchRootView(
                 state: state,
                 store: controller.store,
@@ -80,9 +79,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // outside (which collapses only when `shouldStayOpen` allows it).
         notch.onCollapse = { if controller.store.wantsListening { controller.stopListening() } }
         notch.shouldStayOpen = { settings.keepOpenWhileListening && controller.store.wantsListening }
-        notch.displayMode = { settings.displayMode }
-        notch.fontSize = { settings.fontSize }
-        notch.showOriginal = { settings.showOriginal }
         notch.show()
 
         setupStatusItem()
@@ -111,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return item
         }
         listenMenuItem = addItem(String(localized: "Start Subtitles"), #selector(toggleListening))
-        displayMenu = DisplayMenu(settings: settings) { [weak self] in self?.notch.relayout() }
+        displayMenu = DisplayMenu(settings: settings)
         menu.addItem(displayMenu.item)
         addItem(String(localized: "Meeting Records…"), #selector(openHistory)).isEnabled = controller.database != nil
         _ = addItem(String(localized: "Settings…"), #selector(openSettings), key: ",")

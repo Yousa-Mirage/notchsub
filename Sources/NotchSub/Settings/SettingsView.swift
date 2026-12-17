@@ -4,8 +4,6 @@ import Translation
 
 /// What the settings window asks the app to do. Setting changes need no action: the app observes the settings.
 struct SettingsActions {
-    /// Font size, original-text visibility or display mode changed.
-    var appearanceChanged: () -> Void
     /// Temporary: reload the engine after a model download (moves out of the views).
     var reloadEngine: () -> Void
     var openLLMServices: () -> Void
@@ -124,9 +122,6 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: settings.fontSize) { actions.appearanceChanged() }
-        .onChange(of: settings.showOriginal) { actions.appearanceChanged() }
-        .onChange(of: settings.displayMode) { actions.appearanceChanged() }
         // After the engine finishes downloading the current model itself, rescan so the picker can show its size (not scanned while downloading).
         .onChange(of: store.engineState) { _, state in
             if case .downloading = state { return }
