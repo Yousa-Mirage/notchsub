@@ -1,6 +1,26 @@
 import Foundation
 
-/// Starts and stops listening, and wires the parts of the audio → text → translation → UI flow together.
+/// What `ListeningController` needs from the engine coordinator (`EngineCoordinator`; a fake in tests).
+@MainActor
+protocol EngineCoordinating: AnyObject {
+    var delegate: EngineCoordinatorDelegate? { get set }
+    /// The ready engine for the current settings; `nil` while it is being prepared or if that failed.
+    var transcriber: (any TranscriptionEngine)? { get }
+    /// The settings changed (or a model became available): choose the engine again.
+    func reload()
+    func makeMicrophoneEngine(buffer: SampleBuffer) -> any TranscriptionEngine
+}
+
+extension EngineCoordinator: EngineCoordinating {}
+
+/// Starts, pauses, resumes and ends listening, and wires the parts of the audio → text → translation → UI flow
+/// together.
+///
+/// A meeting is one recorded session: Start begins it, Pause stops the capture and transcription but keeps the
+/// session open, Resume continues the same session, and End Meeting closes it (and only then is it handed to
+/// `onSessionEnded`, which may summarize it). The session timeline is the system buffer's sample count, which stands
+/// still while paused, so a paused stretch leaves no gap in the timeline or the audio archive (like sleep, see
+/// `SystemCaptureSession.suspend()`).
 @MainActor
 final class ListeningController {
     private let settings: AppSettings
@@ -9,9 +29,9 @@ final class ListeningController {
     /// Apple vs LLM translation of the subtitles.
     private let translation: TranslationCoordinator
 
-    private let buffer = SampleBuffer()
+    private let buffer: SampleBuffer
     /// Chooses and loads the transcription engines.
-    private let engines: EngineCoordinator
+    private let engines: any EngineCoordinating
     /// The system audio capture: start/stop, restarts, retries, watchdog, sleep and wake.
     private let capture: SystemCaptureSession
     /// Transcription → subtitle lines, records and translations of the system channel.
@@ -24,10 +44,10 @@ final class ListeningController {
     /// Reactions to settings changes.
     private var settingsObservers: [AnyObject] = []
 
-    /// Called with the id of a recorded session once listening stops.
+    /// Called with the id of a recorded session once the user ends the meeting (not on pause, not on quit).
     var onSessionEnded: ((UUID) -> Void)?
 
-    init(
+    convenience init(
         settings: AppSettings,
         store: SubtitleStore,
         translation: TranslationCoordinator,
@@ -35,13 +55,37 @@ final class ListeningController {
         models: ModelManager,
         speechAssets: SpeechAssetManager
     ) {
+        let buffer = SampleBuffer()
+        self.init(
+            settings: settings, store: store, translation: translation, recorder: recorder, buffer: buffer,
+            engines: EngineCoordinator(settings: settings, store: store, buffer: buffer, models: models, speechAssets: speechAssets),
+            source: SystemAudioCapture()
+        )
+    }
+
+    /// - Parameters:
+    ///   - buffer: the system channel's buffer, which `engines` transcribes and `source` fills.
+    ///   - tunables: thresholds of the capture's watchdog and retries.
+    init(
+        settings: AppSettings,
+        store: SubtitleStore,
+        translation: TranslationCoordinator,
+        recorder: MeetingRecorder?,
+        buffer: SampleBuffer,
+        engines: any EngineCoordinating,
+        source: any SystemAudioSource,
+        tunables: CaptureTunables = .standard,
+        otherProcessPlaying: @escaping () -> Bool = OutputActivity.isOtherProcessPlaying
+    ) {
         self.settings = settings
         self.store = store
         self.translation = translation
         self.recorder = recorder
-        capture = SystemCaptureSession(source: SystemAudioCapture(), buffer: buffer, recorder: recorder, store: store)
-        engines = EngineCoordinator(
-            settings: settings, store: store, buffer: buffer, models: models, speechAssets: speechAssets
+        self.buffer = buffer
+        self.engines = engines
+        capture = SystemCaptureSession(
+            source: source, buffer: buffer, recorder: recorder, store: store, tunables: tunables,
+            otherProcessPlaying: otherProcessPlaying
         )
         subtitles = SubtitleFlow(store: store, recorder: recorder, translation: translation)
         capture.delegate = self
@@ -75,24 +119,60 @@ final class ListeningController {
 
     // MARK: - Listening
 
+    /// Starts a meeting, or resumes the paused one (the recorded session continues, see `captureWillStart()`).
     func startListening() {
+        guard !store.wantsListening else { return }
         store.wantsListening = true
+        store.isPaused = false
         store.clearTransientNotices()
         capture.listeningStarted()
         if engines.transcriber != nil { capture.start() }
     }
 
-    func stopListening() {
-        let endedSession = recorder?.currentSession?.id
+    /// Stops capturing and transcribing but keeps the meeting open, so `startListening()` continues it. The
+    /// half-finished sentences are saved.
+    func pauseListening() {
+        guard store.wantsListening else { return }
         store.wantsListening = false
-        capture.cancelRetry()
-        capture.stop()
-        recorder?.end()
-        if let endedSession { onSessionEnded?(endedSession) }
+        store.isPaused = true
+        stopCapture()
     }
 
-    func toggleListening() {
-        store.wantsListening ? stopListening() : startListening()
+    /// Pause while listening; start (or resume) otherwise.
+    func togglePause() {
+        store.wantsListening ? pauseListening() : startListening()
+    }
+
+    /// Ends the meeting: stops listening if it still runs, closes the recorded session and hands it to
+    /// `onSessionEnded` (the automatic summary). Does nothing when no meeting is open.
+    func endMeeting() {
+        guard let endedSession = finishMeeting() else { return }
+        onSessionEnded?(endedSession)
+    }
+
+    /// The app quits: closes the meeting like `endMeeting()` but without `onSessionEnded` (a summary couldn't finish
+    /// before the app exits; it can be made later in Meeting Records). Wait for `recorder.flush()` before exiting.
+    func endMeetingForQuit() {
+        _ = finishMeeting()
+    }
+
+    /// Whether a meeting is open: listening, or paused.
+    var hasOpenMeeting: Bool { store.phase != .idle }
+
+    /// Stops listening and closes the session; returns the id of the session that ended, if one was recorded.
+    private func finishMeeting() -> UUID? {
+        guard hasOpenMeeting || recorder?.currentSession != nil else { return nil }
+        let endedSession = recorder?.currentSession?.id
+        store.wantsListening = false
+        store.isPaused = false
+        stopCapture()
+        recorder?.end()
+        return endedSession
+    }
+
+    private func stopCapture() {
+        capture.cancelRetry()
+        capture.stop()
     }
 
     private func startTranscription() {
@@ -140,8 +220,10 @@ extension ListeningController: SystemCaptureSessionDelegate {
         subtitles.finishPartial()
     }
 
+    /// The capture can't be restarted (the error stays on screen): pause, so the meeting stays one record and the
+    /// user can resume once the device is back, or end it.
     func captureGaveUp() {
-        stopListening()
+        pauseListening()
     }
 }
 

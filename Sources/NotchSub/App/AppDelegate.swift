@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 settings: settings,
                 translator: services.translator,
                 actions: NotchActions(
-                    togglePause: { listening.toggleListening() },
+                    togglePause: { listening.togglePause() },
                     openSettings: { [weak self] in self?.settingsWindow.show() },
                     // Collapsing stops listening (`onCollapse`).
                     collapse: { [weak self] in self?.notch.collapse() },
@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch.onExpand = { listening.startListening() }
         // Every way of collapsing the pane stops listening: the close button, the notch itself, the menu, and a click
         // outside (which collapses only when `shouldStayOpen` allows it).
-        notch.onCollapse = { if store.wantsListening { listening.stopListening() } }
+        notch.onCollapse = { listening.endMeeting() }
         notch.shouldStayOpen = { settings.keepOpenWhileListening && store.wantsListening }
         notch.show()
 
@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleListening() {
         if services.store.wantsListening {
-            services.listening.stopListening()
+            services.listening.endMeeting()
             // Already stopped, so `onCollapse` doesn't stop again.
             notch.collapse()
         } else {

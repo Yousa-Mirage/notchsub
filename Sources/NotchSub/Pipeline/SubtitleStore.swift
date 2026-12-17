@@ -1,6 +1,16 @@
 import Foundation
 import Observation
 
+/// Where the meeting stands.
+enum ListeningPhase: Equatable, Sendable {
+    /// No meeting is open.
+    case idle
+    /// Listening (or about to: the engine may still be loading).
+    case listening
+    /// The meeting is open but not listening.
+    case paused
+}
+
 struct SubtitleLine: Identifiable, Equatable {
     let id = UUID()
     var original: String
@@ -24,6 +34,8 @@ final class SubtitleStore {
     var transcriptionFallback: TranscriptionFallback?
     /// The user wants to listen (starts once the model is ready, if it is not yet).
     var wantsListening = false
+    /// The meeting is paused: not listening, but the session stays open and listening can resume.
+    var isPaused = false
     /// Audio is actually being captured.
     var isCapturing = false
     var level: Float = 0
@@ -34,6 +46,12 @@ final class SubtitleStore {
     var llmTranslation: LLMTranslationStatus = .off
     /// The microphone channel is on while the Mac plays through its built-in speakers: suggest headphones.
     var speakerEchoHint = false
+
+    /// Idle (no meeting), listening, or paused (see `ListeningController`).
+    var phase: ListeningPhase {
+        if wantsListening { return .listening }
+        return isPaused ? .paused : .idle
+    }
 
     // MARK: - Notices
 
