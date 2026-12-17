@@ -73,7 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     openSettings: { [weak self] in self?.settingsWindow.show() },
                     // Collapsing stops listening (`onCollapse`).
                     collapse: { [weak self] in self?.notch.collapse() },
-                    clear: { store.clearAll() }
+                    clear: { store.clearAll() },
+                    perform: { [weak self] action in self?.perform(action) }
                 )
             )
         }
@@ -130,6 +131,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Expanding starts listening (`onExpand`); when the pane is already open (paused), start here.
             notch.expand()
             if !services.store.wantsListening { services.listening.startListening() }
+        }
+    }
+
+    /// Performs the action of a notice in the notch.
+    private func perform(_ action: NoticeAction) {
+        switch action {
+        case .openSystemAudioSettings:
+            NSWorkspace.shared.open(SystemAudioPermission.settingsURL)
+        case .openMicrophoneSettings:
+            NSWorkspace.shared.open(MicrophonePermission.settingsURL)
+        case .setUpSpeechRecognition:
+            settingsWindow.show()
         }
     }
 

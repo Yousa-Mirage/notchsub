@@ -32,6 +32,8 @@ struct NotchActions {
     var openSettings: () -> Void
     var collapse: () -> Void
     var clear: () -> Void
+    /// Performs a notice's action (its button in the header).
+    var perform: (NoticeAction) -> Void
 }
 
 struct NotchRootView: View {
@@ -104,6 +106,9 @@ private struct HeaderBar: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
+            if let action = store.primaryNotice?.action {
+                NoticeActionButton(action: action, perform: actions.perform)
+            }
             if store.isCapturing {
                 LevelMeter(level: store.level)
             }
@@ -166,6 +171,26 @@ private struct HeaderBar: View {
             return String(localized: "Live")
         }
         return store.wantsListening ? String(localized: "Starting…") : String(localized: "Paused")
+    }
+}
+
+/// The action of the notice shown in the header, e.g. "Open System Settings".
+private struct NoticeActionButton: View {
+    let action: NoticeAction
+    let perform: (NoticeAction) -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action.title) { perform(action) }
+            .buttonStyle(.plain)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Color.orange)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Color.orange.opacity(hovering ? 0.28 : 0.16)))
+            .onHover { hovering = $0 }
     }
 }
 

@@ -105,7 +105,8 @@ final class MicrophoneChannel {
             end()
             store.post(
                 String(localized: "Microphone access is off, so only the other side is transcribed. Allow NotchSub in System Settings → Privacy & Security → Microphone, or turn off “Transcribe my microphone”."),
-                from: .microphone
+                from: .microphone,
+                action: .openMicrophoneSettings
             )
             return
         }

@@ -38,9 +38,9 @@ final class SubtitleStore {
     // MARK: - Notices
 
     /// Shows `message` for `source`, replacing that source's previous notice.
-    func post(_ message: String, from source: NoticeSource, severity: NoticeSeverity = .error) {
+    func post(_ message: String, from source: NoticeSource, severity: NoticeSeverity = .error, action: NoticeAction? = nil) {
         noticeSerial += 1
-        notices[source] = Notice(source: source, message: message, severity: severity, serial: noticeSerial)
+        notices[source] = Notice(source: source, message: message, severity: severity, serial: noticeSerial, action: action)
     }
 
     /// Withdraws `source`'s notice, if any.

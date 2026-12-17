@@ -114,7 +114,7 @@ struct SettingsView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 Button("Open Privacy Settings") {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
+                    NSWorkspace.shared.open(SystemAudioPermission.settingsURL)
                 }
             }
         }

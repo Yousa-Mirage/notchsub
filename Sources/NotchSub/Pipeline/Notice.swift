@@ -36,12 +36,33 @@ enum NoticeSeverity: Int, Comparable, Sendable {
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
+/// Something the user can do about a notice, shown as a button next to it. The app performs it
+/// (`AppDelegate.perform(_:)`), so the pipeline that posts the notice needs no UI.
+enum NoticeAction: Equatable, Sendable {
+    /// System Settings → Privacy & Security → Screen & System Audio Recording.
+    case openSystemAudioSettings
+    /// System Settings → Privacy & Security → Microphone.
+    case openMicrophoneSettings
+    /// The welcome window's speech recognition step (download a Whisper model or install Apple Speech).
+    case setUpSpeechRecognition
+
+    /// The button title.
+    var title: String {
+        switch self {
+        case .openSystemAudioSettings, .openMicrophoneSettings: String(localized: "Open System Settings")
+        case .setUpSpeechRecognition: String(localized: "Set Up Speech Recognition…")
+        }
+    }
+}
+
 struct Notice: Equatable, Sendable {
     var source: NoticeSource
     var message: String
     var severity: NoticeSeverity
     /// Order of posting; among notices of the same severity the latest one is shown.
     var serial: Int
+    /// What the user can do about it; `nil` when there is nothing to offer.
+    var action: NoticeAction? = nil
 }
 
 /// The LLM translation as the notch shows it.
