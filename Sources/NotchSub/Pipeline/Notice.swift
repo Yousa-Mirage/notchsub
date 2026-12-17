@@ -12,6 +12,8 @@ enum NoticeSource: CaseIterable, Sendable {
     case captureSilence
     /// The system channel's transcription engine reported an error.
     case transcription
+    /// Listening couldn't start: the speech recognition model isn't downloaded or installed.
+    case engine
     /// The microphone ("me") channel: permission, capture or transcription.
     case microphone
     /// The LLM translation can't be used with its current configuration (until the configuration changes).
@@ -22,7 +24,7 @@ enum NoticeSource: CaseIterable, Sendable {
     var isTransient: Bool {
         switch self {
         case .database, .llmConfiguration: false
-        case .recording, .capture, .captureSilence, .transcription, .microphone: true
+        case .recording, .capture, .captureSilence, .transcription, .engine, .microphone: true
         }
     }
 }

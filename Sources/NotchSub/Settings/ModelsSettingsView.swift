@@ -6,7 +6,6 @@ struct ModelsSettingsView: View {
     @Bindable var settings: AppSettings
     let manager: ModelManager
     let speechAssets: SpeechAssetManager
-    let store: SubtitleStore
 
     @Environment(\.dismiss) private var dismiss
     @State private var pendingDelete: InstalledModel?
@@ -147,7 +146,7 @@ struct ModelsSettingsView: View {
     // MARK: - Rows
 
     private func row(_ variant: String, model: InstalledModel?) -> some View {
-        let status = effectiveStatus(variant)
+        let status = manager.status(for: variant)
         return HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -250,15 +249,6 @@ struct ModelsSettingsView: View {
     }
 
     // MARK: - Actions
-
-    /// If the current model is being downloaded by the engine itself (found not downloaded at launch), also show it as downloading (this download cannot be cancelled here).
-    private func effectiveStatus(_ variant: String) -> ModelManager.Status {
-        if variant == settings.modelVariant, !manager.isDownloading(variant),
-           case let .downloading(fraction) = store.engineState {
-            return .downloading(fraction)
-        }
-        return manager.status(for: variant)
-    }
 
     private var cleanupMessage: String {
         let candidates = manager.cleanupCandidates

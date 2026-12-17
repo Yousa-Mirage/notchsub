@@ -501,6 +501,22 @@
         }
       }
     },
+    "Apple Speech for %@ isn’t installed yet, so subtitles can’t start." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有安装%@的 Apple 语音识别模型，无法开始字幕。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未安裝%@的 Apple 語音辨識模型，無法開始字幕。"
+          }
+        }
+      }
+    },
     "Apple Speech is using this language. Switch to Whisper or another spoken language before releasing it." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1783,22 +1799,6 @@
         }
       }
     },
-    "Idle" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待中"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待中"
-          }
-        }
-      }
-    },
     "If huggingface.co is slow or blocked, use a mirror such as https://hf-mirror.com. Leave empty for the official address." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2147,6 +2147,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "LLM 翻譯已停止，在修改 LLM 服務設定之前使用 Apple 翻譯：%@"
+          }
+        }
+      }
+    },
+    "Loads when subtitles start" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始字幕时加载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始字幕時載入"
           }
         }
       }
@@ -2650,6 +2666,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有 App 正在播放聲音，卻收不到任何聲音。正在重新開始系統音訊擷取…"
+          }
+        }
+      }
+    },
+    "No speech recognition model is downloaded yet, so subtitles can’t start." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有下载语音识别模型，无法开始字幕。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未下載語音辨識模型，無法開始字幕。"
           }
         }
       }

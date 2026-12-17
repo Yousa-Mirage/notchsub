@@ -10,19 +10,23 @@ protocol EngineCoordinatorDelegate: AnyObject {
     /// The same engine stays while capturing, but the spoken language passed to it may have changed: restart the
     /// transcription of both channels.
     func engineLanguageMayHaveChanged()
+    /// The user wants to listen, but the engine needs a download first (nothing is downloaded without a click).
+    func engineUnavailable(_ problem: EngineUnavailable)
 }
 
 /// Chooses, loads and switches the transcription engine for the current settings (engine, spoken language, Whisper
-/// model), and makes the microphone channel's engine. Whisper is loaded only when it is selected or Apple Speech
+/// model), and makes the microphone channel's engine. Whisper is used only when it is selected or Apple Speech
 /// can't handle the spoken language. Reports progress in `store.engineState` and `store.transcriptionFallback`.
 ///
-/// Also reacts to models becoming available: a Whisper model or Apple speech asset downloaded in "Manage Models"
-/// reloads an engine that failed (e.g. offline), and the model list is rescanned when the engine has downloaded a
-/// model itself.
+/// The engine is planned at launch and whenever the settings change, but loaded only when the user wants to listen
+/// (`prepare()`): nothing loads at launch, and nothing is ever downloaded here. A missing Whisper model or Apple
+/// speech asset is reported (`engineUnavailable`); the user downloads it in the welcome window or Manage Models.
+/// While not listening, a settings change unloads the old engine instead of loading the new one, and
+/// `unloadIdleEngine()` frees Whisper after a long idle stretch.
 @MainActor
 final class EngineCoordinator {
     weak var delegate: EngineCoordinatorDelegate?
-    /// The engine for `transcriptionPlan`; `nil` while it is being prepared or if that failed.
+    /// The ready engine for `loadedPlan`; `nil` while it is being prepared, if that failed, or when unloaded.
     private(set) var transcriber: (any TranscriptionEngine)?
 
     private let settings: AppSettings
@@ -31,9 +35,12 @@ final class EngineCoordinator {
     private let buffer: SampleBuffer
     private let engines: TranscriptionEngineFactory
     private let models: ModelManager
-    private var transcriptionPlan: TranscriptionPlan?
+    /// The plan for the current settings; `nil` while it is being worked out.
+    private var plan: TranscriptionPlan?
+    /// The plan of the engine in `transcriber` or being prepared by `loadTask`.
+    private var loadedPlan: TranscriptionPlan?
     private var planTask: Task<Void, Never>?
-    /// Prepares the engine for `transcriptionPlan`; `nil` when done.
+    /// Prepares the engine for `loadedPlan`; `nil` when done.
     private var loadTask: Task<Void, Never>?
     /// Apple Speech locale for the microphone channel (`nil`: share Whisper); set with the system plan in `reload()`.
     private var microphoneLocale: Locale?
@@ -51,39 +58,45 @@ final class EngineCoordinator {
         self.buffer = buffer
         self.models = models
         self.engines = engines
+        // A model downloaded meanwhile (welcome window, Manage Models) lets an engine that failed while the user
+        // waits to listen try again.
         models.onDownloadFinished = { [weak self] variant in
-            guard let self, variant == settings.modelVariant else { return }
-            switch store.engineState {
-            case .failed, .idle: reload()
-            default: break
-            }
+            guard variant == settings.modelVariant else { return }
+            self?.retryWhileWaiting()
         }
-        speechAssets.onInstalled = { [weak self] in
-            guard let self, case .failed = store.engineState else { return }
-            reload()
-        }
+        speechAssets.onInstalled = { [weak self] in self?.retryWhileWaiting() }
     }
 
-    /// Prepares the transcription engine for the current settings.
+    /// Works out the engine for the current settings. While listening a different engine is loaded right away;
+    /// otherwise the old one is unloaded and the new one loads at the next `prepare()`.
     func reload() {
         planTask?.cancel()
+        plan = nil
         let request = TranscriptionEngineFactory.Request(settings: settings)
         let engines = engines
         planTask = Task { [weak self] in
             let plan = await engines.plan(for: request)
             let microphoneLocale = await engines.microphoneLocale(systemPlan: plan, language: request.language)
             guard let self, !Task.isCancelled else { return }
-            store.transcriptionFallback = plan.fallback
             self.microphoneLocale = microphoneLocale
-            if plan == transcriptionPlan, transcriber != nil || loadTask != nil {
-                // Same engine (ready or being prepared); only the language passed to it may have changed.
-                if transcriber != nil, store.isCapturing {
-                    delegate?.engineLanguageMayHaveChanged()
-                }
-                return
-            }
-            switchEngine(to: plan)
+            apply(plan)
         }
+    }
+
+    /// The user wants to listen: loads the engine unless it is ready or loading. The capture starts when it is
+    /// ready (`engineDidBecomeReady`).
+    func prepare() {
+        guard transcriber == nil, loadTask == nil else { return }
+        // Still planning: `apply` loads it, since the user wants to listen.
+        guard let plan else { return }
+        switchEngine(to: plan)
+    }
+
+    /// Frees the Whisper model after a long idle stretch; it loads again at the next `prepare()`. Apple Speech runs
+    /// in a system process and costs NotchSub little, so it stays.
+    func unloadIdleEngine() {
+        guard !store.wantsListening, case .whisper = loadedPlan else { return }
+        unload()
     }
 
     /// The microphone channel's engine: Apple Speech when available, so two Whisper pipelines don't compete for the
@@ -92,11 +105,43 @@ final class EngineCoordinator {
         engines.makeMicrophoneEngine(locale: microphoneLocale, buffer: buffer)
     }
 
+    private func apply(_ plan: TranscriptionPlan) {
+        self.plan = plan
+        store.transcriptionFallback = plan.fallback
+        if plan == loadedPlan, transcriber != nil || loadTask != nil {
+            // Same engine (ready or being prepared); only the language passed to it may have changed.
+            if transcriber != nil, store.isCapturing {
+                delegate?.engineLanguageMayHaveChanged()
+            }
+            return
+        }
+        if store.wantsListening {
+            switchEngine(to: plan)
+        } else {
+            unload()
+        }
+    }
+
+    private func retryWhileWaiting() {
+        guard store.wantsListening else { return }
+        prepare()
+    }
+
+    /// Drops the engine (and the Whisper model's memory) without loading another one.
+    private func unload() {
+        loadTask?.cancel()
+        loadTask = nil
+        transcriber = nil
+        loadedPlan = nil
+        engines.whisper.unload()
+        setEngineState(.idle)
+    }
+
     private func switchEngine(to plan: TranscriptionPlan) {
         delegate?.engineWillSwitch()
         loadTask?.cancel()
         transcriber = nil
-        transcriptionPlan = plan
+        loadedPlan = plan
         setEngineState(.loading)
         let engines = engines
         let buffer = buffer
@@ -104,16 +149,18 @@ final class EngineCoordinator {
         loadTask = Task { [weak self] in
             let result: Result<any TranscriptionEngine, Error>
             do {
-                result = .success(try await engines.makeEngine(for: plan, buffer: buffer, endpoint: endpoint) { state in
+                result = .success(try await engines.makeEngine(
+                    for: plan, buffer: buffer, endpoint: endpoint, allowDownload: false
+                ) { state in
                     Task { @MainActor in
-                        guard let self, self.transcriber == nil else { return }
+                        guard let self, self.transcriber == nil, self.loadTask != nil else { return }
                         self.setEngineState(state)
                     }
                 })
             } catch {
                 result = .failure(error)
             }
-            // A newer plan replaced this one.
+            // A newer plan replaced this one, or the engine was unloaded.
             guard let self, !Task.isCancelled else { return }
             loadTask = nil
             switch result {
@@ -121,7 +168,12 @@ final class EngineCoordinator {
                 transcriber = engine
                 setEngineState(.ready)
                 if store.wantsListening { delegate?.engineDidBecomeReady() }
+            case let .failure(error as EngineUnavailable):
+                loadedPlan = nil
+                setEngineState(.idle)
+                delegate?.engineUnavailable(error)
             case let .failure(error):
+                loadedPlan = nil
                 setEngineState(.failed(error.localizedDescription))
             }
         }
@@ -130,8 +182,7 @@ final class EngineCoordinator {
     private func setEngineState(_ state: EngineState) {
         guard store.engineState != state else { return }
         store.engineState = state
-        // After the engine finished downloading the current model itself, rescan so the model picker can show its
-        // size (not scanned while downloading).
+        // After loading, rescan so the model picker can show the size of the model in use.
         if case .downloading = state { return }
         models.refresh()
     }

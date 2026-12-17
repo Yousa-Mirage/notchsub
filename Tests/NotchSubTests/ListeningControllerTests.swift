@@ -39,12 +39,38 @@ final class FakeEngines: EngineCoordinating {
     weak var delegate: EngineCoordinatorDelegate?
     var transcriber: (any TranscriptionEngine)?
     private(set) var reloads = 0
+    private(set) var prepares = 0
+    private(set) var unloads = 0
+    /// What `prepare()` reports when no engine is loaded: `nil` keeps it loading.
+    var unavailable: EngineUnavailable?
+    /// The engine `prepare()` makes ready.
+    var engineToLoad: FakeTranscriptionEngine?
 
     init(engine: FakeTranscriptionEngine?) {
         transcriber = engine
+        engineToLoad = engine
     }
 
     func reload() { reloads += 1 }
+
+    func prepare() {
+        prepares += 1
+        guard transcriber == nil else { return }
+        if let unavailable {
+            delegate?.engineUnavailable(unavailable)
+        }
+    }
+
+    /// The engine finished loading.
+    func finishLoading() {
+        transcriber = engineToLoad
+        delegate?.engineDidBecomeReady()
+    }
+
+    func unloadIdleEngine() {
+        unloads += 1
+        transcriber = nil
+    }
 
     func makeMicrophoneEngine(buffer: SampleBuffer) -> any TranscriptionEngine { FakeTranscriptionEngine() }
 }
@@ -69,7 +95,7 @@ struct ListeningFixture {
         var ids: [UUID] = []
     }
 
-    init() throws {
+    init(idleUnloadDelay: Duration = ListeningController.idleUnloadDelay) throws {
         let name = "notchsub-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
@@ -89,7 +115,8 @@ struct ListeningFixture {
         tunables.watchdogInterval = 3600
         controller = ListeningController(
             settings: settings, store: store, translation: translation, recorder: recorder, buffer: buffer,
-            engines: engines, source: source, tunables: tunables, otherProcessPlaying: { false }
+            engines: engines, source: source, tunables: tunables, otherProcessPlaying: { false },
+            idleUnloadDelay: idleUnloadDelay
         )
         let ended = ended
         controller.onSessionEnded = { ended.ids.append($0) }
@@ -256,5 +283,75 @@ struct ListeningFixture {
         fixture.controller.endMeeting()
         #expect(fixture.store.phase == .idle)
         #expect(fixture.ended.ids.isEmpty)
+    }
+
+    @Test func theEngineLoadsAtStartAndListeningBeginsWhenItIsReady() throws {
+        let fixture = try ListeningFixture()
+        defer { fixture.cleanUp() }
+        fixture.engines.transcriber = nil
+        fixture.controller.startListening()
+        #expect(fixture.engines.prepares == 1)
+        #expect(!fixture.store.isCapturing)
+        #expect(fixture.recorder.currentSession == nil)
+
+        fixture.engines.finishLoading()
+        #expect(fixture.store.isCapturing)
+        #expect(fixture.recorder.currentSession != nil)
+    }
+
+    @Test func startingWithoutAModelShowsTheSetupNoticeAndStaysIdle() throws {
+        let fixture = try ListeningFixture()
+        defer { fixture.cleanUp() }
+        fixture.engines.transcriber = nil
+        fixture.engines.unavailable = .whisperModelMissing(variant: "small")
+        fixture.controller.startListening()
+        #expect(fixture.store.phase == .idle)
+        #expect(!fixture.source.isRunning)
+        #expect(fixture.store.primaryNotice?.source == .engine)
+        #expect(fixture.store.primaryNotice?.action == .setUpSpeechRecognition)
+
+        // Once the model is there, the next Start clears the notice.
+        fixture.engines.unavailable = nil
+        fixture.engines.transcriber = fixture.engine
+        fixture.controller.startListening()
+        #expect(fixture.store.phase == .listening)
+        #expect(fixture.store.primaryNotice == nil)
+    }
+
+    @Test func resumingWithoutAModelKeepsTheMeetingPaused() throws {
+        let fixture = try ListeningFixture()
+        defer { fixture.cleanUp() }
+        fixture.controller.startListening()
+        let session = try #require(fixture.recorder.currentSession)
+        fixture.controller.pauseListening()
+        // The model went away while paused (e.g. the settings switched to one that isn't downloaded).
+        fixture.engines.transcriber = nil
+        fixture.engines.unavailable = .whisperModelMissing(variant: "small")
+        fixture.controller.startListening()
+        #expect(fixture.store.phase == .paused)
+        #expect(fixture.recorder.currentSession?.id == session.id)
+        #expect(fixture.ended.ids.isEmpty)
+    }
+
+    @Test func theEngineIsUnloadedAfterTheIdleDelayUnlessAMeetingStarts() async throws {
+        let fixture = try ListeningFixture(idleUnloadDelay: .milliseconds(30))
+        defer { fixture.cleanUp() }
+        fixture.controller.startListening()
+        fixture.controller.endMeeting()
+        // A new meeting within the delay keeps the engine.
+        fixture.controller.startListening()
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(fixture.engines.unloads == 0)
+
+        fixture.controller.endMeeting()
+        #expect(fixture.engines.unloads == 0)
+        await fixture.waitUntil { fixture.engines.unloads == 1 }
+        #expect(fixture.engines.unloads == 1)
+        // Pausing is not idle: no unload while a meeting is open.
+        fixture.engines.transcriber = fixture.engine
+        fixture.controller.startListening()
+        fixture.controller.pauseListening()
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(fixture.engines.unloads == 1)
     }
 }

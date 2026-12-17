@@ -6,8 +6,12 @@ protocol EngineCoordinating: AnyObject {
     var delegate: EngineCoordinatorDelegate? { get set }
     /// The ready engine for the current settings; `nil` while it is being prepared or if that failed.
     var transcriber: (any TranscriptionEngine)? { get }
-    /// The settings changed (or a model became available): choose the engine again.
+    /// The settings changed: choose the engine again.
     func reload()
+    /// The user wants to listen: load the engine if it isn't ready or loading.
+    func prepare()
+    /// Free the engine's memory after a long idle stretch (it loads again at the next `prepare()`).
+    func unloadIdleEngine()
     func makeMicrophoneEngine(buffer: SampleBuffer) -> any TranscriptionEngine
 }
 
@@ -43,6 +47,12 @@ final class ListeningController {
 
     /// Reactions to settings changes.
     private var settingsObservers: [AnyObject] = []
+    /// How long after a meeting ended the engine is unloaded (Whisper takes ~170 MB or more while loaded).
+    nonisolated static let idleUnloadDelay: Duration = .seconds(15 * 60)
+    private let idleUnloadDelay: Duration
+    private var idleUnloadTask: Task<Void, Never>?
+    /// The meeting was paused when the user last pressed Start (so it is still paused if listening can't start).
+    private var resumingPausedMeeting = false
 
     /// Called with the id of a recorded session once the user ends the meeting (not on pause, not on quit).
     var onSessionEnded: ((UUID) -> Void)?
@@ -75,8 +85,10 @@ final class ListeningController {
         engines: any EngineCoordinating,
         source: any SystemAudioSource,
         tunables: CaptureTunables = .standard,
-        otherProcessPlaying: @escaping () -> Bool = OutputActivity.isOtherProcessPlaying
+        otherProcessPlaying: @escaping () -> Bool = OutputActivity.isOtherProcessPlaying,
+        idleUnloadDelay: Duration = ListeningController.idleUnloadDelay
     ) {
+        self.idleUnloadDelay = idleUnloadDelay
         self.settings = settings
         self.store = store
         self.translation = translation
@@ -93,7 +105,7 @@ final class ListeningController {
         subtitles.onConfirmed = { [weak self] segment in self?.microphone.noteRemote(segment) }
     }
 
-    /// Loads the engines and starts reacting to settings changes.
+    /// Works out the engine (it loads at the first Start) and starts reacting to settings changes.
     func bootstrap() {
         engines.reload()
         observeSettings()
@@ -122,11 +134,18 @@ final class ListeningController {
     /// Starts a meeting, or resumes the paused one (the recorded session continues, see `captureWillStart()`).
     func startListening() {
         guard !store.wantsListening else { return }
+        idleUnloadTask?.cancel()
+        resumingPausedMeeting = store.isPaused
         store.wantsListening = true
         store.isPaused = false
         store.clearTransientNotices()
         capture.listeningStarted()
-        if engines.transcriber != nil { capture.start() }
+        if engines.transcriber != nil {
+            capture.start()
+        } else {
+            // The capture starts when the engine is ready (`engineDidBecomeReady`).
+            engines.prepare()
+        }
     }
 
     /// Stops capturing and transcribing but keeps the meeting open, so `startListening()` continues it. The
@@ -167,7 +186,19 @@ final class ListeningController {
         store.isPaused = false
         stopCapture()
         recorder?.end()
+        scheduleIdleUnload()
         return endedSession
+    }
+
+    /// Unloads the engine if no meeting starts within `idleUnloadDelay`.
+    private func scheduleIdleUnload() {
+        idleUnloadTask?.cancel()
+        let delay = idleUnloadDelay
+        idleUnloadTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled, store.phase == .idle else { return }
+            engines.unloadIdleEngine()
+        }
     }
 
     private func stopCapture() {
@@ -243,5 +274,14 @@ extension ListeningController: EngineCoordinatorDelegate {
     func engineLanguageMayHaveChanged() {
         startTranscription()
         microphone.engineChanged()
+    }
+
+    /// Start was pressed but the model must be downloaded first: go back to where the meeting was (idle, or
+    /// paused) and say how to set it up.
+    func engineUnavailable(_ problem: EngineUnavailable) {
+        guard store.wantsListening else { return }
+        store.wantsListening = false
+        store.isPaused = resumingPausedMeeting
+        store.post(problem.localizedDescription, from: .engine, action: .setUpSpeechRecognition)
     }
 }

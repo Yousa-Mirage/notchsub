@@ -122,7 +122,7 @@ struct SettingsView: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .sheet(isPresented: $showingModels) {
-            ModelsSettingsView(settings: settings, manager: models, speechAssets: speechAssets, store: store)
+            ModelsSettingsView(settings: settings, manager: models, speechAssets: speechAssets)
         }
         .task { await translator.refreshStatus() }
         .translationTask(downloadConfig) { session in
@@ -155,7 +155,7 @@ struct SettingsView: View {
 
     private var engineStatusText: String {
         switch store.engineState {
-        case .idle: String(localized: "Idle")
+        case .idle: String(localized: "Loads when subtitles start")
         case let .downloading(progress): String(localized: "Downloading \(Int(progress * 100))%")
         case .loading: String(localized: "Preparing…")
         case .ready: String(localized: "Ready ✓")
