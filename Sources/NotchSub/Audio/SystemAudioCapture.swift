@@ -32,21 +32,12 @@ final class SystemAudioCapture: @unchecked Sendable {
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
-    private var converter: AVAudioConverter?
-    private var monoFormat: AVAudioFormat?
-    private let outputFormat = AVAudioFormat(
-        commonFormat: .pcmFormatFloat32,
-        sampleRate: SystemAudioCapture.targetSampleRate,
-        channels: 1,
-        interleaved: false
-    )!
+    /// Installed while capturing (see `start()`), so a stopped capture gets no device notifications.
     private var outputListener: AudioObjectPropertyListenerBlock?
 
     private(set) var isRunning = false
 
-    init() {
-        installOutputListener()
-    }
+    init() {}
 
     deinit {
         stop()
@@ -58,6 +49,7 @@ final class SystemAudioCapture: @unchecked Sendable {
         guard !isRunning else { return }
         do {
             try createTapAndAggregate()
+            installOutputListener()
             isRunning = true
         } catch {
             stop()
@@ -66,6 +58,7 @@ final class SystemAudioCapture: @unchecked Sendable {
     }
 
     func stop() {
+        removeOutputListener()
         if aggregateID != kAudioObjectUnknown {
             if let procID {
                 AudioDeviceStop(aggregateID, procID)
@@ -79,7 +72,6 @@ final class SystemAudioCapture: @unchecked Sendable {
         procID = nil
         aggregateID = kAudioObjectUnknown
         tapID = kAudioObjectUnknown
-        converter = nil
         isRunning = false
     }
 
@@ -126,80 +118,18 @@ final class SystemAudioCapture: @unchecked Sendable {
         )
         aggregateID = aggregate
 
-        let mono = AVAudioFormat(
-            commonFormat: .pcmFormatFloat32,
-            sampleRate: sourceFormat.sampleRate,
-            channels: 1,
-            interleaved: false
-        )!
-        monoFormat = mono
-        converter = AVAudioConverter(from: mono, to: outputFormat)
+        // The IO block owns the converter and its buffers: an IO block can still run on the audio queue while `stop()`
+        // tears the devices down on the main thread, so it must not read state that `stop()` resets.
+        guard let processor = TapProcessor(sourceFormat: sourceFormat) else { throw AudioCaptureError.unsupportedFormat }
 
         try check(
             AudioDeviceCreateIOProcIDWithBlock(&procID, aggregate, queue) { [weak self] _, inInputData, _, _, _ in
-                self?.process(inInputData, sourceFormat: sourceFormat)
+                guard let self else { return }
+                processor.process(inInputData, level: { self.onLevel?($0) }, samples: { self.onSamples?($0) })
             },
             String(localized: "Could not create the audio handler")
         )
         try check(AudioDeviceStart(aggregate, procID), String(localized: "Could not start audio capture"))
-    }
-
-    // MARK: - Processing
-
-    private func process(_ bufferList: UnsafePointer<AudioBufferList>, sourceFormat: AVAudioFormat) {
-        guard let monoFormat, let converter,
-              let input = AVAudioPCMBuffer(pcmFormat: sourceFormat, bufferListNoCopy: bufferList, deallocator: nil),
-              let channels = input.floatChannelData
-        else { return }
-
-        let frames = Int(input.frameLength)
-        guard frames > 0, let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: AVAudioFrameCount(frames))
-        else { return }
-        mono.frameLength = AVAudioFrameCount(frames)
-
-        // Downmix the channels to mono.
-        let channelCount = Int(sourceFormat.channelCount)
-        let out = mono.floatChannelData![0]
-        let scale = 1 / Float(channelCount)
-        var sumSquares: Float = 0
-        if sourceFormat.isInterleaved {
-            let data = channels[0]
-            for i in 0 ..< frames {
-                var sample: Float = 0
-                for c in 0 ..< channelCount { sample += data[i * channelCount + c] }
-                sample *= scale
-                out[i] = sample
-                sumSquares += sample * sample
-            }
-        } else {
-            for i in 0 ..< frames {
-                var sample: Float = 0
-                for c in 0 ..< channelCount { sample += channels[c][i] }
-                sample *= scale
-                out[i] = sample
-                sumSquares += sample * sample
-            }
-        }
-        onLevel?(sqrt(sumSquares / Float(frames)))
-
-        // Convert to 16 kHz.
-        let ratio = outputFormat.sampleRate / monoFormat.sampleRate
-        let capacity = AVAudioFrameCount(Double(frames) * ratio) + 64
-        guard let converted = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity) else { return }
-        var consumed = false
-        var error: NSError?
-        converter.convert(to: converted, error: &error) { _, status in
-            if consumed {
-                status.pointee = .noDataNow
-                return nil
-            }
-            consumed = true
-            status.pointee = .haveData
-            return mono
-        }
-        guard error == nil, converted.frameLength > 0 else { return }
-        let samples = Array(UnsafeBufferPointer(start: converted.floatChannelData![0], count: Int(converted.frameLength)))
-        onSamples?(samples)
     }
 
     // MARK: - Core Audio helpers
@@ -235,20 +165,116 @@ final class SystemAudioCapture: @unchecked Sendable {
         return uid.takeRetainedValue() as String
     }
 
+    private static let defaultOutputAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+    )
+
     private func installOutputListener() {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
+        guard outputListener == nil else { return }
         let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             self?.onDefaultOutputChanged?()
         }
-        outputListener = listener
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, listener)
+        var address = Self.defaultOutputAddress
+        if AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, listener) == noErr {
+            outputListener = listener
+        }
+    }
+
+    private func removeOutputListener() {
+        guard let listener = outputListener else { return }
+        var address = Self.defaultOutputAddress
+        AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, listener)
+        outputListener = nil
     }
 
     private func check(_ status: OSStatus, _ message: String) throws {
         guard status == noErr else { throw AudioCaptureError.coreAudio(message, status) }
+    }
+}
+
+/// Downmixes the tap's audio to mono, measures its level and resamples it to 16 kHz.
+///
+/// One instance belongs to the IO block of one capture run and is only used on the audio queue. The converter output
+/// buffer is reused across callbacks (its samples are copied out right away); the mono input buffer is not, because
+/// the converter may still read the previous input when it asks for the next one.
+private final class TapProcessor {
+    private let sourceFormat: AVAudioFormat
+    private let monoFormat: AVAudioFormat
+    private let outputFormat: AVAudioFormat
+    private let converter: AVAudioConverter
+    private var converted: AVAudioPCMBuffer?
+
+    init?(sourceFormat: AVAudioFormat) {
+        guard let mono = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32, sampleRate: sourceFormat.sampleRate, channels: 1, interleaved: false
+        ),
+            let output = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: SystemAudioCapture.targetSampleRate, channels: 1, interleaved: false
+            ),
+            let converter = AVAudioConverter(from: mono, to: output)
+        else { return nil }
+        self.sourceFormat = sourceFormat
+        monoFormat = mono
+        outputFormat = output
+        self.converter = converter
+    }
+
+    func process(_ bufferList: UnsafePointer<AudioBufferList>, level: (Float) -> Void, samples: ([Float]) -> Void) {
+        guard let input = AVAudioPCMBuffer(pcmFormat: sourceFormat, bufferListNoCopy: bufferList, deallocator: nil),
+              let channels = input.floatChannelData
+        else { return }
+
+        let frames = Int(input.frameLength)
+        guard frames > 0, let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: AVAudioFrameCount(frames))
+        else { return }
+        mono.frameLength = AVAudioFrameCount(frames)
+
+        // Downmix the channels to mono.
+        let channelCount = Int(sourceFormat.channelCount)
+        let out = mono.floatChannelData![0]
+        let scale = 1 / Float(channelCount)
+        var sumSquares: Float = 0
+        if sourceFormat.isInterleaved {
+            let data = channels[0]
+            for i in 0 ..< frames {
+                var sample: Float = 0
+                for c in 0 ..< channelCount { sample += data[i * channelCount + c] }
+                sample *= scale
+                out[i] = sample
+                sumSquares += sample * sample
+            }
+        } else {
+            for i in 0 ..< frames {
+                var sample: Float = 0
+                for c in 0 ..< channelCount { sample += channels[c][i] }
+                sample *= scale
+                out[i] = sample
+                sumSquares += sample * sample
+            }
+        }
+        level(sqrt(sumSquares / Float(frames)))
+
+        // Convert to 16 kHz.
+        let capacity = AVAudioFrameCount(Double(frames) * outputFormat.sampleRate / monoFormat.sampleRate) + 64
+        if converted.map({ $0.frameCapacity < capacity }) ?? true {
+            converted = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity)
+        }
+        guard let converted else { return }
+        converted.frameLength = 0
+        var consumed = false
+        var error: NSError?
+        converter.convert(to: converted, error: &error) { _, status in
+            if consumed {
+                status.pointee = .noDataNow
+                return nil
+            }
+            consumed = true
+            status.pointee = .haveData
+            return mono
+        }
+        guard error == nil, converted.frameLength > 0 else { return }
+        samples(Array(UnsafeBufferPointer(start: converted.floatChannelData![0], count: Int(converted.frameLength))))
     }
 }
