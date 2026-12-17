@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch.shouldStayOpen = { settings.keepOpenWhileListening && store.wantsListening }
         notch.show()
 
+        NSApp.mainMenu = MainMenu.make(settingsTarget: self, settingsAction: #selector(openSettings))
         setupStatusItem()
         services.start()
         // Development: e.g. `open NotchSub.app --args --open` starts with the pane open.
