@@ -68,19 +68,24 @@ final class MeetingSummaryService {
 
     /// The profile chosen in Settings. "Automatic" follows the translation profile when it is an LLM, else the first
     /// profile; a chosen profile that was deleted also falls back to automatic.
-    nonisolated static func resolveProfile(choice: String, translationProfileID: UUID?, profiles: [LLMProfile]) -> LLMProfile? {
-        if choice == AppSettings.noSummaryProfile { return nil }
-        if let id = UUID(uuidString: choice), let chosen = profiles.first(where: { $0.id == id }) { return chosen }
-        if let id = translationProfileID, let translation = profiles.first(where: { $0.id == id }) { return translation }
+    nonisolated static func resolveProfile(
+        choice: SummaryProfileChoice, translation: TranslationEngineChoice, profiles: [LLMProfile]
+    ) -> LLMProfile? {
+        switch choice {
+        case .none: return nil
+        case let .profile(id): if let chosen = profiles.first(where: { $0.id == id }) { return chosen }
+        case .automatic: break
+        }
+        if let id = translation.profileID, let profile = profiles.first(where: { $0.id == id }) { return profile }
         return profiles.first
     }
 
     var profile: LLMProfile? {
-        Self.resolveProfile(choice: settings.summaryProfile, translationProfileID: settings.translationProfileID, profiles: profiles)
+        Self.resolveProfile(choice: settings.summaryProfile, translation: settings.translationEngine, profiles: profiles)
     }
 
     var availability: Availability {
-        if settings.summaryProfile == AppSettings.noSummaryProfile {
+        if settings.summaryProfile == .none {
             return .unavailable(String(localized: "Meeting summaries are turned off in Settings."))
         }
         guard let profile else {

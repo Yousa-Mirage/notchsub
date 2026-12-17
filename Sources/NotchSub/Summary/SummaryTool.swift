@@ -69,7 +69,7 @@ enum SummaryTool {
                 lines = try transcriptLines(tsv: try String(contentsOfFile: options.path, encoding: .utf8))
             }
             let transcript = SummaryTranscript(lines: lines)
-            let language = options.language ?? UserDefaults.standard.string(forKey: "targetLanguage") ?? "en"
+            let language = options.language ?? AppSettings.snapshot().targetLanguage ?? "en"
 
             let profile: LLMProfile
             let provider: any LLMProvider
@@ -133,11 +133,9 @@ enum SummaryTool {
     private static func findProfile(_ query: String?, in store: LLMProfileStore) throws -> LLMProfile? {
         let profiles = try store.profiles()
         guard let query else {
-            let defaults = UserDefaults.standard
+            let settings = AppSettings.snapshot()
             return MeetingSummaryService.resolveProfile(
-                choice: defaults.string(forKey: "summaryProfile") ?? AppSettings.automaticSummaryProfile,
-                translationProfileID: defaults.string(forKey: "translationEngine").flatMap(UUID.init(uuidString:)),
-                profiles: profiles
+                choice: settings.summaryProfile, translation: settings.translationEngine, profiles: profiles
             )
         }
         return profiles.first { $0.id.uuidString == query.uppercased() || $0.name.localizedCaseInsensitiveCompare(query) == .orderedSame }

@@ -11,6 +11,9 @@ import Translation
 @MainActor
 @Observable
 final class AppleTranslator {
+    /// Recorded as `TranslationRecord.engine`; also the stored value of `TranslationEngineChoice.apple`.
+    nonisolated static let engineID = "apple"
+
     enum PackStatus: Equatable {
         case unknown, installed, notInstalled, unsupported, sameLanguage
     }

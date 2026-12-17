@@ -461,7 +461,7 @@ final class AppController {
             store?.setTranslation(result.text, for: id)
             if let segmentId {
                 recorder?.recordTranslation(
-                    segmentId: segmentId, engine: AppSettings.appleTranslationEngine, targetLanguage: result.targetLanguage, text: result.text,
+                    segmentId: segmentId, engine: AppleTranslator.engineID, targetLanguage: result.targetLanguage, text: result.text,
                     latencyMs: requested.duration(to: .now).milliseconds
                 )
             }
@@ -558,10 +558,10 @@ final class AppController {
         llmResumedNoticeTask?.cancel()
         if let llmErrorMessage, store.errorMessage == llmErrorMessage { store.errorMessage = nil }
         llmErrorMessage = nil
-        guard let id = settings.translationProfileID, let profileStore else { return }
+        guard let id = settings.translationEngine.profileID, let profileStore else { return }
         do {
             guard let profile = try profileStore.profile(id: id) else {
-                settings.translationEngine = AppSettings.appleTranslationEngine
+                settings.translationEngine = .apple
                 return
             }
             let provider = try profileStore.provider(for: profile)

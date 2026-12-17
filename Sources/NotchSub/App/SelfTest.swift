@@ -86,7 +86,7 @@ enum SelfTest {
         let buffer = SampleBuffer()
         let loadStart = clock.now
         // Share the download endpoint (mirror) from the app's settings.
-        let endpoint = ModelHub.endpoint(from: UserDefaults.standard.string(forKey: AppSettings.modelEndpointKey) ?? "")
+        let endpoint = ModelHub.endpoint(from: AppSettings.snapshot().modelEndpoint)
         let transcriber: any TranscriptionEngine
         do {
             transcriber = try await factory.makeEngine(for: plan, buffer: buffer, endpoint: endpoint) { state in print("[engine]", state) }

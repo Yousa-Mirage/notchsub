@@ -20,20 +20,20 @@ import Testing
 
     @Test func settingsDefaultToAutomaticAndOff() {
         let settings = scratchSettings()
-        #expect(settings.summaryProfile == AppSettings.automaticSummaryProfile)
+        #expect(settings.summaryProfile == .automatic)
         #expect(!settings.autoSummarize)
     }
 
     @Test func resolvesTheSummaryProfile() {
         let (a, b) = (profile("A"), profile("B"))
         let resolve = MeetingSummaryService.resolveProfile
-        #expect(resolve(AppSettings.automaticSummaryProfile, nil, []) == nil)
-        #expect(resolve(AppSettings.automaticSummaryProfile, nil, [a, b]) == a)
-        #expect(resolve(AppSettings.automaticSummaryProfile, b.id, [a, b]) == b)
-        #expect(resolve(a.id.uuidString, b.id, [a, b]) == a)
-        #expect(resolve(AppSettings.noSummaryProfile, b.id, [a, b]) == nil)
+        #expect(resolve(.automatic, .apple, []) == nil)
+        #expect(resolve(.automatic, .apple, [a, b]) == a)
+        #expect(resolve(.automatic, .llm(b.id), [a, b]) == b)
+        #expect(resolve(.profile(a.id), .llm(b.id), [a, b]) == a)
+        #expect(resolve(.none, .llm(b.id), [a, b]) == nil)
         // A chosen profile that was deleted falls back to automatic.
-        #expect(resolve(UUID().uuidString, nil, [b]) == b)
+        #expect(resolve(.profile(UUID()), .apple, [b]) == b)
     }
 
     @Test func autoRunGate() {
@@ -95,7 +95,7 @@ import Testing
     @Test func choosingNoneTurnsSummariesOff() throws {
         let fixture = try fixture(profiles: [profile("A")])
         #expect(fixture.service.availability.profile?.name == "A")
-        fixture.settings.summaryProfile = AppSettings.noSummaryProfile
+        fixture.settings.summaryProfile = .none
         #expect(fixture.service.availability.profile == nil)
     }
 

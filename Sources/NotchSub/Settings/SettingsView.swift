@@ -49,16 +49,16 @@ struct SettingsView: View {
 
             Section("Translation engine") {
                 Picker("Translate sentences with", selection: $settings.translationEngine) {
-                    Text("Apple Translation (on-device)").tag(AppSettings.appleTranslationEngine)
+                    Text("Apple Translation (on-device)").tag(TranslationEngineChoice.apple)
                     if let profiles = llmServices?.profiles, !profiles.isEmpty {
                         Divider()
                         ForEach(profiles) { profile in
-                            Text(profile.isLocal ? profile.name : "\(profile.name) ☁︎").tag(profile.id.uuidString)
+                            Text(profile.isLocal ? profile.name : "\(profile.name) ☁︎").tag(TranslationEngineChoice.llm(profile.id))
                         }
                     }
                 }
                 .disabled(llmServices == nil)
-                if let profile = llmServices?.profile(id: settings.translationProfileID) {
+                if let profile = llmServices?.profile(id: settings.translationEngine.profileID) {
                     PrivacyNote(profile: profile)
                     Text("Unfinished live text is still translated by Apple Translation. If the LLM fails or takes too long, the sentence falls back to Apple Translation.")
                         .font(.callout).foregroundStyle(.secondary)

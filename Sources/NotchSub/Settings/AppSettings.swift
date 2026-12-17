@@ -78,6 +78,27 @@ struct ModelOption: Identifiable, Hashable {
     static let `default` = all[0]
 }
 
+/// The `UserDefaults` keys of the settings. The app reads them through `AppSettings`; the command-line tools,
+/// which don't run on the main actor, through `AppSettings.snapshot()`.
+enum SettingsKey {
+    static let sourceLanguage = "sourceLanguage"
+    static let targetLanguage = "targetLanguage"
+    static let modelVariant = "modelVariant"
+    static let fontSize = "fontSize"
+    static let showOriginal = "showOriginal"
+    static let keepOpenWhileListening = "keepOpenWhileListening"
+    static let displayMode = "displayMode"
+    static let fixedDisplayName = "fixedDisplayName"
+    static let archiveAudio = "archiveAudio"
+    static let translationEngine = "translationEngine"
+    static let modelEndpoint = "modelEndpoint"
+    static let transcribeMicrophone = "transcribeMicrophone"
+    static let showMySpeech = "showMySpeech"
+    static let transcriptionEngine = "transcriptionEngine"
+    static let summaryProfile = "summaryProfile"
+    static let autoSummarize = "autoSummarize"
+}
+
 @MainActor
 @Observable
 final class AppSettings {
@@ -85,35 +106,39 @@ final class AppSettings {
 
     private let defaults: UserDefaults
 
-    var sourceLanguage: String { didSet { defaults.set(sourceLanguage, forKey: "sourceLanguage") } }
-    var targetLanguage: String { didSet { defaults.set(targetLanguage, forKey: "targetLanguage") } }
-    var modelVariant: String { didSet { defaults.set(modelVariant, forKey: "modelVariant") } }
-    var fontSize: Double { didSet { defaults.set(fontSize, forKey: "fontSize") } }
-    var showOriginal: Bool { didSet { defaults.set(showOriginal, forKey: "showOriginal") } }
+    var sourceLanguage: String { didSet { defaults.set(sourceLanguage, forKey: SettingsKey.sourceLanguage) } }
+    var targetLanguage: String { didSet { defaults.set(targetLanguage, forKey: SettingsKey.targetLanguage) } }
+    var modelVariant: String { didSet { defaults.set(modelVariant, forKey: SettingsKey.modelVariant) } }
+    var fontSize: Double { didSet { defaults.set(fontSize, forKey: SettingsKey.fontSize) } }
+    var showOriginal: Bool { didSet { defaults.set(showOriginal, forKey: SettingsKey.showOriginal) } }
     /// Don't close the pane when clicking outside while listening.
-    var keepOpenWhileListening: Bool { didSet { defaults.set(keepOpenWhileListening, forKey: "keepOpenWhileListening") } }
+    var keepOpenWhileListening: Bool { didSet { defaults.set(keepOpenWhileListening, forKey: SettingsKey.keepOpenWhileListening) } }
     /// Which screen the subtitles are shown on.
-    var displayMode: DisplayMode { didSet { defaults.set(displayMode.storageValue, forKey: "displayMode") } }
+    var displayMode: DisplayMode { didSet { defaults.set(displayMode.storageValue, forKey: SettingsKey.displayMode) } }
     /// Name of the screen chosen in `fixed` mode. When the screen is disconnected, the UI shows it as "name (not connected)".
-    var fixedDisplayName: String { didSet { defaults.set(fixedDisplayName, forKey: "fixedDisplayName") } }
+    var fixedDisplayName: String { didSet { defaults.set(fixedDisplayName, forKey: SettingsKey.fixedDisplayName) } }
     /// While listening, archive the meeting audio as AAC (about 14 MB/hour) for later playback and re-transcription.
-    var archiveAudio: Bool { didSet { defaults.set(archiveAudio, forKey: "archiveAudio") } }
-    /// Translation engine for confirmed sentences: `apple`, or the id of an LLM profile.
-    var translationEngine: String { didSet { defaults.set(translationEngine, forKey: "translationEngine") } }
+    var archiveAudio: Bool { didSet { defaults.set(archiveAudio, forKey: SettingsKey.archiveAudio) } }
+    /// Translation engine for confirmed sentences: Apple Translation, or an LLM profile.
+    var translationEngine: TranslationEngineChoice {
+        didSet { defaults.set(translationEngine.storageValue, forKey: SettingsKey.translationEngine) }
+    }
     /// Download endpoint for Whisper models (Hugging Face or a mirror, e.g. https://hf-mirror.com); an empty string means the official address.
-    var modelEndpoint: String { didSet { defaults.set(modelEndpoint, forKey: Self.modelEndpointKey) } }
+    var modelEndpoint: String { didSet { defaults.set(modelEndpoint, forKey: SettingsKey.modelEndpoint) } }
     /// Transcribe the microphone as a separate "me" channel while listening. Off by default; needs microphone permission.
-    var transcribeMicrophone: Bool { didSet { defaults.set(transcribeMicrophone, forKey: "transcribeMicrophone") } }
+    var transcribeMicrophone: Bool { didSet { defaults.set(transcribeMicrophone, forKey: SettingsKey.transcribeMicrophone) } }
     /// Also show the "me" channel in the notch (it is always saved in the meeting records).
-    var showMySpeech: Bool { didSet { defaults.set(showMySpeech, forKey: "showMySpeech") } }
+    var showMySpeech: Bool { didSet { defaults.set(showMySpeech, forKey: SettingsKey.showMySpeech) } }
     /// Speech recognition engine. Apple Speech falls back to Whisper when the spoken language is automatic or unsupported.
     var transcriptionEngine: TranscriptionEngineKind {
-        didSet { defaults.set(transcriptionEngine.rawValue, forKey: "transcriptionEngine") }
+        didSet { defaults.set(transcriptionEngine.rawValue, forKey: SettingsKey.transcriptionEngine) }
     }
-    /// LLM profile that writes post-meeting summaries: `automaticSummaryProfile`, `noSummaryProfile`, or a profile id.
-    var summaryProfile: String { didSet { defaults.set(summaryProfile, forKey: "summaryProfile") } }
+    /// LLM profile that writes post-meeting summaries.
+    var summaryProfile: SummaryProfileChoice {
+        didSet { defaults.set(summaryProfile.storageValue, forKey: SettingsKey.summaryProfile) }
+    }
     /// Summarize each meeting in the background when listening stops. Off by default.
-    var autoSummarize: Bool { didSet { defaults.set(autoSummarize, forKey: "autoSummarize") } }
+    var autoSummarize: Bool { didSet { defaults.set(autoSummarize, forKey: SettingsKey.autoSummarize) } }
 
     /// - Parameter defaults: where settings are stored; tests pass a scratch suite.
     init(defaults: UserDefaults = .standard) {
@@ -121,48 +146,60 @@ final class AppSettings {
         // Default: subtitles in the Mac's language. If the system language is English, the source language is detected automatically.
         let system = LanguageOption.system
         defaults.register(defaults: [
-            "sourceLanguage": system.baseCode == "en" ? LanguageOption.auto.code : "en",
-            "targetLanguage": system.code,
-            "modelVariant": ModelOption.default.variant,
-            "fontSize": 17.0,
-            "showOriginal": true,
-            "keepOpenWhileListening": true,
-            "displayMode": DisplayMode.auto.storageValue,
-            "fixedDisplayName": "",
-            "archiveAudio": true,
-            "translationEngine": AppSettings.appleTranslationEngine,
-            "transcribeMicrophone": false,
-            "showMySpeech": false,
-            "summaryProfile": AppSettings.automaticSummaryProfile,
-            "autoSummarize": false,
+            SettingsKey.sourceLanguage: system.baseCode == "en" ? LanguageOption.auto.code : "en",
+            SettingsKey.targetLanguage: system.code,
+            SettingsKey.modelVariant: ModelOption.default.variant,
+            SettingsKey.fontSize: 17.0,
+            SettingsKey.showOriginal: true,
+            SettingsKey.keepOpenWhileListening: true,
+            SettingsKey.displayMode: DisplayMode.auto.storageValue,
+            SettingsKey.fixedDisplayName: "",
+            SettingsKey.archiveAudio: true,
+            SettingsKey.translationEngine: TranslationEngineChoice.apple.storageValue,
+            SettingsKey.transcribeMicrophone: false,
+            SettingsKey.showMySpeech: false,
+            SettingsKey.summaryProfile: SummaryProfileChoice.automatic.storageValue,
+            SettingsKey.autoSummarize: false,
         ])
-        sourceLanguage = defaults.string(forKey: "sourceLanguage")!
-        targetLanguage = defaults.string(forKey: "targetLanguage")!
-        modelVariant = defaults.string(forKey: "modelVariant")!
-        fontSize = defaults.double(forKey: "fontSize")
-        showOriginal = defaults.bool(forKey: "showOriginal")
-        keepOpenWhileListening = defaults.bool(forKey: "keepOpenWhileListening")
-        displayMode = DisplayMode(storageValue: defaults.string(forKey: "displayMode"))
-        fixedDisplayName = defaults.string(forKey: "fixedDisplayName") ?? ""
-        archiveAudio = defaults.bool(forKey: "archiveAudio")
-        translationEngine = defaults.string(forKey: "translationEngine") ?? AppSettings.appleTranslationEngine
-        modelEndpoint = defaults.string(forKey: Self.modelEndpointKey) ?? ""
-        transcribeMicrophone = defaults.bool(forKey: "transcribeMicrophone")
-        showMySpeech = defaults.bool(forKey: "showMySpeech")
-        transcriptionEngine = defaults.string(forKey: "transcriptionEngine").flatMap(TranscriptionEngineKind.init) ?? .default
-        summaryProfile = defaults.string(forKey: "summaryProfile") ?? AppSettings.automaticSummaryProfile
-        autoSummarize = defaults.bool(forKey: "autoSummarize")
+        sourceLanguage = defaults.string(forKey: SettingsKey.sourceLanguage)!
+        targetLanguage = defaults.string(forKey: SettingsKey.targetLanguage)!
+        modelVariant = defaults.string(forKey: SettingsKey.modelVariant)!
+        fontSize = defaults.double(forKey: SettingsKey.fontSize)
+        showOriginal = defaults.bool(forKey: SettingsKey.showOriginal)
+        keepOpenWhileListening = defaults.bool(forKey: SettingsKey.keepOpenWhileListening)
+        displayMode = DisplayMode(storageValue: defaults.string(forKey: SettingsKey.displayMode))
+        fixedDisplayName = defaults.string(forKey: SettingsKey.fixedDisplayName) ?? ""
+        archiveAudio = defaults.bool(forKey: SettingsKey.archiveAudio)
+        translationEngine = TranslationEngineChoice(storageValue: defaults.string(forKey: SettingsKey.translationEngine))
+        modelEndpoint = defaults.string(forKey: SettingsKey.modelEndpoint) ?? ""
+        transcribeMicrophone = defaults.bool(forKey: SettingsKey.transcribeMicrophone)
+        showMySpeech = defaults.bool(forKey: SettingsKey.showMySpeech)
+        transcriptionEngine = defaults.string(forKey: SettingsKey.transcriptionEngine).flatMap(TranscriptionEngineKind.init) ?? .default
+        summaryProfile = SummaryProfileChoice(storageValue: defaults.string(forKey: SettingsKey.summaryProfile))
+        autoSummarize = defaults.bool(forKey: SettingsKey.autoSummarize)
     }
-
-    static let appleTranslationEngine = "apple"
-    nonisolated static let modelEndpointKey = "modelEndpoint"
-    /// `summaryProfile` values: follow the translation profile (else the first one), or no summaries.
-    nonisolated static let automaticSummaryProfile = ""
-    nonisolated static let noSummaryProfile = "none"
-
-    /// Id of the selected LLM profile; `nil` when using Apple translation.
-    var translationProfileID: UUID? { UUID(uuidString: translationEngine) }
 
     var source: LanguageOption { LanguageOption(code: sourceLanguage) }
     var target: LanguageOption { LanguageOption(code: targetLanguage) }
+}
+
+extension AppSettings {
+    /// The settings the command-line tools (`--selftest`, `--summarize`) share with the app.
+    struct Snapshot: Sendable {
+        /// `nil` when it was never set (the app's default, the system language, is registered only by `AppSettings`).
+        var targetLanguage: String?
+        var modelEndpoint: String
+        var translationEngine: TranslationEngineChoice
+        var summaryProfile: SummaryProfileChoice
+    }
+
+    /// Reads the settings without the main actor (and without registering the defaults).
+    nonisolated static func snapshot(_ defaults: UserDefaults = .standard) -> Snapshot {
+        Snapshot(
+            targetLanguage: defaults.string(forKey: SettingsKey.targetLanguage),
+            modelEndpoint: defaults.string(forKey: SettingsKey.modelEndpoint) ?? "",
+            translationEngine: TranslationEngineChoice(storageValue: defaults.string(forKey: SettingsKey.translationEngine)),
+            summaryProfile: SummaryProfileChoice(storageValue: defaults.string(forKey: SettingsKey.summaryProfile))
+        )
+    }
 }
