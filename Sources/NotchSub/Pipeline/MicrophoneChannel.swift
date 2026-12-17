@@ -96,14 +96,22 @@ final class MicrophoneChannel {
     }
 
     private func update() {
-        let wanted = sessionSeconds != nil && settings.transcribeMicrophone
-        guard wanted else {
+        guard settings.transcribeMicrophone else {
+            end()
+            // Turned off: its problems no longer matter.
+            store.clear(.microphone)
+            return
+        }
+        guard sessionSeconds != nil else {
             end()
             return
         }
         guard MicrophonePermission.current == .granted else {
             end()
-            store.errorMessage = String(localized: "Microphone access is off, so only the other side is transcribed. Allow NotchSub in System Settings → Privacy & Security → Microphone, or turn off “Transcribe my microphone”.")
+            store.post(
+                String(localized: "Microphone access is off, so only the other side is transcribed. Allow NotchSub in System Settings → Privacy & Security → Microphone, or turn off “Transcribe my microphone”."),
+                from: .microphone
+            )
             return
         }
         begin()
@@ -126,16 +134,17 @@ final class MicrophoneChannel {
             Task { @MainActor in
                 guard let self else { return }
                 self.end()
-                self.store.errorMessage = message
+                self.store.post(message, from: .microphone)
             }
         }
         do {
             try capture.start()
         } catch {
             store.speakerEchoHint = false
-            store.errorMessage = String(localized: "Couldn’t start the microphone: \(error.localizedDescription)")
+            store.post(String(localized: "Couldn’t start the microphone: \(error.localizedDescription)"), from: .microphone)
             return
         }
+        store.clear(.microphone)
         isRunning = true
         startTranscription()
     }
@@ -170,7 +179,7 @@ final class MicrophoneChannel {
                 Task { @MainActor in self?.handleConfirmed(segment) }
             },
             error: { [weak self] message in
-                Task { @MainActor in self?.store.errorMessage = message }
+                Task { @MainActor in self?.store.post(message, from: .microphone) }
             }
         )
         transcriptionTask = Task.detached(priority: .userInitiated) {

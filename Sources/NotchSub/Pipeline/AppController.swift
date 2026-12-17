@@ -18,8 +18,6 @@ final class AppController {
     private var llmRouter: LLMTranslationRouter?
     /// Subtitle lines currently being translated by the LLM via streaming; removed once done, so late streaming chunks never overwrite the final translation.
     private var streamingLines: Set<UUID> = []
-    /// The error message shown when LLM translation was stopped by a configuration problem; cleared with the configuration.
-    private var llmErrorMessage: String?
     private var llmResumedNoticeTask: Task<Void, Never>?
     private let network = NetworkPathMonitor()
     /// Last reported network path state; `nil` until the monitor reports.
@@ -55,8 +53,6 @@ final class AppController {
     private var watchdogTask: Task<Void, Never>?
     /// A pending (re)start of the capture after a failed restart; `nil` when none.
     private var captureRetryTask: Task<Void, Never>?
-    /// The error shown when the capture failed to start; withdrawn once it starts again.
-    private var captureStartError: String?
     private let logger = Logger(category: "capture")
     /// Sleep/wake and login-session observers.
     private var powerObservers: [NSObjectProtocol] = []
@@ -75,11 +71,11 @@ final class AppController {
         } catch {
             database = nil
             recorder = nil
-            store.errorMessage = String(localized: "Couldn’t open the meeting records database: \(error.localizedDescription)")
+            store.post(String(localized: "Couldn’t open the meeting records database: \(error.localizedDescription)"), from: .database)
         }
         catalog = database.map { LLMProfileCatalog(store: LLMProfileStore(database: $0)) }
         recorder?.onError = { [weak store] message in
-            Task { @MainActor in store?.errorMessage = message }
+            Task { @MainActor in store?.post(message, from: .recording) }
         }
 
         let buffer = buffer
@@ -176,7 +172,7 @@ final class AppController {
 
     func startListening() {
         store.wantsListening = true
-        store.errorMessage = nil
+        store.clearTransientNotices()
         cancelCaptureRetry()
         watchdog = CaptureWatchdog(tunables: tunables, now: Self.uptime)
         if transcriber != nil { startCapture() }
@@ -216,12 +212,10 @@ final class AppController {
         } catch {
             let message = error.localizedDescription
             logger.error("System audio capture failed to start: \(message, privacy: .public)")
-            captureStartError = message
-            store.errorMessage = message
+            store.post(message, from: .capture)
             return false
         }
-        if let captureStartError, store.errorMessage == captureStartError { store.errorMessage = nil }
-        captureStartError = nil
+        store.clear(.capture)
         store.isCapturing = true
         startTranscription()
         let buffer = buffer
@@ -370,11 +364,11 @@ final class AppController {
             let playing = OutputActivity.playingProcessNames().joined(separator: ", ")
             let rebuilds = watchdog.rebuilds
             logger.notice("System audio \(reason.rawValue, privacy: .public) while \(playing, privacy: .public) play; rebuilding the tap (rebuild \(rebuilds))")
-            if notify { store.errorMessage = Self.silenceNotice }
+            if notify { store.post(Self.silenceNotice, from: .captureSilence, severity: .warning) }
             restartSystemCapture()
         case .recovered:
             logger.notice("System audio is back")
-            if store.errorMessage == Self.silenceNotice { store.errorMessage = nil }
+            store.clear(.captureSilence)
         }
     }
 
@@ -390,7 +384,7 @@ final class AppController {
                 Task { @MainActor in self?.confirm(segment) }
             },
             error: { [weak self] message in
-                Task { @MainActor in self?.store.errorMessage = message }
+                Task { @MainActor in self?.store.post(message, from: .transcription) }
             }
         )
         transcriptionTask = Task.detached(priority: .userInitiated) {
@@ -487,7 +481,7 @@ final class AppController {
                 }
             case .fallback:
                 // LLM paused, or this request failed (timeout, error, refusal): use Apple translation (the database
-                // records the engine actually used). Pauses are shown by `llmTransition`; single failures only logged.
+                // records the engine actually used). Pauses are shown by `llmTransition`; single failures are only logged.
                 translateWithApple(text, lineID: id, segmentId: segmentId)
             }
         }
@@ -502,35 +496,22 @@ final class AppController {
 
     private func llmTransition(_ transition: LLMCircuitBreaker.Transition, profile: LLMProfile) {
         llmResumedNoticeTask?.cancel()
-        store.llmResumed = false
         switch transition {
         case let .paused(reason, _):
-            store.llmPauseReason = Self.pauseDescription(reason, profile: profile)
+            store.llmTranslation = .paused(profile, reason)
         case let .suspended(message):
-            store.llmPauseReason = String(localized: "LLM translation stopped — using Apple Translation")
-            let error = String(localized: "LLM translation stopped; Apple Translation is used until the LLM service settings change: \(message)")
-            llmErrorMessage = error
-            store.errorMessage = error
+            store.llmTranslation = .suspended(profile)
+            store.post(
+                String(localized: "LLM translation stopped; Apple Translation is used until the LLM service settings change: \(message)"),
+                from: .llmConfiguration
+            )
         case .resumed:
-            store.llmPauseReason = nil
-            store.llmResumed = true
+            store.llmTranslation = .resumed(profile)
             llmResumedNoticeTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(5))
-                guard !Task.isCancelled else { return }
-                self?.store.llmResumed = false
+                guard !Task.isCancelled, let self, case let .resumed(profile) = store.llmTranslation else { return }
+                store.llmTranslation = .active(profile)
             }
-        }
-    }
-
-    static func pauseDescription(_ reason: LLMCircuitBreaker.PauseReason, profile: LLMProfile) -> String {
-        let host = profile.hostDescription
-        switch reason {
-        case .offline: return String(localized: "No network — LLM paused, using Apple Translation")
-        case .timedOut: return String(localized: "\(profile.name) isn’t responding — using Apple Translation")
-        case .unreachable: return String(localized: "Can’t reach \(host) — using Apple Translation")
-        case .serverError: return String(localized: "\(host) is having problems — using Apple Translation")
-        case .rateLimited: return String(localized: "Rate-limited by \(host) — using Apple Translation")
-        case .unavailable: return String(localized: "On-device model unavailable — using Apple Translation")
         }
     }
 
@@ -552,12 +533,9 @@ final class AppController {
     /// Creates the LLM translator from the current settings. Falls back to Apple translation if the selected profile does not exist or is misconfigured.
     private func configureLLM() {
         llmRouter = nil
-        store.llmProfile = nil
-        store.llmPauseReason = nil
-        store.llmResumed = false
+        store.llmTranslation = .off
         llmResumedNoticeTask?.cancel()
-        if let llmErrorMessage, store.errorMessage == llmErrorMessage { store.errorMessage = nil }
-        llmErrorMessage = nil
+        store.clear(.llmConfiguration)
         guard settings.translationEngine != .apple, let catalog else { return }
         do {
             guard let profile = LLMProfileResolver.translationProfile(settings.translationEngine, in: catalog.profiles) else {
@@ -583,10 +561,13 @@ final class AppController {
                 llmTransition(transition, profile: profile)
             }
             llmRouter = router
-            store.llmProfile = profile
+            store.llmTranslation = .active(profile)
             if networkAvailable == false { router.networkChanged(available: false) }
         } catch {
-            store.errorMessage = String(localized: "Can’t use LLM translation; using Apple Translation instead: \(error.localizedDescription)")
+            store.post(
+                String(localized: "Can’t use LLM translation; using Apple Translation instead: \(error.localizedDescription)"),
+                from: .llmConfiguration
+            )
         }
     }
 

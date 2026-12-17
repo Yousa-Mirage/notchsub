@@ -27,15 +27,38 @@ final class SubtitleStore {
     /// Audio is actually being captured.
     var isCapturing = false
     var level: Float = 0
-    var errorMessage: String?
-    /// Current LLM translation service; `nil` when using Apple translation. Used to show the "text will be sent over the network" notice.
-    var llmProfile: LLMProfile?
-    /// Set while LLM translation is paused and Apple Translation is used instead: why, for the status line.
-    var llmPauseReason: String?
-    /// Briefly set after LLM translation resumes.
-    var llmResumed = false
+    /// Problems to show, one per source (see `primaryNotice`).
+    private(set) var notices: [NoticeSource: Notice] = [:]
+    @ObservationIgnored private var noticeSerial = 0
+    /// The LLM translation service and whether it is paused; `.off` when Apple Translation is used.
+    var llmTranslation: LLMTranslationStatus = .off
     /// The microphone channel is on while the Mac plays through its built-in speakers: suggest headphones.
     var speakerEchoHint = false
+
+    // MARK: - Notices
+
+    /// Shows `message` for `source`, replacing that source's previous notice.
+    func post(_ message: String, from source: NoticeSource, severity: NoticeSeverity = .error) {
+        noticeSerial += 1
+        notices[source] = Notice(source: source, message: message, severity: severity, serial: noticeSerial)
+    }
+
+    /// Withdraws `source`'s notice, if any.
+    func clear(_ source: NoticeSource) {
+        if notices[source] != nil { notices[source] = nil }
+    }
+
+    /// Withdraws the notices about the previous listening run (`NoticeSource.isTransient`).
+    func clearTransientNotices() {
+        for source in NoticeSource.allCases where source.isTransient { clear(source) }
+    }
+
+    /// The notice the notch shows: the most severe, and among those the latest.
+    var primaryNotice: Notice? {
+        notices.values.max { ($0.severity, $0.serial) < ($1.severity, $1.serial) }
+    }
+
+    // MARK: - Lines
 
     func appendConfirmed(_ line: SubtitleLine) {
         lines.append(line)
