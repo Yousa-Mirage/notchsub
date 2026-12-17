@@ -174,10 +174,13 @@ private struct TranscriptDetailView: View {
         if let duration = session.durationMs {
             parts.append(TimeFormat.clock(duration, withHours: true))
         }
-        let languages = [session.sourceLanguage ?? String(localized: "Auto"), session.targetLanguage].compactMap { $0 }
-        parts.append(languages.joined(separator: " → "))
-        if let model = session.asrModel { parts.append(model) }
-        return parts.joined(separator: " · ")
+        parts.append(MeetingDisplayNames.languages(source: session.sourceLanguage, target: session.targetLanguage))
+        var metadata = parts.joined(separator: " · ")
+        // Speech recognition and translation on a line of their own: their names are long.
+        var engines = [MeetingDisplayNames.speechRecognition(engine: session.asrEngine, model: session.asrModel)]
+        engines += MeetingDisplayNames.translations(of: model.lines, profiles: model.profiles())
+        metadata += "\n" + engines.joined(separator: " · ")
+        return metadata
     }
 
     private func transcript(canPlay: Bool) -> some View {

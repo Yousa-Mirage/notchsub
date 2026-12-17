@@ -421,6 +421,22 @@
         }
       }
     },
+    "AI service" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服务"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服務"
+          }
+        }
+      }
+    },
     "AI service settings problem: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -901,6 +917,22 @@
         }
       }
     },
+    "Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 翻譯"
+          }
+        }
+      }
+    },
     "Apple Translation (on this Mac)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -993,22 +1025,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音訊以 AAC 格式儲存在這台 Mac 上（每小時約 14 MB），用於回放或重新轉寫會議。從下一場會議開始生效。"
-          }
-        }
-      }
-    },
-    "Auto" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自动"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自動"
           }
         }
       }
@@ -3998,6 +4014,22 @@
         }
       }
     },
+    "NotchSub stops keeping this language. macOS may delete its speech model when no other app needs it; you can download it again later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 将不再保留这种语言。如果没有其他 App 需要，macOS 可能会删除它的语音模型；之后可以重新下载。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 將不再保留這種語言。如果沒有其他 App 需要，macOS 可能會刪除它的語音模型；之後可以重新下載。"
+          }
+        }
+      }
+    },
     "NotchSub turns speech into text on this Mac. Choose an engine; nothing is downloaded until you click." : {
       "localizations" : {
         "zh-Hans" : {
@@ -4635,6 +4667,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除"
+          }
+        }
+      }
+    },
+    "Remove “%@”?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除“%@”？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除「%@」？"
           }
         }
       }

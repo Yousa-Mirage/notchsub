@@ -25,6 +25,8 @@ final class MeetingHistoryModel {
     let activeSessionId: () -> UUID?
     /// Post-meeting summaries; `nil` when unavailable (no database for LLM profiles).
     let summaries: MeetingSummaryService?
+    /// The AI services, to name the ones that translated a meeting.
+    let profiles: () -> [LLMProfile]
 
     var query = "" { didSet { if query != oldValue { observeSessions(debounce: true) } } }
     var selection: UUID? {
@@ -66,11 +68,13 @@ final class MeetingHistoryModel {
         database: AppDatabase,
         audioDirectory: URL = AppPaths.sessions,
         summaries: MeetingSummaryService? = nil,
+        profiles: @escaping () -> [LLMProfile] = { [] },
         activeSessionId: @escaping () -> UUID?
     ) {
         self.database = database
         self.audioDirectory = audioDirectory
         self.summaries = summaries
+        self.profiles = profiles
         self.activeSessionId = activeSessionId
     }
 

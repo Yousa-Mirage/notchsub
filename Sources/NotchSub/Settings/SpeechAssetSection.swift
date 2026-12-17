@@ -6,6 +6,9 @@ struct SpeechAssetSection: View {
     let settings: AppSettings
     let manager: SpeechAssetManager
 
+    /// The language whose removal waits for confirmation.
+    @State private var pendingRemoval: Locale?
+
     var body: some View {
         Section {
             currentRow
@@ -20,7 +23,7 @@ struct SpeechAssetSection: View {
                     Text(SpeechAssetManager.displayName(for: locale))
                     Spacer()
                     Text("Installed").foregroundStyle(.secondary)
-                    Button("Remove") { manager.release(locale) }
+                    Button("Remove") { pendingRemoval = locale }
                 }
             }
         } header: {
@@ -39,6 +42,16 @@ struct SpeechAssetSection: View {
         }
         .task(id: settings.sourceLanguage) {
             await manager.refresh(languageCode: settings.source.recognitionCode)
+        }
+        .confirmationDialog(
+            "Remove “\(pendingRemoval.map(SpeechAssetManager.displayName(for:)) ?? "")”?",
+            isPresented: Binding(isPresent: $pendingRemoval),
+            presenting: pendingRemoval
+        ) { locale in
+            Button("Remove", role: .destructive) { manager.release(locale) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("NotchSub stops keeping this language. macOS may delete its speech model when no other app needs it; you can download it again later.")
         }
     }
 
@@ -111,7 +124,7 @@ struct SpeechAssetSection: View {
         case .notInstalled(onDevice: false):
             Button("Download") { manager.install() }
         case .installed:
-            Button("Remove") { manager.release(locale) }
+            Button("Remove") { pendingRemoval = locale }
                 .disabled(isInUse(locale))
                 .help(isInUse(locale) ? String(localized: "Apple Speech is using this language. Switch to Whisper or another spoken language before removing it.") : "")
         case .downloading, .unsupported:
