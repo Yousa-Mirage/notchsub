@@ -22,9 +22,8 @@ final class AppController {
     private let engines: EngineCoordinator
     /// The system audio capture: start/stop, restarts, retries, watchdog, sleep and wake.
     private let capture: SystemCaptureSession
-    private var transcriptionTask: Task<Void, Never>?
-    /// Current partial result (with timestamps); saved as the last sentence when listening stops.
-    private var partialSegment: TranscriptSegment?
+    /// Transcription → subtitle lines, records and translations of the system channel.
+    private let subtitles: SubtitleFlow
     /// Optional microphone "me" channel (see `MicrophoneChannel`).
     private lazy var microphone = MicrophoneChannel(settings: settings, store: store, recorder: recorder) { [engines] buffer in
         engines.makeMicrophoneEngine(buffer: buffer)
@@ -55,8 +54,10 @@ final class AppController {
         }
         capture = SystemCaptureSession(source: SystemAudioCapture(), buffer: buffer, recorder: recorder, store: store)
         engines = EngineCoordinator(settings: settings, store: store, buffer: buffer)
+        subtitles = SubtitleFlow(store: store, recorder: recorder, translation: translation)
         capture.delegate = self
         engines.delegate = self
+        subtitles.onConfirmed = { [weak self] segment in self?.microphone.noteRemote(segment) }
     }
 
     func bootstrap() {
@@ -95,72 +96,11 @@ final class AppController {
     }
 
     private func startTranscription() {
-        transcriptionTask?.cancel()
-        guard let transcriber = engines.transcriber else { return }
-        let language = settings.source.recognitionCode
-        let events = TranscriptionEvents(
-            partial: { [weak self] segment in
-                Task { @MainActor in self?.updatePartial(segment) }
-            },
-            confirmed: { [weak self] segment in
-                Task { @MainActor in self?.confirm(segment) }
-            },
-            error: { [weak self] message in
-                Task { @MainActor in self?.store.post(message, from: .transcription) }
-            }
-        )
-        transcriptionTask = Task.detached(priority: .userInitiated) {
-            await transcriber.run(language: language, events: events)
-        }
-    }
-
-    // MARK: - Subtitle flow
-
-    private func updatePartial(_ segment: TranscriptSegment?) {
-        // A flagged partial result is not shown (it is still saved as the last sentence when listening stops).
-        let visible = segment?.flags.isEmpty ?? true
-        let text = visible ? segment?.text ?? "" : ""
-        let language = segment?.language
-        guard store.isCapturing || text.isEmpty else { return }
-        partialSegment = segment
-        store.partialOriginal = text
-        guard !text.isEmpty else {
-            store.partialTranslation = nil
+        guard let transcriber = engines.transcriber else {
+            subtitles.stop()
             return
         }
-        let needs = translation.partialNeedsTranslation(detectedLanguage: language)
-        store.partialNeedsTranslation = needs
-        guard needs else { return }
-        translation.translatePartial(text) { [weak store] translation in
-            guard let store, !store.partialOriginal.isEmpty, let translation else { return }
-            store.partialTranslation = translation
-        }
-    }
-
-    private func confirm(_ segment: TranscriptSegment) {
-        microphone.noteRemote(segment)
-        guard segment.flags.isEmpty else {
-            // Suspected hallucination etc.: only save, neither show nor translate.
-            recorder?.record(segment)
-            if partialSegment?.text == segment.text { clearPartial() }
-            return
-        }
-        let text = segment.text
-        let needs = translation.lineNeedsTranslation(detectedLanguage: segment.language)
-        var line = SubtitleLine(original: text, translation: nil, needsTranslation: needs)
-        // If the partial translation belongs to the same text, show it until the final translation arrives.
-        if needs, store.partialOriginal == text { line.translation = store.partialTranslation }
-        store.appendConfirmed(line)
-        if store.partialOriginal == text { clearPartial() }
-        let id = line.id
-        let segmentId = recorder?.record(segment, id: id)
-        guard needs else { return }
-        translation.translate(text, lineID: id, segmentId: segmentId)
-    }
-
-    private func clearPartial() {
-        partialSegment = nil
-        store.clearPartial()
+        subtitles.start(transcriber, language: settings.source.recognitionCode)
     }
 
     // MARK: - Settings changes
@@ -216,8 +156,7 @@ extension AppController: SystemCaptureSessionDelegate {
     }
 
     func captureWillStop() {
-        transcriptionTask?.cancel()
-        transcriptionTask = nil
+        subtitles.stop()
     }
 
     func captureSourceDidStop() {
@@ -225,11 +164,7 @@ extension AppController: SystemCaptureSessionDelegate {
     }
 
     func captureDidStop() {
-        // Move the half-finished text on screen to a final line.
-        if let partial = partialSegment {
-            confirm(partial)
-        }
-        clearPartial()
+        subtitles.finishPartial()
     }
 
     func captureGaveUp() {
