@@ -65,6 +65,38 @@
         }
       }
     },
+    "%@ is limiting requests — using Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 限制了请求频率，已改用 Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 限制了請求頻率，已改用 Apple 翻譯"
+          }
+        }
+      }
+    },
+    "%@ isn’t downloaded for offline translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未下载离线翻译语言：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未下載離線翻譯語言：%@"
+          }
+        }
+      }
+    },
     "%@ isn’t responding — using Apple Translation" : {
       "localizations" : {
         "zh-Hans" : {
@@ -77,22 +109,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 沒有回應，已改用 Apple 翻譯"
-          }
-        }
-      }
-    },
-    "%@ translation pack is not installed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未安装%@翻译包"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未安裝%@翻譯套件"
           }
         }
       }
@@ -131,18 +147,18 @@
         }
       }
     },
-    "%lld of %lld languages reserved" : {
+    "%lld of %lld languages kept" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已预留 %1$lld 种语言（最多 %2$lld 种）"
+            "value" : "已保留 %1$lld 种语言（最多 %2$lld 种）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已預留 %1$lld 種語言（最多 %2$lld 種）"
+            "value" : "已保留 %1$lld 種語言（最多 %2$lld 種）"
           }
         }
       }
@@ -613,6 +629,22 @@
         }
       }
     },
+    "Apple Intelligence is still getting its model ready." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 智能仍在准备模型。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence 仍在準備模型。"
+          }
+        }
+      }
+    },
     "Apple Intelligence is turned off in System Settings." : {
       "localizations" : {
         "zh-Hans" : {
@@ -625,6 +657,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple Intelligence 在系統設定中已關閉。"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is unavailable: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 智能不可用：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence 無法使用：%@"
+          }
+        }
+      }
+    },
+    "Apple Intelligence unavailable — using Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 智能不可用，已改用 Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence 無法使用，已改用 Apple 翻譯"
           }
         }
       }
@@ -773,18 +837,18 @@
         }
       }
     },
-    "Apple Speech is using this language. Switch to Whisper or another spoken language before releasing it." : {
+    "Apple Speech is using this language. Switch to Whisper or another spoken language before removing it." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple 语音识别正在使用这种语言。请先切换到 Whisper 或其他讲话语言，再释放它。"
+            "value" : "Apple 语音识别正在使用这种语言。请先切换到 Whisper 或其他讲话语言，再移除它。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple 語音辨識正在使用這種語言。請先切換到 Whisper 或其他講話語言，再釋放它。"
+            "value" : "Apple 語音辨識正在使用這種語言。請先切換到 Whisper 或其他講話語言，再移除它。"
           }
         }
       }
@@ -821,34 +885,18 @@
         }
       }
     },
-    "Apple translates on this Mac with an offline language pack. You can change all of this later in Settings." : {
+    "Apple Translation (on this Mac)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple 翻译使用离线语言包在这台 Mac 上翻译。这些都可以以后在设置里更改。"
+            "value" : "Apple 翻译（本机）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple 翻譯使用離線語言套件在這台 Mac 上翻譯。這些都可以之後在設定中更改。"
-          }
-        }
-      }
-    },
-    "Apple Translation (on-device)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple 翻译（设备端）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple 翻譯（裝置端）"
+            "value" : "Apple 翻譯（本機）"
           }
         }
       }
@@ -885,18 +933,34 @@
         }
       }
     },
-    "Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next session." : {
+    "Apple Translation works on this Mac once the languages are downloaded. You can change all of this later in Settings." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音频以 AAC 格式保存在这台 Mac 上（每小时约 14 MB），用于回放或重新转写会议。从下一次收听开始生效。"
+            "value" : "下载语言后，Apple 翻译就能在这台 Mac 上离线翻译。这些都可以以后在设置里更改。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音訊以 AAC 格式儲存在這台 Mac 上（每小時約 14 MB），用於回放或重新轉寫會議。從下一次收聽開始生效。"
+            "value" : "下載語言後，Apple 翻譯就能在這台 Mac 上離線翻譯。這些都可以之後在設定中更改。"
+          }
+        }
+      }
+    },
+    "Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next meeting." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频以 AAC 格式保存在这台 Mac 上（每小时约 14 MB），用于回放或重新转写会议。从下一场会议开始生效。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊以 AAC 格式儲存在這台 Mac 上（每小時約 14 MB），用於回放或重新轉寫會議。從下一場會議開始生效。"
           }
         }
       }
@@ -1009,38 +1073,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "備份全部會議記錄…"
-          }
-        }
-      }
-    },
-    "Back Up Database…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "备份数据库…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "備份資料庫…"
-          }
-        }
-      }
-    },
-    "Base URL" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Base URL"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Base URL"
           }
         }
       }
@@ -1381,22 +1413,6 @@
         }
       }
     },
-    "Could not create the system audio tap" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法创建系统音频捕获"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法建立系統音訊擷取"
-          }
-        }
-      }
-    },
     "Could not list models: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1493,18 +1509,18 @@
         }
       }
     },
-    "Couldn’t finish the session" : {
+    "Couldn’t finish saving the meeting" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "结束会话失败"
+            "value" : "无法完成保存会议"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "結束工作階段失敗"
+            "value" : "無法完成儲存會議"
           }
         }
       }
@@ -1605,18 +1621,34 @@
         }
       }
     },
-    "Couldn’t save the new session" : {
+    "Couldn’t save the new meeting" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "创建会话失败"
+            "value" : "无法保存新会议"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建立工作階段失敗"
+            "value" : "無法儲存新會議"
+          }
+        }
+      }
+    },
+    "Couldn’t start listening to system audio" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法开始收听系统声音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開始收聽系統聲音"
           }
         }
       }
@@ -1690,13 +1722,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "决定"
+            "value" : "决议"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "決定"
+            "value" : "決議"
           }
         }
       }
@@ -2039,18 +2071,18 @@
         }
       }
     },
-    "Downloading model %lld%%" : {
+    "Downloading speech model %lld%%" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下载模型：%lld%%"
+            "value" : "正在下载语音识别模型：%lld%%"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在下載模型：%lld%%"
+            "value" : "正在下載語音辨識模型：%lld%%"
           }
         }
       }
@@ -2083,22 +2115,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編輯"
-          }
-        }
-      }
-    },
-    "Effort" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "思考强度（effort）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "思考強度（effort）"
           }
         }
       }
@@ -2215,18 +2231,18 @@
         }
       }
     },
-    "First token %lld ms · total %lld ms" : {
+    "First words after %lld ms · done after %lld ms" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "首字 %lld 毫秒 · 总计 %lld 毫秒"
+            "value" : "%lld 毫秒后开始输出 · %lld 毫秒后完成"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "首字 %lld 毫秒 · 總計 %lld 毫秒"
+            "value" : "%lld 毫秒後開始輸出 · %lld 毫秒後完成"
           }
         }
       }
@@ -2284,13 +2300,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用 %@ 生成概要、要点、决定和待办事项。"
+            "value" : "用 %@ 生成概要、要点、决议和待办事项。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用 %@ 產生概要、重點、決定和待辦事項。"
+            "value" : "用 %@ 產生概要、重點、決議和待辦事項。"
           }
         }
       }
@@ -2455,6 +2471,22 @@
         }
       }
     },
+    "High" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高"
+          }
+        }
+      }
+    },
     "Hugging Face" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2599,6 +2631,22 @@
         }
       }
     },
+    "Installed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安裝"
+          }
+        }
+      }
+    },
     "Installed ✓" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2659,6 +2707,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它的 API 金鑰會從鑰匙圈中刪除。如果正在使用這個服務翻譯，會改回 Apple 翻譯。"
+          }
+        }
+      }
+    },
+    "Keep" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留"
           }
         }
       }
@@ -2887,6 +2951,22 @@
         }
       }
     },
+    "Low" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
+          }
+        }
+      }
+    },
     "macOS asks once whether NotchSub may record system audio. Play something with sound, such as a video, while NotchSub checks, so it can confirm that it hears your Mac." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2903,18 +2983,18 @@
         }
       }
     },
-    "macOS stores Apple speech models and shares them between apps. NotchSub reserves the languages it uses; after you release one, macOS can remove it when no other app needs it." : {
+    "macOS stores Apple speech models and shares them between apps. NotchSub keeps the languages it uses; after you remove one, macOS may delete it when no other app needs it." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple 语音模型由 macOS 保存，多个 App 共用。NotchSub 会预留它用到的语言；释放后，如果没有其他 App 需要，macOS 可以删除它。"
+            "value" : "Apple 语音模型由 macOS 保存，多个 App 共用。NotchSub 会保留它用到的语言；移除后，如果没有其他 App 需要，macOS 可能会删除它。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple 語音模型由 macOS 儲存，多個 App 共用。NotchSub 會預留它用到的語言；釋放後，如果沒有其他 App 需要，macOS 可以刪除它。"
+            "value" : "Apple 語音模型由 macOS 儲存，多個 App 共用。NotchSub 會保留它用到的語言；移除後，如果沒有其他 App 需要，macOS 可能會刪除它。"
           }
         }
       }
@@ -2964,6 +3044,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中"
           }
         }
       }
@@ -3194,22 +3290,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "模型"
-          }
-        }
-      }
-    },
-    "Model error: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型错误：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型錯誤：%@"
           }
         }
       }
@@ -3534,22 +3614,6 @@
         }
       }
     },
-    "Not installed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未安装"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未安裝"
-          }
-        }
-      }
-    },
     "Not listening" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3726,18 +3790,18 @@
         }
       }
     },
-    "NotchSub can reserve speech models for at most %lld languages. Release one in Manage Models and try again." : {
+    "NotchSub can keep speech models for at most %lld languages. Remove one in Settings → Speech Recognition and try again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NotchSub 最多只能为 %lld 种语言预留语音模型。请在“管理模型”中释放一种后再试。"
+            "value" : "NotchSub 最多只能为 %lld 种语言保留语音模型。请在“设置 → 语音识别”中移除一种后再试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NotchSub 最多只能為 %lld 種語言預留語音模型。請在「管理模型」中釋放一種後再試。"
+            "value" : "NotchSub 最多只能為 %lld 種語言保留語音模型。請在「設定 → 語音辨識」中移除一種後再試。"
           }
         }
       }
@@ -3902,6 +3966,22 @@
         }
       }
     },
+    "Offline translation languages" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线翻译语言"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離線翻譯語言"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3918,50 +3998,34 @@
         }
       }
     },
-    "On this Mac, not reserved" : {
+    "On this Mac" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已在本机，未预留"
+            "value" : "本机"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已在本機，未預留"
+            "value" : "本機"
           }
         }
       }
     },
-    "On-device" : {
+    "On this Mac, not kept" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设备端"
+            "value" : "已在本机，未保留"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "裝置端"
-          }
-        }
-      }
-    },
-    "On-device model unavailable — using Apple Translation" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设备端模型不可用，已改用 Apple 翻译"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "裝置端模型無法使用，已改用 Apple 翻譯"
+            "value" : "已在本機，未保留"
           }
         }
       }
@@ -4239,18 +4303,18 @@
         }
       }
     },
-    "Preparing model (first launch can take a few minutes)…" : {
+    "Preparing speech recognition (the first time can take a few minutes)…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在准备模型（首次启动可能需要几分钟）…"
+            "value" : "正在准备语音识别（第一次可能需要几分钟）…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在準備模型（首次啟動可能需要幾分鐘）…"
+            "value" : "正在準備語音辨識（第一次可能需要幾分鐘）…"
           }
         }
       }
@@ -4315,22 +4379,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "結束 NotchSub"
-          }
-        }
-      }
-    },
-    "Rate-limited by %@ — using Apple Translation" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 限流中，已改用 Apple 翻译"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 限流中，已改用 Apple 翻譯"
           }
         }
       }
@@ -4479,18 +4527,18 @@
         }
       }
     },
-    "Release" : {
+    "Remove" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "释放"
+            "value" : "移除"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "釋放"
+            "value" : "移除"
           }
         }
       }
@@ -4507,38 +4555,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請求"
-          }
-        }
-      }
-    },
-    "Reserve" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "预留"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "預留"
-          }
-        }
-      }
-    },
-    "Reserved" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已预留"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已預留"
           }
         }
       }
@@ -4783,18 +4799,34 @@
         }
       }
     },
-    "Sentences that look like Whisper hallucinations, have low confidence or echo the other side in your microphone are hidden from subtitles but still saved." : {
+    "Sentences that were probably misheard (for example made up during silence), are uncertain, or are the other side echoing in your microphone are hidden from subtitles but still saved." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "疑似 Whisper 幻觉、置信度低或麦克风收进对方声音（回声）的句子不会显示在字幕里，但仍会保存。"
+            "value" : "可能听错（比如静音时凭空生成）、把握不大，或是麦克风收进对方声音（回声）的句子不会显示在字幕里，但仍会保存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "疑似 Whisper 幻覺、信心度低或麥克風收進對方聲音（回音）的句子不會顯示在字幕中，但仍會儲存。"
+            "value" : "可能聽錯（例如靜音時憑空產生）、把握不大，或是麥克風收進對方聲音（回音）的句子不會顯示在字幕中，但仍會儲存。"
+          }
+        }
+      }
+    },
+    "Server address" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器位址"
           }
         }
       }
@@ -5157,6 +5189,22 @@
         }
       }
     },
+    "Speech recognition error: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语音识别出错：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音辨識出錯：%@"
+          }
+        }
+      }
+    },
     "Speech recognition isn’t set up yet." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5402,13 +5450,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "摘要列出要点、决定和待办事项，随会议记录一起保存。少于 %lld 句的会议不会自动生成摘要。"
+            "value" : "摘要列出要点、决议和待办事项，随会议记录一起保存。少于 %lld 句的会议不会自动生成摘要。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "摘要列出重點、決定和待辦事項，隨會議記錄一起儲存。少於 %lld 句的會議不會自動產生摘要。"
+            "value" : "摘要列出重點、決議和待辦事項，隨會議記錄一起儲存。少於 %lld 句的會議不會自動產生摘要。"
           }
         }
       }
@@ -5675,22 +5723,6 @@
         }
       }
     },
-    "The base URL must start with http:// or https://" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Base URL 必须以 http:// 或 https:// 开头"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Base URL 必須以 http:// 或 https:// 開頭"
-          }
-        }
-      }
-    },
     "The first time a model is used, macOS compiles it for the Neural Engine. This can take a few minutes; later launches are fast." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5819,34 +5851,18 @@
         }
       }
     },
-    "The on-device model is still downloading or preparing." : {
+    "The server address must start with http:// or https://" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设备端模型仍在下载或准备中。"
+            "value" : "服务地址必须以 http:// 或 https:// 开头"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "裝置端模型仍在下載或準備中。"
-          }
-        }
-      }
-    },
-    "The on-device model is unavailable: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设备端模型不可用：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "裝置端模型無法使用：%@"
+            "value" : "伺服器位址必須以 http:// 或 https:// 開頭"
           }
         }
       }
@@ -5911,6 +5927,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入 Whisper 模型。"
+          }
+        }
+      }
+    },
+    "Thinking level" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "思考程度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "思考程度"
           }
         }
       }
@@ -6096,13 +6128,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "逐句记录"
+            "value" : "文字记录"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "逐句記錄"
+            "value" : "文字記錄"
           }
         }
       }
@@ -6231,22 +6263,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "翻譯引擎"
-          }
-        }
-      }
-    },
-    "Translation pack" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "翻译包"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "翻譯套件"
           }
         }
       }

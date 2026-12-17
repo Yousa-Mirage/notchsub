@@ -79,7 +79,7 @@ enum LLMError: LocalizedError, Equatable {
         switch self {
         case let .http(status, message, _): "HTTP \(status): \(message)"
         case let .refused(reason): reason.map { String(localized: "The model declined to answer (\($0))") } ?? String(localized: "The model declined to answer")
-        case let .unavailable(reason): String(localized: "The on-device model is unavailable: \(reason)")
+        case let .unavailable(reason): String(localized: "Apple Intelligence is unavailable: \(reason)")
         case let .invalidConfiguration(reason): String(localized: "AI service settings problem: \(reason)")
         case let .invalidResponse(reason): String(localized: "Couldn’t read the AI service’s response: \(reason)")
         case .timedOut: String(localized: "The AI service didn’t answer in time")

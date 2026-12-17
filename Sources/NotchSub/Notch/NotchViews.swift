@@ -179,9 +179,9 @@ private struct HeaderBar: View {
             return String(localized: "Paused — the meeting stays open")
         case .listening:
             switch store.engineState {
-            case let .downloading(progress): return String(localized: "Downloading model \(Int(progress * 100))%")
-            case .loading: return String(localized: "Preparing model (first launch can take a few minutes)…")
-            case let .failed(message): return String(localized: "Model error: \(message)")
+            case let .downloading(progress): return String(localized: "Downloading speech model \(Int(progress * 100))%")
+            case .loading: return String(localized: "Preparing speech recognition (the first time can take a few minutes)…")
+            case let .failed(message): return String(localized: "Speech recognition error: \(message)")
             case .idle, .ready: break
             }
             guard store.isCapturing else { return String(localized: "Starting…") }
@@ -351,7 +351,7 @@ private struct SubtitleBody: View {
 
     private var notice: String? {
         switch translator.packStatus {
-        case .notInstalled: String(localized: "\(settings.target.name) translation pack is not installed")
+        case .notInstalled: String(localized: "\(settings.target.name) isn’t downloaded for offline translation")
         case .unsupported: String(localized: "This language pair can’t be translated on-device")
         default: nil
         }
@@ -487,8 +487,8 @@ extension LLMTranslationStatus {
             case .timedOut: return String(localized: "\(profile.name) isn’t responding — using Apple Translation")
             case .unreachable: return String(localized: "Can’t reach \(host) — using Apple Translation")
             case .serverError: return String(localized: "\(host) is having problems — using Apple Translation")
-            case .rateLimited: return String(localized: "Rate-limited by \(host) — using Apple Translation")
-            case .unavailable: return String(localized: "On-device model unavailable — using Apple Translation")
+            case .rateLimited: return String(localized: "\(host) is limiting requests — using Apple Translation")
+            case .unavailable: return String(localized: "Apple Intelligence unavailable — using Apple Translation")
             }
         }
     }

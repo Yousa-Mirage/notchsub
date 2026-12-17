@@ -11,7 +11,7 @@ struct TranslationSettingsTab: View {
         Form {
             Section {
                 Picker("Translate sentences with", selection: $settings.translationEngine) {
-                    Text("Apple Translation (on-device)").tag(TranslationEngineChoice.apple)
+                    Text("Apple Translation (on this Mac)").tag(TranslationEngineChoice.apple)
                     if !profiles.isEmpty {
                         Divider()
                         ForEach(profiles) { profile in

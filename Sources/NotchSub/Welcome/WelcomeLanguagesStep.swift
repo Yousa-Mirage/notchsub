@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Step 1: the spoken language, the translation language and Apple's offline translation pack for the pair.
+/// Step 1: the spoken language, the translation language and Apple's offline translation languages for the pair.
 struct WelcomeLanguagesStep: View {
     @Bindable var model: WelcomeModel
 
@@ -23,7 +23,7 @@ struct WelcomeLanguagesStep: View {
                 TranslationPackRow(settings: settings, translator: model.translator)
             }
             .formStyle(.grouped)
-            Text("Apple translates on this Mac with an offline language pack. You can change all of this later in Settings.")
+            Text("Apple Translation works on this Mac once the languages are downloaded. You can change all of this later in Settings.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

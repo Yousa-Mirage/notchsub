@@ -55,7 +55,7 @@ struct MeetingHistoryView: View {
             Divider()
             HStack {
                 Button { model.backupDatabase() } label: {
-                    Label("Back Up Database…", systemImage: "externaldrive")
+                    Label("Back Up All Meeting Records…", systemImage: "externaldrive")
                 }
                 .buttonStyle(.borderless)
                 Spacer()
@@ -154,7 +154,7 @@ private struct TranscriptDetailView: View {
                 Spacer()
                 Toggle("Show flagged sentences", isOn: $model.showFlagged)
                     .toggleStyle(.checkbox)
-                    .help("Sentences that look like Whisper hallucinations, have low confidence or echo the other side in your microphone are hidden from subtitles but still saved.")
+                    .help("Sentences that were probably misheard (for example made up during silence), are uncertain, or are the other side echoing in your microphone are hidden from subtitles but still saved.")
                 Button(role: .destructive) { confirmDelete = true } label: {
                     Label("Delete", systemImage: "trash")
                 }

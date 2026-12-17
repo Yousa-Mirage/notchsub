@@ -9,7 +9,7 @@ struct MeetingsSettingsTab: View {
         Form {
             Section {
                 Toggle("Save meeting audio", isOn: $settings.archiveAudio)
-                SettingsNote("Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next session.")
+                SettingsNote("Audio is stored on this Mac as AAC (about 14 MB per hour) so meetings can be replayed or transcribed again. Takes effect from the next meeting.")
                 HStack {
                     Button("Open Meeting Records…") { context.actions.openMeetingRecords() }
                     Button("Back Up All Meeting Records…") { context.actions.backUpMeetingRecords() }

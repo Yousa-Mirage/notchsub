@@ -130,7 +130,7 @@ final class SystemAudioCapture: @unchecked Sendable {
         description.muteBehavior = .unmuted
 
         var tap = AudioObjectID(kAudioObjectUnknown)
-        try check(AudioHardwareCreateProcessTap(description, &tap), String(localized: "Could not create the system audio tap"))
+        try check(AudioHardwareCreateProcessTap(description, &tap), String(localized: "Couldn’t start listening to system audio"))
         tapID = tap
 
         var tapFormat = try readTapFormat(tap)

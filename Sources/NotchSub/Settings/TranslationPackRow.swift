@@ -1,8 +1,8 @@
 import SwiftUI
 import Translation
 
-/// "Translation pack: Installed ✓ / Not installed [Download]" for the current language pair. Download asks macOS to
-/// download Apple's offline translation pack (macOS shows its own confirmation).
+/// "Offline translation languages: Downloaded ✓ / Not downloaded [Download]" for the current language pair.
+/// Download asks macOS to download Apple's offline translation languages (macOS shows its own confirmation).
 struct TranslationPackRow: View {
     let settings: AppSettings
     let translator: AppleTranslator
@@ -10,7 +10,7 @@ struct TranslationPackRow: View {
     @State private var downloadConfig: TranslationSession.Configuration?
 
     var body: some View {
-        LabeledContent("Translation pack") {
+        LabeledContent("Offline translation languages") {
             HStack {
                 Text(statusText)
                     .foregroundStyle(translator.packStatus == .installed ? .green : .secondary)
@@ -34,8 +34,8 @@ struct TranslationPackRow: View {
 
     private var statusText: String {
         switch translator.packStatus {
-        case .installed: String(localized: "Installed ✓")
-        case .notInstalled: String(localized: "Not installed")
+        case .installed: String(localized: "Downloaded ✓")
+        case .notInstalled: String(localized: "Not downloaded")
         case .unsupported: String(localized: "Not supported")
         case .sameLanguage: String(localized: "Not needed (same language)")
         case .unknown: String(localized: "Checking…")

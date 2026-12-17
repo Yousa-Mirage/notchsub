@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "Apple Speech" section of Settings → Speech Recognition: the speech asset for the current spoken language
-/// (status, download, release) and the other languages NotchSub has reserved.
+/// (status, download, remove) and the other languages NotchSub keeps (reserves).
 struct SpeechAssetSection: View {
     let settings: AppSettings
     let manager: SpeechAssetManager
@@ -19,21 +19,21 @@ struct SpeechAssetSection: View {
                 HStack {
                     Text(SpeechAssetManager.displayName(for: locale))
                     Spacer()
-                    Text("Reserved").foregroundStyle(.secondary)
-                    Button("Release") { manager.release(locale) }
+                    Text("Installed").foregroundStyle(.secondary)
+                    Button("Remove") { manager.release(locale) }
                 }
             }
         } header: {
             HStack {
                 Text("Apple Speech")
                 Spacer()
-                Text("\(manager.reservedLocales.count) of \(manager.maximumReservedLocales) languages reserved")
+                Text("\(manager.reservedLocales.count) of \(manager.maximumReservedLocales) languages kept")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
         } footer: {
-            Text("macOS stores Apple speech models and shares them between apps. NotchSub reserves the languages it uses; after you release one, macOS can remove it when no other app needs it.")
+            Text("macOS stores Apple speech models and shares them between apps. NotchSub keeps the languages it uses; after you remove one, macOS may delete it when no other app needs it.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -89,14 +89,14 @@ struct SpeechAssetSection: View {
                 }
             }
         case .notInstalled(onDevice: true):
-            Text("On this Mac, not reserved").foregroundStyle(.secondary)
+            Text("On this Mac, not kept").foregroundStyle(.secondary)
         case .notInstalled(onDevice: false):
             Text("Not downloaded").foregroundStyle(.secondary)
         case .installed:
             if isInUse(manager.locale) {
                 Text("In Use").foregroundStyle(.green)
             } else {
-                Text("Reserved").foregroundStyle(.secondary)
+                Text("Installed").foregroundStyle(.secondary)
             }
         case .unsupported:
             EmptyView()
@@ -107,13 +107,13 @@ struct SpeechAssetSection: View {
     private func actions(_ locale: Locale, status: SpeechAssets.Status) -> some View {
         switch status {
         case .notInstalled(onDevice: true):
-            Button("Reserve") { manager.install() }
+            Button("Keep") { manager.install() }
         case .notInstalled(onDevice: false):
             Button("Download") { manager.install() }
         case .installed:
-            Button("Release") { manager.release(locale) }
+            Button("Remove") { manager.release(locale) }
                 .disabled(isInUse(locale))
-                .help(isInUse(locale) ? String(localized: "Apple Speech is using this language. Switch to Whisper or another spoken language before releasing it.") : "")
+                .help(isInUse(locale) ? String(localized: "Apple Speech is using this language. Switch to Whisper or another spoken language before removing it.") : "")
         case .downloading, .unsupported:
             EmptyView()
         }
