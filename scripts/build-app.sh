@@ -47,7 +47,7 @@ find "$BIN_DIR" -maxdepth 1 -name "*.bundle" -exec cp -R {} "$APP/Contents/Resou
 # (the awk calls below do not exit early: upstream commands would fail with SIGPIPE and abort the script under pipefail)
 LINKED_SDK="$(vtool -show-build "$APP/Contents/MacOS/NotchSub" | awk '$1 == "sdk" && !found {print $2; found = 1}')"
 if [[ "$LINKED_SDK" != "$SDK_VERSION" ]]; then
-  echo "! 二进制记录的 SDK 版本是 $LINKED_SDK，当前 SDK 是 $SDK_VERSION：请把 Package.swift 里的 linkedSDKVersion 改成 $SDK_VERSION" >&2
+  echo "! 二进制记录的 SDK 版本是 ${LINKED_SDK}，当前 SDK 是 ${SDK_VERSION}：请把 Package.swift 里的 linkedSDKVersion 改成 $SDK_VERSION" >&2
 fi
 
 IDENTITY="${CODESIGN_IDENTITY:-}"
@@ -63,7 +63,7 @@ else
   SIGNER="ad-hoc"
 fi
 codesign --verify --strict "$APP"
-echo "✓ $APP 已就绪（SDK $LINKED_SDK，签名：$SIGNER）"
+echo "✓ $APP 已就绪（SDK ${LINKED_SDK}，签名：${SIGNER}）"
 
 if [[ "${1:-}" == "--run" ]]; then
   pkill -x NotchSub 2>/dev/null || true
