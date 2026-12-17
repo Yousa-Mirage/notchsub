@@ -46,7 +46,7 @@ quit:
 selftest file *args:
     NOTCHSUB_DATA_DIR="$(mktemp -d)" {{ binary }} --selftest "{{ file }}" {{ args }}
 
-# Open the development build on scratch data; window is settings, history or llm
+# Open the development build on scratch data; window is history, llm, welcome, open (the notch), settings or settings-<tab> (general, subtitles, speech, translation, meetings, about)
 try window="history": build quit
     open -n --env NOTCHSUB_DATA_DIR={{ scratch_data }} {{ app }} --args --{{ window }}
 

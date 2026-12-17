@@ -123,13 +123,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         services.start()
         showWelcomeIfNeeded()
         // Development: e.g. `open NotchSub.app --args --open` starts with the pane open.
-        let launchActions: [String: () -> Void] = [
+        var launchActions: [String: () -> Void] = [
             "--welcome": { [weak self] in self?.showWelcome(at: .languages) },
             "--open": { [notch] in notch?.expand() },
             "--history": { [historyWindow] in historyWindow?.show() },
             "--llm": { [llmServicesWindow] in llmServicesWindow?.show() },
             "--settings": { [settingsWindow] in settingsWindow?.show() },
         ]
+        // `--settings-speech` etc. open Settings at that tab.
+        for tab in SettingsTab.allCases {
+            launchActions["--settings-\(tab.rawValue)"] = { [settingsWindow] in settingsWindow?.show(tab) }
+        }
         for argument in CommandLine.arguments { launchActions[argument]?() }
     }
 
