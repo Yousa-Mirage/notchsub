@@ -14,14 +14,8 @@ final class AppController {
     private let recorder: MeetingRecorder?
     /// LLM service profiles; `nil` if the database cannot be opened (only Apple translation is available).
     let catalog: LLMProfileCatalog?
-    /// LLM translation for the current profile; pauses itself (falling back to Apple Translation) when the service fails.
-    private var llmRouter: LLMTranslationRouter?
-    /// Subtitle lines currently being translated by the LLM via streaming; removed once done, so late streaming chunks never overwrite the final translation.
-    private var streamingLines: Set<UUID> = []
-    private var llmResumedNoticeTask: Task<Void, Never>?
-    private let network = NetworkPathMonitor()
-    /// Last reported network path state; `nil` until the monitor reports.
-    private var networkAvailable: Bool?
+    /// Apple vs LLM translation of the subtitles.
+    let translation: TranslationCoordinator
 
     private let engines = TranscriptionEngineFactory()
     private let capture = SystemAudioCapture()
@@ -74,6 +68,9 @@ final class AppController {
             store.post(String(localized: "Couldn’t open the meeting records database: \(error.localizedDescription)"), from: .database)
         }
         catalog = database.map { LLMProfileCatalog(store: LLMProfileStore(database: $0)) }
+        translation = TranslationCoordinator(
+            settings: settings, store: store, apple: translator, catalog: catalog, database: database, recorder: recorder
+        )
         recorder?.onError = { [weak store] message in
             Task { @MainActor in store?.post(message, from: .recording) }
         }
@@ -96,11 +93,7 @@ final class AppController {
     }
 
     func bootstrap() {
-        translator.configure(source: settings.source, target: settings.target)
-        configureLLM()
-        network.start { [weak self] available in
-            Task { @MainActor in self?.networkChanged(available: available) }
-        }
+        translation.start()
         Task { await translator.loadTargetLanguages() }
         loadModel()
     }
@@ -406,10 +399,10 @@ final class AppController {
             store.partialTranslation = nil
             return
         }
-        let needs = translator.needsTranslation(detectedLanguage: language)
+        let needs = translation.partialNeedsTranslation(detectedLanguage: language)
         store.partialNeedsTranslation = needs
         guard needs else { return }
-        translator.translatePartial(text) { [weak store] translation in
+        translation.translatePartial(text) { [weak store] translation in
             guard let store, !store.partialOriginal.isEmpty, let translation else { return }
             store.partialTranslation = translation
         }
@@ -424,9 +417,7 @@ final class AppController {
             return
         }
         let text = segment.text
-        let needs = llmRouter != nil
-            ? translator.differsFromTarget(detectedLanguage: segment.language)
-            : translator.needsTranslation(detectedLanguage: segment.language)
+        let needs = translation.lineNeedsTranslation(detectedLanguage: segment.language)
         var line = SubtitleLine(original: text, translation: nil, needsTranslation: needs)
         // If the partial translation belongs to the same text, show it until the final translation arrives.
         if needs, store.partialOriginal == text { line.translation = store.partialTranslation }
@@ -435,11 +426,7 @@ final class AppController {
         let id = line.id
         let segmentId = recorder?.record(segment, id: id)
         guard needs else { return }
-        if let llmRouter {
-            translateWithLLM(llmRouter, text: text, lineID: id, segmentId: segmentId)
-        } else {
-            translateWithApple(text, lineID: id, segmentId: segmentId)
-        }
+        translation.translate(text, lineID: id, segmentId: segmentId)
     }
 
     private func clearPartial() {
@@ -447,128 +434,17 @@ final class AppController {
         store.clearPartial()
     }
 
-    private func translateWithApple(_ text: String, lineID id: UUID, segmentId: UUID?) {
-        let recorder = recorder
-        let requested = ContinuousClock.now
-        translator.translate(text) { [weak store] result in
-            guard let result else { return }
-            store?.setTranslation(result.text, for: id)
-            if let segmentId {
-                recorder?.recordTranslation(
-                    segmentId: segmentId, engine: AppleTranslator.engineID, targetLanguage: result.targetLanguage, text: result.text,
-                    latencyMs: requested.duration(to: .now).milliseconds
-                )
-            }
-        }
-    }
-
-    private func translateWithLLM(_ llm: LLMTranslationRouter, text: String, lineID id: UUID, segmentId: UUID?) {
-        streamingLines.insert(id)
-        llm.translate(text) { [weak self] partial in
-            guard let self, streamingLines.contains(id) else { return }
-            store.setTranslation(partial, for: id)
-        } completion: { [weak self] outcome in
-            guard let self else { return }
-            streamingLines.remove(id)
-            switch outcome {
-            case let .translated(success):
-                store.setTranslation(success.text, for: id)
-                if let segmentId {
-                    recorder?.recordTranslation(
-                        segmentId: segmentId, engine: success.engineID, model: success.model,
-                        targetLanguage: success.targetLanguage, text: success.text, latencyMs: success.latencyMs
-                    )
-                }
-            case .fallback:
-                // LLM paused, or this request failed (timeout, error, refusal): use Apple translation (the database
-                // records the engine actually used). Pauses are shown by `llmTransition`; single failures are only logged.
-                translateWithApple(text, lineID: id, segmentId: segmentId)
-            }
-        }
-    }
-
-    // MARK: - LLM availability
-
-    private func networkChanged(available: Bool) {
-        networkAvailable = available
-        llmRouter?.networkChanged(available: available)
-    }
-
-    private func llmTransition(_ transition: LLMCircuitBreaker.Transition, profile: LLMProfile) {
-        llmResumedNoticeTask?.cancel()
-        switch transition {
-        case let .paused(reason, _):
-            store.llmTranslation = .paused(profile, reason)
-        case let .suspended(message):
-            store.llmTranslation = .suspended(profile)
-            store.post(
-                String(localized: "LLM translation stopped; Apple Translation is used until the LLM service settings change: \(message)"),
-                from: .llmConfiguration
-            )
-        case .resumed:
-            store.llmTranslation = .resumed(profile)
-            llmResumedNoticeTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(5))
-                guard !Task.isCancelled, let self, case let .resumed(profile) = store.llmTranslation else { return }
-                store.llmTranslation = .active(profile)
-            }
-        }
-    }
-
     // MARK: - Settings changes
 
     func languagesChanged() {
-        translator.cancelPartial()
-        translator.configure(source: settings.source, target: settings.target)
-        configureLLM()
+        translation.reconfigure()
         // The spoken language can change the engine (Apple Speech locale, or the Whisper fallback).
         loadModel()
     }
 
     /// The translation engine or the LLM service configuration changed.
     func translationEngineChanged() {
-        configureLLM()
-    }
-
-    /// Creates the LLM translator from the current settings. Falls back to Apple translation if the selected profile does not exist or is misconfigured.
-    private func configureLLM() {
-        llmRouter = nil
-        store.llmTranslation = .off
-        llmResumedNoticeTask?.cancel()
-        store.clear(.llmConfiguration)
-        guard settings.translationEngine != .apple, let catalog else { return }
-        do {
-            guard let profile = LLMProfileResolver.translationProfile(settings.translationEngine, in: catalog.profiles) else {
-                settings.translationEngine = .apple
-                return
-            }
-            let provider = try catalog.store.provider(for: profile)
-            let translator = LLMTranslator(provider: provider, configuration: LLMTranslator.Configuration(
-                engineID: profile.engineID,
-                model: profile.effectiveModel,
-                targetCode: settings.target.code,
-                targetName: settings.target.promptName,
-                sourceName: settings.source.recognitionCode.map { LanguageOption(code: $0).promptName },
-                maxConcurrency: profile.maxConcurrency,
-                // The first request to a local model may need to load the model first, so allow more time.
-                timeout: .seconds(profile.isLocal ? 20 : 10),
-                glossary: (try? database?.glossary(enabledOnly: true))?
-                    .map { LLMTranslator.GlossaryEntry(source: $0.source, target: $0.target) } ?? []
-            ))
-            let router = LLMTranslationRouter(translator: translator, usesInternet: !profile.isLocal)
-            router.onTransition = { [weak self, weak router] transition in
-                guard let self, let router, router === llmRouter else { return }
-                llmTransition(transition, profile: profile)
-            }
-            llmRouter = router
-            store.llmTranslation = .active(profile)
-            if networkAvailable == false { router.networkChanged(available: false) }
-        } catch {
-            store.post(
-                String(localized: "Can’t use LLM translation; using Apple Translation instead: \(error.localizedDescription)"),
-                from: .llmConfiguration
-            )
-        }
+        translation.reconfigure()
     }
 
     // MARK: - Meeting summaries
@@ -582,6 +458,6 @@ final class AppController {
     /// (after the session's LLM translations still streaming have finished).
     private func meetingEnded(_ sessionId: UUID?) {
         guard let sessionId else { return }
-        summaries?.sessionEnded(sessionId) { [weak self] in !(self?.streamingLines.isEmpty ?? true) }
+        summaries?.sessionEnded(sessionId) { [weak self] in self?.translation.hasStreamingTranslations ?? false }
     }
 }
