@@ -105,9 +105,12 @@ final class SpeechAnalyzerEngine: TranscriptionEngine {
     ) async {
         // Absolute index (see `SampleBuffer.totalCount()`) of the next sample to forward.
         var next = origin
+        let batchSamples = Int(sampleRate * 0.05)
         while !Task.isCancelled {
             guard buffer.totalCount() > next else {
-                try? await Task.sleep(for: .milliseconds(50))
+                // Sleep until ~50 ms of audio has arrived instead of polling every 50 ms: capture callbacks come about
+                // every 10 ms, and this keeps the batches the analyzer used to get while nothing runs without audio.
+                await buffer.waitUntilTotal(reaches: next + batchSamples)
                 continue
             }
             let (samples, total) = buffer.snapshot()

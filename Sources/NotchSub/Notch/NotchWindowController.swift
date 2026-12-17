@@ -16,9 +16,11 @@ final class NotchWindowController {
     var showOriginal: () -> Bool = { true }
 
     private let panel = NotchPanel()
+    /// Hover polling, only while NotchSub itself is the active app (see `HoverTracking`).
     private var timer: Timer?
     private var clickMonitor: Any?
-    /// Cache of online screens, refreshed on every layout; hover detection runs 30 times per second, so there is no need to ask NSScreen each time.
+    private var moveMonitors: [Any] = []
+    /// Cache of online screens, refreshed on every layout; hover detection runs on every mouse move, so there is no need to ask NSScreen each time.
     private var displays: [DisplayInfo] = []
     /// UUID of the screen the panel is currently on.
     private var currentDisplay: String?
@@ -31,7 +33,15 @@ final class NotchWindowController {
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.layout() }
+            MainActor.assumeIsolated {
+                self?.layout()
+                self?.updateHover()
+            }
+        }
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateHoverPolling() }
+            }
         }
     }
 
@@ -44,6 +54,7 @@ final class NotchWindowController {
     /// Re-lays out immediately after the display mode or the appearance changes.
     func relayout() {
         layout()
+        updateHover()
     }
 
     /// Picks a screen for the display mode and places the panel. Also called when screens are plugged/unplugged or the resolution changes: if the current screen disappears, move to the fallback screen,
@@ -83,8 +94,33 @@ final class NotchWindowController {
             MainActor.assumeIsolated { self?.handleClick(at: NSEvent.mouseLocation) }
         }
 
-        // Slightly enlarge the notch on hover to show that it is clickable.
+        // Slightly enlarge the notch on hover to show that it is clickable. Hover follows mouse-move events instead of
+        // a 30 Hz timer, so nothing runs while the mouse rests. Like clicks, mouse moves can be monitored without
+        // accessibility permission. The global monitor sees moves while another app is active (the usual case for an
+        // accessory app); the local one sees those delivered to NotchSub.
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        moveMonitors.forEach(NSEvent.removeMonitor)
+        moveMonitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: moves) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateHover() }
+            },
+            NSEvent.addLocalMonitorForEvents(matching: moves) { [weak self] event in
+                MainActor.assumeIsolated { self?.updateHover() }
+                return event
+            },
+        ].compactMap { $0 }
+        updateHoverPolling()
+        updateHover()
+    }
+
+    /// While NotchSub is the active app (one of its windows is key), the window server sends mouse moves only to
+    /// windows that ask for them, so neither monitor sees every move; poll at 30 Hz then, as before.
+    private func updateHoverPolling() {
+        let poll = HoverTracking.needsPolling(appIsActive: NSApp.isActive, isExpanded: state.isExpanded)
+        guard poll != (timer != nil) else { return }
         timer?.invalidate()
+        timer = nil
+        guard poll else { return }
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateHover() }
         }
@@ -130,6 +166,7 @@ final class NotchWindowController {
         state.isHovering = false
         state.isExpanded = true
         panel.ignoresMouseEvents = false
+        updateHoverPolling()
         onExpand?()
     }
 
@@ -137,6 +174,18 @@ final class NotchWindowController {
         guard state.isExpanded else { return }
         state.isExpanded = false
         panel.ignoresMouseEvents = true
+        updateHoverPolling()
+        // The mouse may rest on the notch after it closes: show the hover state without waiting for a move.
+        updateHover()
         onCollapse?()
+    }
+}
+
+/// When hover has to be polled instead of following mouse-move events.
+enum HoverTracking {
+    /// Polling is needed only while NotchSub is the active app (its own windows get the mouse moves, and only if they
+    /// ask for them) and the notch is closed (an open pane shows no hover state).
+    static func needsPolling(appIsActive: Bool, isExpanded: Bool) -> Bool {
+        appIsActive && !isExpanded
     }
 }

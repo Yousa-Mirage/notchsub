@@ -6,10 +6,15 @@ import UniformTypeIdentifiers
 
 /// State of the meeting records window: the session list (filtered by the search term), the selected session's per-sentence records, and audio playback.
 /// Both the list and the per-sentence records track the database with `ValueObservation`, so a meeting being listened to updates live.
+///
+/// The observations run only while the window is on screen (`setVisible(_:)`), and each publishes only values that
+/// changed. The selected transcript is not observed directly: every write (sentences of the meeting being recorded
+/// included) would fetch it again. A cheap fingerprint of the session's sentences and translations is observed
+/// instead, and the transcript is fetched when the fingerprint changes.
 @MainActor
 @Observable
 final class MeetingHistoryModel {
-    private struct Snapshot: Sendable {
+    private struct Snapshot: Equatable, Sendable {
         var sessions: [SessionSummary]
         var hits: SearchHits?
     }
@@ -22,7 +27,16 @@ final class MeetingHistoryModel {
     let summaries: MeetingSummaryService?
 
     var query = "" { didSet { if query != oldValue { observeSessions(debounce: true) } } }
-    var selection: UUID? { didSet { if selection != oldValue { observeTranscript(); observeSummary() } } }
+    var selection: UUID? {
+        didSet {
+            guard selection != oldValue else { return }
+            lines = []
+            summary = MeetingSummaryState()
+            focus = nil
+            observeTranscript()
+            observeSummary()
+        }
+    }
     var showFlagged = false
     var errorMessage: String?
 
@@ -40,6 +54,13 @@ final class MeetingHistoryModel {
     @ObservationIgnored private var summaryTask: Task<Void, Never>?
     @ObservationIgnored private var playbackEngine: AVAudioEngine?
     @ObservationIgnored private var playbackToken = 0
+    @ObservationIgnored private var isStarted = false
+    @ObservationIgnored private var isVisible = true
+    /// Transcript fetches so far (for tests).
+    @ObservationIgnored private(set) var transcriptFetchCount = 0
+
+    /// Whether the database is being observed: after `start()`, while the window is visible.
+    var isObserving: Bool { isStarted && isVisible }
 
     init(
         database: AppDatabase,
@@ -62,18 +83,37 @@ final class MeetingHistoryModel {
     }
 
     func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        observeAll()
+    }
+
+    /// Called when the window appears on screen or leaves it (closed, minimized, on another Space or fully covered).
+    /// Hidden, the window stops observing the database; shown again, it fetches the current state once and resumes.
+    func setVisible(_ visible: Bool) {
+        guard visible != isVisible else { return }
+        isVisible = visible
+        observeAll()
+    }
+
+    private func observeAll() {
         observeSessions(debounce: false)
+        observeTranscript()
+        observeSummary()
     }
 
     // MARK: - Observing the database
 
     private func observeSessions(debounce: Bool) {
         sessionsTask?.cancel()
+        sessionsTask = nil
+        guard isObserving else { return }
         let query = query
         let observation = ValueObservation.tracking { db -> Snapshot in
             let hits = try AppDatabase.search(db, query)
             return Snapshot(sessions: try AppDatabase.sessionSummaries(db, only: hits?.sessionIds), hits: hits)
         }
+        .removeDuplicates()
         let writer = database.writer
         sessionsTask = Task { [weak self] in
             if debounce {
@@ -83,8 +123,8 @@ final class MeetingHistoryModel {
             do {
                 for try await snapshot in observation.values(in: writer) {
                     guard let self else { return }
-                    self.sessions = snapshot.sessions
-                    self.hits = snapshot.hits
+                    if self.sessions != snapshot.sessions { self.sessions = snapshot.sessions }
+                    if self.hits != snapshot.hits { self.hits = snapshot.hits }
                     if self.selection == nil || !snapshot.sessions.contains(where: { $0.id == self.selection }) {
                         self.selection = snapshot.sessions.first?.id
                     }
@@ -98,14 +138,19 @@ final class MeetingHistoryModel {
 
     private func observeTranscript() {
         transcriptTask?.cancel()
-        lines = []
-        guard let id = selection else { return }
-        let observation = ValueObservation.tracking { try AppDatabase.transcript($0, sessionId: id) }
+        transcriptTask = nil
+        guard isObserving, let id = selection else { return }
+        let observation = ValueObservation
+            .tracking { try AppDatabase.transcriptFingerprint($0, sessionId: id) }
+            .removeDuplicates()
         let writer = database.writer
         transcriptTask = Task { [weak self] in
             do {
-                for try await lines in observation.values(in: writer) {
-                    self?.lines = lines
+                for try await _ in observation.values(in: writer) {
+                    let lines = try await writer.read { try AppDatabase.transcript($0, sessionId: id) }
+                    guard let self, !Task.isCancelled else { return }
+                    self.transcriptFetchCount += 1
+                    if self.lines != lines { self.lines = lines }
                 }
             } catch is CancellationError {
             } catch {
@@ -116,15 +161,17 @@ final class MeetingHistoryModel {
 
     private func observeSummary() {
         summaryTask?.cancel()
-        summary = MeetingSummaryState()
-        focus = nil
-        guard let id = selection else { return }
-        let observation = ValueObservation.tracking { try AppDatabase.summaryState($0, sessionId: id) }
+        summaryTask = nil
+        guard isObserving, let id = selection else { return }
+        let observation = ValueObservation
+            .tracking { try AppDatabase.summaryState($0, sessionId: id) }
+            .removeDuplicates()
         let writer = database.writer
         summaryTask = Task { [weak self] in
             do {
                 for try await state in observation.values(in: writer) {
-                    self?.summary = state
+                    guard let self else { return }
+                    if self.summary != state { self.summary = state }
                 }
             } catch is CancellationError {
             } catch {
@@ -263,4 +310,42 @@ final class MeetingHistoryModel {
 struct SegmentFocus: Equatable {
     var segmentId: UUID
     var serial: Int
+}
+
+/// What the transcript observation of `MeetingHistoryModel` watches: it changes whenever a sentence or translation of
+/// the session is added, replaced, reflagged or deleted. Aggregating the session's rows costs a small fraction of
+/// fetching and decoding the whole transcript, which then happens only when this value changes.
+struct TranscriptFingerprint: Equatable, Sendable, FetchableRecord {
+    /// Sentence × translation rows of the join (a sentence without translation counts once).
+    var rows: Int
+    var translations: Int
+    var flags: Int
+    var textLength: Int
+    var latestSentence: String?
+    var latestTranslation: String?
+
+    init(row: Row) {
+        rows = row["rows"]
+        translations = row["translations"]
+        flags = row["flags"]
+        textLength = row["textLength"]
+        latestSentence = row["latestSentence"]
+        latestTranslation = row["latestTranslation"]
+    }
+}
+
+extension AppDatabase {
+    static func transcriptFingerprint(_ db: Database, sessionId: UUID) throws -> TranscriptFingerprint? {
+        try TranscriptFingerprint.fetchOne(db, sql: """
+            SELECT count(*) AS rows,
+                count(translations.segmentId) AS translations,
+                coalesce(sum(segments.flags), 0) AS flags,
+                coalesce(sum(length(segments.original)), 0) + coalesce(sum(length(translations.text)), 0) AS textLength,
+                max(segments.createdAt) AS latestSentence,
+                max(translations.createdAt) AS latestTranslation
+            FROM segments
+            LEFT JOIN translations ON translations.segmentId = segments.id
+            WHERE segments.sessionId = ?
+            """, arguments: [sessionId.uuidString])
+    }
 }

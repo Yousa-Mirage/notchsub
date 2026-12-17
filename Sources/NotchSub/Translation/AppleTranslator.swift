@@ -7,7 +7,7 @@ import Translation
 ///
 /// On macOS 15, a `TranslationSession` can only be obtained through SwiftUI's `.translationTask`.
 /// So an invisible `TranslationHost` view inside the split keeps the session open,
-/// and the `run(session:)` loop translates queued jobs in order.
+/// and the `run(session:)` loop translates queued jobs in order. The loop sleeps while there is nothing to translate.
 @MainActor
 @Observable
 final class AppleTranslator {
@@ -36,6 +36,8 @@ final class AppleTranslator {
 
     @ObservationIgnored private var jobs: [Job] = []
     @ObservationIgnored private var partialJob: Job?
+    /// Wakes `run(session:)` when a job is queued.
+    @ObservationIgnored private let work = WorkSignal()
 
     func configure(source: LanguageOption, target: LanguageOption) {
         self.source = source
@@ -103,11 +105,13 @@ final class AppleTranslator {
     /// If the target language changed, sentences not yet translated are translated into the new language (the result carries the actual target language).
     func translate(_ text: String, completion: @escaping (Result?) -> Void) {
         jobs.append(Job(text: text, completion: completion))
+        work.signal()
     }
 
     /// Partial text: only the most recent one is translated.
     func translatePartial(_ text: String, completion: @escaping (String?) -> Void) {
         partialJob = Job(text: text) { completion($0?.text) }
+        work.signal()
     }
 
     /// Abandons translation of partial text (called when the language changes); translation of confirmed sentences is kept.
@@ -132,7 +136,7 @@ final class AppleTranslator {
                 partialJob = nil
                 job = partial
             } else {
-                try? await Task.sleep(for: .milliseconds(40))
+                await work.wait()
                 continue
             }
             do {
