@@ -12,4 +12,9 @@ enum SystemAudioPermission {
     /// System Settings → Privacy & Security → Screen & System Audio Recording, scrolled to "System Audio Recording
     /// Only". `Privacy_AudioCapture` is the anchor System Settings' privacy extension registers for it (macOS 14.4+).
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!
+
+    /// Shown when the tap is refused, or hears only digital silence although another app plays audio.
+    static var deniedMessage: String {
+        String(localized: "NotchSub can’t hear your Mac. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording.")
+    }
 }

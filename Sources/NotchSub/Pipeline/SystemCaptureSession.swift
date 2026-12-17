@@ -68,6 +68,9 @@ final class SystemCaptureSession {
     private let levelMeter = CaptureLevelMeter()
     /// Rebuilds the system capture when it goes silent while another app plays (see `CaptureWatchdog`).
     private var watchdog = CaptureWatchdog(now: 0)
+    /// Notices a missing System Audio Recording permission (see `SilentStartDetector`). Kept for the app's lifetime:
+    /// once sound was heard, the permission is known to work.
+    private var permission: SilentStartDetector
     private var watchdogTask: Task<Void, Never>?
     /// A pending (re)start of the capture after a failed restart; `nil` when none.
     private var captureRetryTask: Task<Void, Never>?
@@ -94,6 +97,7 @@ final class SystemCaptureSession {
         self.uptime = uptime
         self.otherProcessPlaying = otherProcessPlaying
         self.playingProcessNames = playingProcessNames
+        permission = SilentStartDetector(timeout: tunables.permissionTimeout, now: uptime())
 
         source.onSamples = { samples in
             buffer.append(samples)
@@ -121,6 +125,7 @@ final class SystemCaptureSession {
     func listeningStarted() {
         cancelRetry()
         watchdog = CaptureWatchdog(tunables: tunables, now: uptime())
+        permission.listeningStarted()
     }
 
     /// Returns whether the capture runs (it may already have been running).
@@ -136,7 +141,11 @@ final class SystemCaptureSession {
         } catch {
             let message = error.localizedDescription
             logger.error("System audio capture failed to start: \(message, privacy: .public)")
-            store.post(message, from: .capture)
+            if (error as? AudioCaptureError)?.isPermissionDenied == true {
+                store.post(SystemAudioPermission.deniedMessage, from: .capture, action: .openSystemAudioSettings)
+            } else {
+                store.post(message, from: .capture)
+            }
             return false
         }
         store.clear(.capture)
@@ -250,6 +259,7 @@ final class SystemCaptureSession {
         watchdogTask?.cancel()
         _ = levelMeter.drain()
         watchdog.captureStarted(at: uptime())
+        permission.captureStarted(at: uptime())
         let interval = tunables.watchdogInterval
         watchdogTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -268,7 +278,26 @@ final class SystemCaptureSession {
     private func checkCapture() {
         guard store.isCapturing else { return }
         let (callbacks, peak) = levelMeter.drain()
-        let action = watchdog.tick(.init(now: uptime(), callbacks: callbacks, peak: peak), outputRunning: otherProcessPlaying)
+        let tick = CaptureWatchdog.Tick(now: uptime(), callbacks: callbacks, peak: peak)
+        // Asked at most once per tick (it queries Core Audio), and only when nothing audible arrived.
+        var playing: Bool?
+        let outputRunning = {
+            if let playing { return playing }
+            let running = self.otherProcessPlaying()
+            playing = running
+            return running
+        }
+        switch permission.tick(tick, outputRunning: outputRunning) {
+        case .none:
+            break
+        case .suspectDenied:
+            logger.notice("Only digital silence while another app plays: System Audio Recording is probably not allowed")
+            store.post(SystemAudioPermission.deniedMessage, from: .capturePermission, severity: .warning, action: .openSystemAudioSettings)
+        case .heard:
+            logger.notice("System audio is audible; the permission works")
+            store.clear(.capturePermission)
+        }
+        let action = watchdog.tick(tick, outputRunning: outputRunning)
         switch action {
         case .none:
             break

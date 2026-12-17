@@ -10,6 +10,8 @@ enum NoticeSource: CaseIterable, Sendable {
     case capture
     /// The system audio capture stalled while another app plays.
     case captureSilence
+    /// Only digital silence arrives although another app plays: the System Audio Recording permission is probably off.
+    case capturePermission
     /// The system channel's transcription engine reported an error.
     case transcription
     /// Listening couldn't start: the speech recognition model isn't downloaded or installed.
@@ -24,7 +26,7 @@ enum NoticeSource: CaseIterable, Sendable {
     var isTransient: Bool {
         switch self {
         case .database, .llmConfiguration: false
-        case .recording, .capture, .captureSilence, .transcription, .engine, .microphone: true
+        case .recording, .capture, .captureSilence, .capturePermission, .transcription, .engine, .microphone: true
         }
     }
 }

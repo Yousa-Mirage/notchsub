@@ -5813,22 +5813,6 @@
         }
       }
     },
-    "In System Settings → Privacy & Security → Screen & System Audio Recording, turn on NotchSub under “System Audio Recording Only”." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在“系统设置”→“隐私与安全性”→“录屏与系统录音”中，在“仅系统录音”下打开 NotchSub。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在「系統設定」→「隱私權與安全性」→「螢幕與系統錄音」中，在「僅系統錄音」下開啟 NotchSub。"
-          }
-        }
-      }
-    },
     "Optional. Your own speech is transcribed separately and saved in the meeting records as “Me”. Use headphones so the microphone doesn’t pick up the others." : {
       "localizations" : {
         "zh-Hans" : {
@@ -5985,6 +5969,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定"
+          }
+        }
+      }
+    },
+    "NotchSub can’t hear your Mac. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 听不到 Mac 的声音。请在“系统设置”→“隐私与安全性”→“录屏与系统录音”中允许它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NotchSub 聽不到 Mac 的聲音。請在「系統設定」→「隱私權與安全性」→「螢幕與系統錄音」中允許它。"
+          }
+        }
+      }
+    },
+    "In System Settings → Privacy & Security → Screen & System Audio Recording, turn on NotchSub under “System Audio Recording Only”. If macOS offers to quit and reopen NotchSub, do so: the change applies after a restart." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“系统设置”→“隐私与安全性”→“录屏与系统录音”中，在“仅系统录音”下打开 NotchSub。如果 macOS 提示退出并重新打开 NotchSub，请照做：更改在重新打开后生效。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「系統設定」→「隱私權與安全性」→「螢幕與系統錄音」中，在「僅限系統錄音」下開啟 NotchSub。如果 macOS 提示結束並重新開啟 NotchSub，請照做：更改在重新開啟後生效。"
           }
         }
       }

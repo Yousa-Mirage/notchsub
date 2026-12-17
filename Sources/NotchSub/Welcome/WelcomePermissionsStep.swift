@@ -67,7 +67,7 @@ private struct SystemAudioAccessRow: View {
                     Button("Check Again") { check.run() }
                     Button("Open System Settings") { NSWorkspace.shared.open(SystemAudioPermission.settingsURL) }
                 }
-                Text("In System Settings → Privacy & Security → Screen & System Audio Recording, turn on NotchSub under “System Audio Recording Only”.")
+                Text("In System Settings → Privacy & Security → Screen & System Audio Recording, turn on NotchSub under “System Audio Recording Only”. If macOS offers to quit and reopen NotchSub, do so: the change applies after a restart.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
