@@ -24,7 +24,26 @@ final class FakeSystemAudioSource: SystemAudioSource {
         isRunning = true
     }
 
-    func stop() { isRunning = false }
+    func stop() {
+        isRunning = false
+        levels?.yield(0)
+    }
+
+    private var levels: AsyncStream<Float>.Continuation?
+    private var quantize: @Sendable (Float) -> Float = { $0 }
+
+    func levelUpdates(maxRate: Double, quantize: @escaping @Sendable (Float) -> Float) -> AsyncStream<Float> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Float.self)
+        levels = continuation
+        self.quantize = quantize
+        return stream
+    }
+
+    /// Delivers a level like the audio queue does: to the watchdog's callback, and quantized to the meter stream.
+    func emitLevel(_ level: Float) {
+        onLevel?(level)
+        levels?.yield(quantize(level))
+    }
 
     func emit(_ samples: [Float]) {
         precondition(isRunning, "no samples arrive while the tap is stopped")
@@ -193,5 +212,21 @@ struct CaptureFixture {
         #expect(fixture.delegate.events == ["willStop", "sourceDidStop", "didStop"])
         await fixture.waitUntil { fixture.store.isCapturing }
         #expect(fixture.store.isCapturing)
+    }
+
+    @Test func theMeterGetsQuantizedLevelsOnlyWhileCapturing() async {
+        let fixture = CaptureFixture()
+        fixture.session.start()
+        fixture.source.emitLevel(0.02)
+        await fixture.waitUntil { fixture.store.level > 0 }
+        #expect(fixture.store.level == LevelMeterScale.quantize(0.02))
+        #expect(LevelMeterScale.litBars(fixture.store.level) == LevelMeterScale.litBars(0.02))
+
+        fixture.session.stop()
+        #expect(fixture.store.level == 0)
+        // A level still in flight after the stop doesn't light the meter again.
+        fixture.source.emitLevel(0.5)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(fixture.store.level == 0)
     }
 }

@@ -194,15 +194,15 @@ private struct LevelMeter: View {
     let level: Float
 
     var body: some View {
-        let normalized = CGFloat(min(1, sqrt(max(0, level)) * 2.2))
+        let lit = LevelMeterScale.litBars(level)
         HStack(spacing: 2) {
-            ForEach(0 ..< 5) { index in
+            ForEach(0 ..< LevelMeterScale.bars, id: \.self) { index in
                 Capsule()
-                    .fill(Color.white.opacity(normalized > CGFloat(index) / 5 ? 0.8 : 0.18))
+                    .fill(Color.white.opacity(index < lit ? 0.8 : 0.18))
                     .frame(width: 3, height: 4 + CGFloat(index) * 2)
             }
         }
-        .animation(.linear(duration: 0.08), value: normalized)
+        .animation(.linear(duration: 0.08), value: lit)
     }
 }
 

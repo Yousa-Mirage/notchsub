@@ -10,6 +10,9 @@ protocol SystemAudioSource: AnyObject {
     var onLevel: ((Float) -> Void)? { get set }
     /// The default output device changed.
     var onDefaultOutputChanged: (() -> Void)? { get set }
+    /// The level for display: at most `maxRate` values per second, only when the `quantize`d value changes, and 0
+    /// when the capture stops. One subscriber at a time.
+    func levelUpdates(maxRate: Double, quantize: @escaping @Sendable (Float) -> Float) -> AsyncStream<Float>
     func start() throws
     func stop()
 }
@@ -69,6 +72,8 @@ final class SystemCaptureSession {
     /// A pending (re)start of the capture after a failed restart; `nil` when none.
     private var captureRetryTask: Task<Void, Never>?
     private let logger = Logger(category: "capture")
+    /// Level meter updates per second at most.
+    static let meterRate: Double = 20
     /// Sleep/wake and login-session observers.
     private var powerObservers: [NSObjectProtocol] = []
 
@@ -94,10 +99,17 @@ final class SystemCaptureSession {
             buffer.append(samples)
             recorder?.appendAudio(samples)
         }
+        // The watchdog counts every callback; the meter gets the coalesced stream (one main-actor hop per visible
+        // change instead of ~100 per second).
         let levelMeter = levelMeter
-        source.onLevel = { [weak store] level in
-            levelMeter.record(level)
-            Task { @MainActor in store?.level = level }
+        source.onLevel = { level in levelMeter.record(level) }
+        let levels = source.levelUpdates(maxRate: Self.meterRate, quantize: LevelMeterScale.quantize)
+        Task { [weak store] in
+            for await level in levels {
+                // A late value from a capture that has stopped meanwhile must not light the meter.
+                guard let store, store.isCapturing || level == 0 else { continue }
+                store.level = level
+            }
         }
         source.onDefaultOutputChanged = { [weak self] in
             Task { @MainActor in self?.restart() }
