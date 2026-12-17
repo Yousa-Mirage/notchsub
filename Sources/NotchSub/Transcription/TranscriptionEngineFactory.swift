@@ -35,6 +35,24 @@ enum TranscriptionFallback: Equatable, Sendable {
     }
 }
 
+/// The engine for the current settings needs a download first. The app never downloads one on its own: the user
+/// starts the download in the welcome window or in Manage Models.
+enum EngineUnavailable: LocalizedError, Equatable {
+    /// The Whisper model isn't on disk (or its download is incomplete).
+    case whisperModelMissing(variant: String)
+    /// Apple Speech's model for this locale isn't on this Mac (or is still downloading).
+    case speechAssetMissing(locale: Locale)
+
+    var errorDescription: String? {
+        switch self {
+        case .whisperModelMissing:
+            String(localized: "No speech recognition model is downloaded yet, so subtitles can’t start.")
+        case let .speechAssetMissing(locale):
+            String(localized: "Apple Speech for \(SpeechAssetManager.displayName(for: locale)) isn’t installed yet, so subtitles can’t start.")
+        }
+    }
+}
+
 /// Which engine runs and with what model.
 enum TranscriptionPlan: Equatable, Sendable {
     case whisper(variant: String, fallback: TranscriptionFallback?)
@@ -130,17 +148,23 @@ final class TranscriptionEngineFactory: Sendable {
         return WhisperStreamingEngine(engine: whisper, buffer: buffer)
     }
 
-    /// Gets the plan's engine ready: loads the Whisper model (downloading it if needed), or reserves and if needed
-    /// downloads the Apple speech asset. `onState` reports progress and may be called from any thread.
+    /// Gets the plan's engine ready: loads the Whisper model, or reserves the Apple speech asset. `onState`
+    /// reports progress and may be called from any thread.
+    /// - Parameter allowDownload: download a missing Whisper model or speech asset (the command-line tools);
+    ///   otherwise throw `EngineUnavailable` (the app, which downloads only when the user asks).
     func makeEngine(
         for plan: TranscriptionPlan,
         buffer: SampleBuffer,
         endpoint: String = ModelHub.defaultEndpoint,
+        allowDownload: Bool = true,
         onState: @escaping @Sendable (EngineState) -> Void
     ) async throws -> any TranscriptionEngine {
         switch plan {
         case let .whisper(variant, _):
             if whisper.loadedVariant != variant {
+                if !allowDownload, ModelStorage.standard.completeFolder(for: variant) == nil {
+                    throw EngineUnavailable.whisperModelMissing(variant: variant)
+                }
                 let failure = OSAllocatedUnfairLock<String?>(initialState: nil)
                 await whisper.load(variant: variant, endpoint: endpoint) { state in
                     switch state {
@@ -155,6 +179,13 @@ final class TranscriptionEngineFactory: Sendable {
             }
             return WhisperStreamingEngine(engine: whisper, buffer: buffer)
         case let .speech(locale):
+            if !allowDownload {
+                switch await SpeechAssets.status(for: locale) {
+                case .installed, .notInstalled(onDevice: true): break // reserving it downloads nothing
+                case .notInstalled(onDevice: false), .downloading, .unsupported:
+                    throw EngineUnavailable.speechAssetMissing(locale: locale)
+                }
+            }
             // Whisper isn't needed any more; free its memory.
             whisper.unload()
             try await SpeechAssets.install(locale) { fraction in onState(.downloading(fraction)) }

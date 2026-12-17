@@ -10,6 +10,9 @@ struct CaptureTunables: Equatable, Sendable {
     var silenceLevel: Float = 1e-5
     /// Rebuild the tap when only silence arrives for this long while another app keeps audio output running.
     var silenceTimeout: TimeInterval = 30
+    /// Suspect a missing System Audio Recording permission after this long of digital silence (exact zeros) while
+    /// another app keeps audio output running, as long as no sound has been heard since launch (`SilentStartDetector`).
+    var permissionTimeout: TimeInterval = 8
     /// Rebuild the tap when no audio callbacks arrive at all for this long while another app keeps audio output running.
     var stallTimeout: TimeInterval = 5
     /// Minimum wait after a watchdog rebuild that did not bring sound back; doubles with each further rebuild.

@@ -8,6 +8,17 @@ import Testing
         TranscriptSegment(text: text, language: "en", start: start, end: end)
     }
 
+    @Test func hasSessionsOnceAMeetingWasRecorded() async throws {
+        let database = try AppDatabase.inMemory()
+        #expect(try !database.hasSessions())
+        let recorder = MeetingRecorder(database: database)
+        recorder.begin(originSeconds: 0, sourceLanguage: "en", targetLanguage: nil, asrEngine: "whisper", asrModel: nil)
+        recorder.record(segment("Hello.", 0, 1))
+        recorder.end()
+        await recorder.flush()
+        #expect(try database.hasSessions())
+    }
+
     @Test func recordsSessionSegmentsAndTranslations() async throws {
         let database = try AppDatabase.inMemory()
         let recorder = MeetingRecorder(database: database)

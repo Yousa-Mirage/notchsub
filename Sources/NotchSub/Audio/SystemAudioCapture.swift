@@ -13,6 +13,12 @@ enum AudioCaptureError: LocalizedError {
         case .unsupportedFormat: String(localized: "Unsupported audio format")
         }
     }
+
+    /// Core Audio refused because the process lacks permission (`kAudioDevicePermissionsError`).
+    var isPermissionDenied: Bool {
+        if case let .coreAudio(_, status) = self { return status == kAudioDevicePermissionsError }
+        return false
+    }
 }
 
 /// Captures only the sound the computer plays (all apps), not the microphone.

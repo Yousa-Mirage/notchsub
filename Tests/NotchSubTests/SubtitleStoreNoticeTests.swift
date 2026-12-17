@@ -35,4 +35,12 @@ import Testing
         store.clearTransientNotices()
         #expect(Set(store.notices.keys) == [.database, .llmConfiguration])
     }
+
+    @Test func aNoticeKeepsItsActionUntilReplaced() {
+        let store = SubtitleStore()
+        store.post("no access", from: .microphone, action: .openMicrophoneSettings)
+        #expect(store.primaryNotice?.action == .openMicrophoneSettings)
+        store.post("stopped", from: .microphone)
+        #expect(store.primaryNotice?.action == nil)
+    }
 }

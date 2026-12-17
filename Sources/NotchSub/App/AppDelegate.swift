@@ -9,10 +9,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var historyWindow: HostedWindowController!
     private var llmServicesWindow: HostedWindowController!
     private var glossaryWindow: HostedWindowController!
+    private var welcomeWindow: HostedWindowController!
+    private var welcome: WelcomeModel!
     private var llmServices: LLMServicesModel?
     private var statusItem: NSStatusItem!
+    /// Start Subtitles / Pause / Resume.
     private var listenMenuItem: NSMenuItem!
+    private var endMeetingMenuItem: NSMenuItem!
+    /// Show Subtitles / Hide Subtitles, while a meeting is open.
+    private var showHideMenuItem: NSMenuItem!
     private var displayMenu: DisplayMenu!
+    /// Follows the meeting state on the collapsed notch and the menu bar icon.
+    private var phaseObserver: ChangeObserver<ListeningPhase>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let services = services
@@ -62,6 +70,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        let welcome = WelcomeModel(
+            settings: settings, translator: services.translator, models: services.models, speechAssets: services.speechAssets
+        )
+        welcome.startSubtitles = { [weak self] in
+            self?.welcomeWindow.close()
+            self?.startSubtitles()
+        }
+        self.welcome = welcome
+        welcomeWindow = HostedWindowController(
+            title: String(localized: "Welcome to NotchSub"), styleMask: [.titled, .closable]
+        ) {
+            WelcomeView(model: welcome)
+        }
+
         notch = NotchWindowController(settings: settings) { [unowned self] state in
             NotchRootView(
                 state: state,
@@ -69,25 +91,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 settings: settings,
                 translator: services.translator,
                 actions: NotchActions(
-                    togglePause: { listening.toggleListening() },
+                    togglePause: { listening.togglePause() },
+                    endMeeting: { [weak self] in self?.endMeeting() },
                     openSettings: { [weak self] in self?.settingsWindow.show() },
-                    // Collapsing stops listening (`onCollapse`).
-                    collapse: { [weak self] in self?.notch.collapse() },
-                    clear: { store.clearAll() }
+                    hide: { [weak self] in self?.notch.collapse() },
+                    clear: { store.clearAll() },
+                    perform: { [weak self] action in self?.perform(action) }
                 )
             )
         }
-        notch.onExpand = { listening.startListening() }
-        // Every way of collapsing the pane stops listening: the close button, the notch itself, the menu, and a click
-        // outside (which collapses only when `shouldStayOpen` allows it).
-        notch.onCollapse = { if store.wantsListening { listening.stopListening() } }
+        // Opening the pane when no meeting is open starts one; a paused meeting waits for Resume. Hiding the pane
+        // (its button, the notch itself, the menu, or a click outside) doesn't affect listening.
+        notch.onExpand = { if store.phase == .idle { listening.startListening() } }
+        // While listening, a click outside (e.g. into the meeting app) keeps the subtitles in view unless the user
+        // turned that off.
         notch.shouldStayOpen = { settings.keepOpenWhileListening && store.wantsListening }
         notch.show()
 
+        NSApp.mainMenu = MainMenu.make(settingsTarget: self, settingsAction: #selector(openSettings))
         setupStatusItem()
+        phaseChanged(store.phase)
+        phaseObserver = ChangeObserver({ store.phase }) { [weak self] phase in self?.phaseChanged(phase) }
         services.start()
+        showWelcomeIfNeeded()
         // Development: e.g. `open NotchSub.app --args --open` starts with the pane open.
         let launchActions: [String: () -> Void] = [
+            "--welcome": { [weak self] in self?.showWelcome(at: .languages) },
             "--open": { [notch] in notch?.expand() },
             "--history": { [historyWindow] in historyWindow?.show() },
             "--llm": { [llmServicesWindow] in llmServicesWindow?.show() },
@@ -96,11 +125,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for argument in CommandLine.arguments { launchActions[argument]?() }
     }
 
+    // MARK: - Welcome
+
+    /// The first launch opens the welcome window. Installs from before it existed (with meeting records or a
+    /// downloaded model) are marked as set up without showing it.
+    private func showWelcomeIfNeeded() {
+        let settings = services.settings
+        guard !settings.setupCompleted else { return }
+        if services.isExistingInstall {
+            settings.setupCompleted = true
+        } else {
+            showWelcome(at: .languages)
+        }
+    }
+
+    private func showWelcome(at step: WelcomeModel.Step) {
+        welcome.step = step
+        welcomeWindow.show()
+    }
+
+    // MARK: - Meeting
+
+    /// Opens the pane and starts (or resumes) listening.
+    private func startSubtitles() {
+        notch.expand()
+        // Expanding starts listening only when idle (`onExpand`); also resume a paused meeting.
+        if services.store.phase != .listening { services.listening.startListening() }
+    }
+
+    private func endMeeting() {
+        services.listening.endMeeting()
+        notch.collapse()
+    }
+
+    private func phaseChanged(_ phase: ListeningPhase) {
+        notch.setActivity(phase)
+        updateStatusIcon(phase)
+    }
+
+    /// Quitting while a meeting is open ends it (without the summary) and waits briefly for the record to be
+    /// written. A crash instead leaves the session open; `closeUnfinishedSessions()` closes it at the next launch.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard services.listening.hasOpenMeeting || services.recorder?.currentSession != nil else { return .terminateNow }
+        services.listening.endMeetingForQuit()
+        guard let recorder = services.recorder else { return .terminateNow }
+        Task {
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await recorder.flush() }
+                // Don't hold up quitting if the disk stalls.
+                group.addTask { try? await Task.sleep(for: .seconds(3)) }
+                await group.next()
+                group.cancelAll()
+            }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     // MARK: - Menu bar
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "captions.bubble", accessibilityDescription: "NotchSub")
 
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -109,10 +194,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.target = self
             return item
         }
-        listenMenuItem = addItem(String(localized: "Start Subtitles"), #selector(toggleListening))
+        listenMenuItem = addItem(String(localized: "Start Subtitles"), #selector(listenMenuSelected))
+        endMeetingMenuItem = addItem(String(localized: "End Meeting"), #selector(endMeetingMenuSelected))
+        showHideMenuItem = addItem(String(localized: "Show Subtitles"), #selector(showHideMenuSelected))
+        menu.addItem(.separator())
         displayMenu = DisplayMenu(settings: services.settings)
         menu.addItem(displayMenu.item)
         addItem(String(localized: "Meeting Records…"), #selector(openHistory)).isEnabled = services.database != nil
+        _ = addItem(String(localized: "Getting Started…"), #selector(openWelcome))
         _ = addItem(String(localized: "Settings…"), #selector(openSettings), key: ",")
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: String(localized: "Quit NotchSub"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -120,16 +209,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu
     }
 
-    @objc private func toggleListening() {
-        if services.store.wantsListening {
-            services.listening.stopListening()
-            // Already stopped, so `onCollapse` doesn't stop again.
-            notch.collapse()
-        } else {
-            // Expanding starts listening (`onExpand`); when the pane is already open (paused), start here.
-            notch.expand()
-            if !services.store.wantsListening { services.listening.startListening() }
+    /// The menu bar icon follows the meeting state.
+    private func updateStatusIcon(_ phase: ListeningPhase) {
+        let (symbol, description) = switch phase {
+        case .idle: ("captions.bubble", String(localized: "NotchSub"))
+        case .listening: ("captions.bubble.fill", String(localized: "NotchSub — listening"))
+        case .paused: ("pause.circle", String(localized: "NotchSub — paused"))
         }
+        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
+    }
+
+    /// Start Subtitles (idle), Pause (listening) or Resume (paused).
+    @objc private func listenMenuSelected() {
+        switch services.store.phase {
+        case .idle:
+            startSubtitles()
+        case .listening:
+            services.listening.pauseListening()
+        case .paused:
+            services.listening.startListening()
+        }
+    }
+
+    @objc private func endMeetingMenuSelected() {
+        endMeeting()
+    }
+
+    @objc private func showHideMenuSelected() {
+        if notch.state.isExpanded { notch.collapse() } else { notch.expand() }
     }
 
     @objc private func openHistory() {
@@ -139,10 +246,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openSettings() {
         settingsWindow.show()
     }
+
+    @objc private func openWelcome() {
+        showWelcome(at: .languages)
+    }
+
+    /// Performs the action of a notice in the notch.
+    private func perform(_ action: NoticeAction) {
+        switch action {
+        case .openSystemAudioSettings:
+            NSWorkspace.shared.open(SystemAudioPermission.settingsURL)
+        case .openMicrophoneSettings:
+            NSWorkspace.shared.open(MicrophonePermission.settingsURL)
+        case .setUpSpeechRecognition:
+            showWelcome(at: .speech)
+        }
+    }
+
 }
 
 extension AppDelegate: NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
-        listenMenuItem.title = services.store.wantsListening ? String(localized: "Stop Subtitles") : String(localized: "Start Subtitles")
+        let phase = services.store.phase
+        listenMenuItem.title = switch phase {
+        case .idle: String(localized: "Start Subtitles")
+        case .listening: String(localized: "Pause")
+        // "Resume" alone is the model download button's key (translated "resume download").
+        case .paused: String(localized: "meeting.resume", defaultValue: "Resume")
+        }
+        endMeetingMenuItem.isHidden = phase == .idle
+        showHideMenuItem.isHidden = phase == .idle
+        showHideMenuItem.title = notch.state.isExpanded ? String(localized: "Hide Subtitles") : String(localized: "Show Subtitles")
     }
 }

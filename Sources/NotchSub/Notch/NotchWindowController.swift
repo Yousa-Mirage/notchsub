@@ -5,8 +5,8 @@ import SwiftUI
 @MainActor
 final class NotchWindowController {
     let state = NotchState()
+    /// The pane opened (by a click on the notch, the menu, or `expand()`).
     var onExpand: (() -> Void)?
-    var onCollapse: (() -> Void)?
     /// While this returns `true`, clicking outside does not close the pane.
     var shouldStayOpen: () -> Bool = { false }
     /// The display mode, font size and original-text visibility decide where the panel goes and how large it is.
@@ -139,7 +139,7 @@ final class NotchWindowController {
         let mouse = NSEvent.mouseLocation
         var hovering = false
         if !state.isExpanded {
-            if state.geometry.hotZoneContains(mouse) {
+            if state.geometry.hotZoneContains(mouse, extraWidth: state.hotZoneExtraWidth) {
                 hovering = true
             } else if let display = otherHotZoneDisplay(at: mouse) {
                 // Follow mouse: first move the collapsed notch to this screen so the hover effect is visible.
@@ -152,7 +152,9 @@ final class NotchWindowController {
 
     private func handleClick(at point: CGPoint) {
         if !state.isExpanded {
-            if state.geometry.hotZoneContains(point) || otherHotZoneDisplay(at: point) != nil { expand() }
+            if state.geometry.hotZoneContains(point, extraWidth: state.hotZoneExtraWidth) || otherHotZoneDisplay(at: point) != nil {
+                expand()
+            }
         } else if let display = otherHotZoneDisplay(at: point) {
             // Follow mouse: when expanding, clicking the notch on another screen moves the panel there.
             place(on: display)
@@ -171,6 +173,7 @@ final class NotchWindowController {
         onExpand?()
     }
 
+    /// Hides the pane. Listening is not affected: the collapsed notch shows that a meeting is open.
     func collapse() {
         guard state.isExpanded else { return }
         state.isExpanded = false
@@ -178,7 +181,14 @@ final class NotchWindowController {
         updateHoverPolling()
         // The mouse may rest on the notch after it closes: show the hover state without waiting for a move.
         updateHover()
-        onCollapse?()
+    }
+
+    /// Shows the meeting state on the collapsed notch (its wings appear or go).
+    func setActivity(_ activity: ListeningPhase) {
+        guard state.activity != activity else { return }
+        state.activity = activity
+        // The hot zone changed under a resting pointer.
+        updateHover()
     }
 }
 

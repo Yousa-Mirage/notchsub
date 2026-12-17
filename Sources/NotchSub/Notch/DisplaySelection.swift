@@ -101,8 +101,9 @@ extension NotchGeometry {
     }
 
     /// Whether the point lies inside the hot zone. Includes the top edge: when the mouse is at the topmost row of the screen, y equals `frame.maxY`.
-    func hotZoneContains(_ point: CGPoint) -> Bool {
-        hotZone.containsClosed(point)
+    /// - Parameter extraWidth: widens the zone by this much on each side (the collapsed notch's wings).
+    func hotZoneContains(_ point: CGPoint, extraWidth: CGFloat = 0) -> Bool {
+        hotZone.insetBy(dx: -extraWidth, dy: 0).containsClosed(point)
     }
 }
 

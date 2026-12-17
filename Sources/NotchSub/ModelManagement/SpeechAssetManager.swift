@@ -83,7 +83,7 @@ final class SpeechAssetManager {
     }
 
     /// Display name of a locale, e.g. "English (United States)".
-    static func displayName(for locale: Locale) -> String {
+    nonisolated static func displayName(for locale: Locale) -> String {
         Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
     }
 }

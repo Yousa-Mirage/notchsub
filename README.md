@@ -31,7 +31,9 @@ curl -fsSL https://wutlu.github.io/notchsub/install.sh | bash
 
 Requirements: Apple Silicon Mac (M1 or newer), macOS 26 or later.
 
-On first launch NotchSub downloads the Whisper model (~630 MB) and compiles it for the Neural Engine, which can take several minutes. Later launches take a few seconds. To get translations, install the language pack once in Settings → Translation pack → Download.
+On first launch a welcome window walks you through the languages, the speech recognition engine and the System Audio Recording permission. Nothing is downloaded until you click: Apple Speech needs a small system download for your language; Whisper (any language, automatic detection) needs a ~630 MB model, which macOS compiles for the Neural Engine the first time it is used (this can take several minutes; later starts take a few seconds). The model loads when you start subtitles and is unloaded again after 15 idle minutes. To get translations, download the language pack in the welcome window or in Settings → Translation pack → Download. You can reopen the welcome window from the menu bar (Getting Started…).
+
+Click the notch to start. **Pause** keeps the same meeting open and **Resume** continues it; **End Meeting** saves it to Meeting Records (and runs the automatic summary if it is on). Hiding the panel doesn't stop the subtitles: a red dot beside the notch shows that NotchSub is listening.
 
 ## Build from source
 
@@ -82,12 +84,18 @@ build/NotchSub.app/Contents/MacOS/NotchSub --selftest meeting.m4a --lang auto --
 
 Add `--db <file.sqlite>` to also save the run as a meeting record (audio goes to `sessions/` next to the database).
 
-`--llm`, `--settings` and `--history` open the LLM services, settings and meeting-records windows at launch.
+`--llm`, `--settings`, `--history` and `--welcome` open the LLM services, settings, meeting-records and welcome windows at launch.
 
 To try the meeting-records window against test data instead of your real records, point the data folder elsewhere (models are not affected):
 
 ```bash
 open -n --env NOTCHSUB_DATA_DIR=/tmp/notchsub-data build/NotchSub.app --args --history
+```
+
+To try a first launch without touching your real settings, also point the settings at a scratch defaults domain (delete it afterwards with `defaults delete notchsub-scratch`):
+
+```bash
+open -n --env NOTCHSUB_DATA_DIR="$(mktemp -d)" --env NOTCHSUB_DEFAULTS_SUITE=notchsub-scratch build/NotchSub.app --args --welcome
 ```
 
 ### Releasing

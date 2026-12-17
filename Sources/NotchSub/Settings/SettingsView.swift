@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import Translation
 
 /// What the settings window asks the app to do. Setting changes need no action: the app observes the settings.
 struct SettingsActions {
@@ -18,7 +17,6 @@ struct SettingsView: View {
     let speechAssets: SpeechAssetManager
     let actions: SettingsActions
 
-    @State private var downloadConfig: TranslationSession.Configuration?
     @State private var showingModels = false
 
     var body: some View {
@@ -30,17 +28,9 @@ struct SettingsView: View {
                     ForEach(LanguageOption.spokenLanguages) { Text($0.name).tag($0.code) }
                 }
                 Picker("Translate to", selection: $settings.targetLanguage) {
-                    ForEach(targetOptions) { Text($0.name).tag($0.code) }
+                    ForEach(translationTargetOptions(settings, translator)) { Text($0.name).tag($0.code) }
                 }
-                LabeledContent("Translation pack") {
-                    HStack {
-                        Text(packStatusText)
-                            .foregroundStyle(translator.packStatus == .installed ? .green : .secondary)
-                        if translator.packStatus == .notInstalled {
-                            Button("Download") { requestDownload() }
-                        }
-                    }
-                }
+                TranslationPackRow(settings: settings, translator: translator)
             }
 
             Section("Translation engine") {
@@ -114,7 +104,7 @@ struct SettingsView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 Button("Open Privacy Settings") {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
+                    NSWorkspace.shared.open(SystemAudioPermission.settingsURL)
                 }
             }
         }
@@ -122,40 +112,13 @@ struct SettingsView: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .sheet(isPresented: $showingModels) {
-            ModelsSettingsView(settings: settings, manager: models, speechAssets: speechAssets, store: store)
-        }
-        .task { await translator.refreshStatus() }
-        .translationTask(downloadConfig) { session in
-            try? await session.prepareTranslation()
-            await translator.refreshStatus()
-            downloadConfig = nil
-        }
-    }
-
-    /// Show the selected language even if it is not in the list (e.g. an unsupported system language).
-    private var targetOptions: [LanguageOption] {
-        let list = translator.targetLanguages
-        return list.contains(settings.target) ? list : [settings.target] + list
-    }
-
-    private func requestDownload() {
-        let source = settings.source == .auto ? Locale.Language(identifier: "en") : settings.source.localeLanguage
-        downloadConfig = TranslationSession.Configuration(source: source, target: settings.target.localeLanguage)
-    }
-
-    private var packStatusText: String {
-        switch translator.packStatus {
-        case .installed: String(localized: "Installed ✓")
-        case .notInstalled: String(localized: "Not installed")
-        case .unsupported: String(localized: "Not supported")
-        case .sameLanguage: String(localized: "Not needed (same language)")
-        case .unknown: String(localized: "Checking…")
+            ModelsSettingsView(settings: settings, manager: models, speechAssets: speechAssets)
         }
     }
 
     private var engineStatusText: String {
         switch store.engineState {
-        case .idle: String(localized: "Idle")
+        case .idle: String(localized: "Loads when subtitles start")
         case let .downloading(progress): String(localized: "Downloading \(Int(progress * 100))%")
         case .loading: String(localized: "Preparing…")
         case .ready: String(localized: "Ready ✓")
