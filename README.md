@@ -51,7 +51,7 @@ just run --settings   # build and open the development build (arguments go to th
 just install          # build, replace /Applications/NotchSub.app and open it
 just test             # unit tests
 just selftest /tmp/t.aiff --engine speech
-just try history      # open a window on scratch data (NOTCHSUB_DATA_DIR)
+just try history      # open a window on scratch data (also llm, welcome, open, settings, settings-speech …)
 ```
 
 The script signs the app with the first valid "Apple Development" certificate in your keychain (override with `CODESIGN_IDENTITY`), and falls back to ad-hoc signing. A stable certificate keeps the System Audio Recording permission across rebuilds. After packaging it checks the SDK version recorded in the binary. SwiftPM and Xcode would otherwise record the deployment target there, so `Package.swift` passes the real version to the linker (`linkedSDKVersion`); update it when the script reports a mismatch after an Xcode upgrade.
