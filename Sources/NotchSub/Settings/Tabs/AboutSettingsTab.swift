@@ -5,8 +5,8 @@ import SwiftUI
 struct AboutSettingsTab: View {
     let context: SettingsContext
 
-    static let website = URL(string: "https://wutlu.github.io/notchsub/")!
-    static let sourceCode = URL(string: "https://github.com/wutlu/notchsub")!
+    /// This fork's repository (NotchSub was originally written by wutlu: https://github.com/wutlu/notchsub).
+    static let sourceCode = URL(string: "https://github.com/Yousa-Mirage/notchsub")!
 
     var body: some View {
         let settings = context.settings
@@ -28,10 +28,7 @@ struct AboutSettingsTab: View {
                     }
                 }
                 .padding(.vertical, 4)
-                HStack {
-                    Link("Website", destination: Self.website)
-                    Link("Source Code", destination: Self.sourceCode)
-                }
+                Link("Source Code", destination: Self.sourceCode)
             }
 
             Section("Privacy") {

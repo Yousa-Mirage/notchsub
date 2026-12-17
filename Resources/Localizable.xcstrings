@@ -6683,22 +6683,6 @@
         }
       }
     },
-    "Website" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "网站"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "網站"
-          }
-        }
-      }
-    },
     "Welcome to NotchSub" : {
       "localizations" : {
         "zh-Hans" : {
