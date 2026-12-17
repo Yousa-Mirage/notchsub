@@ -42,7 +42,7 @@ struct MeetingSummarizer: Sendable {
 
     let provider: any LLMProvider
     let configuration: Configuration
-    private let logger = Logger(subsystem: "com.notchsub.app", category: "summary")
+    private let logger = Logger(category: "summary")
 
     init(provider: any LLMProvider, configuration: Configuration) {
         self.provider = provider
@@ -72,7 +72,7 @@ struct MeetingSummarizer: Sendable {
                 overview = try await mergeOverviews(overviews)
             } catch let error where !(error is CancellationError) && !Task.isCancelled {
                 // The parts are done; a failed merge shouldn't throw them away.
-                logger.error("合并摘要失败：\(error.localizedDescription, privacy: .public)")
+                logger.error("Merging the part overviews failed: \(error.localizedDescription, privacy: .public)")
                 overview = overviews.map(\.overview).joined(separator: "\n\n")
             }
         } else {
@@ -99,7 +99,7 @@ struct MeetingSummarizer: Sendable {
         do {
             return try SummaryParser.parse(first)
         } catch let error as SummaryParser.ParseError {
-            logger.notice("摘要 JSON 无法解析（\(error.reason, privacy: .public)），重试一次")
+            logger.notice("Couldn’t parse the summary JSON (\(error.reason, privacy: .public)); retrying once")
             var retry = request
             retry.system += "\n\n" + SummaryPrompt.retryReminder
             return try SummaryParser.parse(try await call(retry))

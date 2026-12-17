@@ -56,7 +56,7 @@ final class LLMTranslator: @unchecked Sendable {
     private var history: [Entry] = []
     private var cache: [String: String] = [:]
     private var cacheOrder: [String] = []
-    private let logger = Logger(subsystem: "com.notchsub.app", category: "llm-translation")
+    private let logger = Logger(category: "llm-translation")
 
     private static let cacheLimit = 300
 
@@ -170,7 +170,7 @@ final class LLMTranslator: @unchecked Sendable {
                                     targetLanguage: settings.targetCode, latencyMs: ms, fromCache: false))
         } catch {
             if Task.isCancelled { return .failure(Abandoned()) }
-            logger.error("LLM 翻译失败：\(error.localizedDescription, privacy: .public)")
+            logger.error("LLM translation failed: \(error.localizedDescription, privacy: .public)")
             return .failure(error)
         }
     }

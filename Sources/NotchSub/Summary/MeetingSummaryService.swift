@@ -44,7 +44,7 @@ final class MeetingSummaryService {
     @ObservationIgnored private var tasks: [UUID: (token: Int, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var nextToken = 0
     @ObservationIgnored private var observation: Task<Void, Never>?
-    private let logger = Logger(subsystem: "com.notchsub.app", category: "summary")
+    private let logger = Logger(category: "summary")
 
     init(database: AppDatabase, profileStore: LLMProfileStore, settings: AppSettings) {
         self.database = database
@@ -126,7 +126,7 @@ final class MeetingSummaryService {
                 enabled: self.settings.autoSummarize, profile: self.availability.profile, usableSentences: transcript.lines.count
             )
             guard case let .run(profile) = decision else {
-                self.logger.info("跳过自动摘要：\(String(describing: decision), privacy: .public)")
+                self.logger.info("Skipping the automatic summary: \(String(describing: decision), privacy: .public)")
                 return
             }
             await self.run(sessionId, transcript: transcript, profile: profile)
@@ -169,7 +169,7 @@ final class MeetingSummaryService {
                 try await body()
             } catch is CancellationError {
             } catch {
-                self?.logger.error("摘要失败：\(error.localizedDescription, privacy: .public)")
+                self?.logger.error("Summary failed: \(error.localizedDescription, privacy: .public)")
             }
             guard let self, self.tasks[sessionId]?.token == token else { return }
             self.tasks[sessionId] = nil
@@ -215,7 +215,7 @@ final class MeetingSummaryService {
             let message = error is CancellationError || Task.isCancelled
                 ? String(localized: "Canceled.")
                 : error.localizedDescription
-            logger.error("摘要失败：\(message, privacy: .public)")
+            logger.error("Summary failed: \(message, privacy: .public)")
             // A detached task, so the write isn't cancelled along with this run.
             await Task.detached {
                 try? await database.failSummary(id: record.id, error: message)

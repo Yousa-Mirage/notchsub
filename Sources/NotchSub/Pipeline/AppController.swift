@@ -57,7 +57,7 @@ final class AppController {
     private var captureRetryTask: Task<Void, Never>?
     /// The error shown when the capture failed to start; withdrawn once it starts again.
     private var captureStartError: String?
-    private let logger = Logger(subsystem: "com.notchsub.app", category: "capture")
+    private let logger = Logger(category: "capture")
     /// Sleep/wake and login-session observers.
     private var powerObservers: [NSObjectProtocol] = []
 

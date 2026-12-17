@@ -18,7 +18,7 @@ final class LLMTranslationRouter {
     let usesInternet: Bool
     private(set) var breaker: LLMCircuitBreaker
     private let now: () -> ContinuousClock.Instant
-    private let logger = Logger(subsystem: "com.notchsub.app", category: "llm-translation")
+    private let logger = Logger(category: "llm-translation")
     /// Called on every breaker transition (pause, suspension, resumption).
     var onTransition: ((LLMCircuitBreaker.Transition) -> Void)?
 

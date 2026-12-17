@@ -18,7 +18,7 @@ final class MeetingRecorder: @unchecked Sendable {
     private var closingAudio: SessionAudioWriter?
     /// Audio archive directory; `MeetingSession.audioPath` stores a file name inside this directory.
     let audioDirectory: URL
-    private let logger = Logger(subsystem: "com.notchsub.app", category: "storage")
+    private let logger = Logger(category: "storage")
 
     /// Called when a write fails (on the database write queue).
     var onError: (@Sendable (String) -> Void)?
@@ -50,7 +50,7 @@ final class MeetingRecorder: @unchecked Sendable {
                     writer = try SessionAudioWriter(url: url)
                     writer?.onError = onError
                 } catch {
-                    logger.error("创建音频存档失败：\(error.localizedDescription, privacy: .public)")
+                    logger.error("Couldn’t create the audio archive: \(error.localizedDescription, privacy: .public)")
                     onError?(String(localized: "Couldn’t create the audio archive: \(error.localizedDescription)"))
                 }
             }

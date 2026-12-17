@@ -20,14 +20,14 @@ enum SelfTest {
         var databasePath: String?
 
         static let usage = """
-        用法：NotchSub --selftest <音频文件> [选项]
-          --engine <引擎>     whisper 或 speech（Apple SpeechTranscriber），默认 whisper
-          --model <变体>      Whisper 模型变体，默认 \(ModelOption.default.variant)
-          --lang <代码|auto>  源语言，默认 en；auto 为自动识别
-          --speed <倍数>      送入速度，默认 1（实时）
-          --out <文件.tsv>    把每句结果写成 TSV
-          --db <文件.sqlite>  把会话和每句结果写进这个数据库
-        兼容旧写法：NotchSub --selftest <音频文件> <模型变体>
+        Usage: NotchSub --selftest <audio file> [options]
+          --engine <engine>    whisper or speech (Apple SpeechTranscriber), default whisper
+          --model <variant>    Whisper model variant, default \(ModelOption.default.variant)
+          --lang <code|auto>   spoken language, default en; auto detects it
+          --speed <factor>     feed speed, default 1 (real time)
+          --out <file.tsv>     write every sentence to a TSV file
+          --db <file.sqlite>   save the session and its sentences in this database
+        Old form, still accepted: NotchSub --selftest <audio file> <model variant>
         """
 
         /// Parses the arguments after `--selftest`.
@@ -91,15 +91,15 @@ enum SelfTest {
         do {
             transcriber = try await factory.makeEngine(for: plan, buffer: buffer, endpoint: endpoint) { state in print("[engine]", state) }
         } catch {
-            print("引擎准备失败：\(error.localizedDescription)")
+            print("Couldn’t prepare the engine: \(error.localizedDescription)")
             return
         }
         let loadSeconds = loadStart.duration(to: clock.now).seconds
-        print(String(format: "[load] %.1f 秒", loadSeconds))
+        print(String(format: "[load] %.1f s", loadSeconds))
         let modelName = transcriber.modelID ?? "?"
 
         guard let samples = try? AudioProcessor.loadAudioAsFloatArray(fromPath: options.path) else {
-            print("无法读取音频文件：\(options.path)")
+            print("Couldn’t read the audio file: \(options.path)")
             return
         }
         let sampleRate = SystemAudioCapture.targetSampleRate
@@ -117,10 +117,10 @@ enum SelfTest {
                     audioDirectory: url.deletingLastPathComponent().appendingPathComponent("sessions", isDirectory: true)
                 )
             } catch {
-                print("无法打开数据库 \(databasePath)：\(error.localizedDescription)")
+                print("Couldn’t open the database \(databasePath): \(error.localizedDescription)")
                 return
             }
-            recorder?.onError = { print("数据库错误：", $0) }
+            recorder?.onError = { print("Database error:", $0) }
             recorder?.begin(
                 originSeconds: 0, sourceLanguage: options.language, targetLanguage: nil,
                 asrEngine: transcriber.engineID, asrModel: transcriber.modelID, archiveAudio: true
@@ -144,7 +144,7 @@ enum SelfTest {
                 let mark = segment.flags.isEmpty ? "✓" : "⚑"
                 print(String(format: "%7.2f \(mark) ", now) + "[\(segment.language ?? "?")] \(segment.text)")
             },
-            error: { print("错误：", $0) }
+            error: { print("Error:", $0) }
         )
 
         engine.resetStats()
@@ -179,18 +179,18 @@ enum SelfTest {
         }
         let stats = engine.stats
 
-        print("\n—— 结果 ——")
-        print("引擎：\(transcriber.engineID)，模型：\(modelName)，加载 \(format(loadSeconds)) 秒")
-        print("音频：\(format(audioSeconds)) 秒，送入速度 \(format(speed))×，语言 \(language ?? "auto")，确认 \(records.count) 句")
+        print("\n—— Results ——")
+        print("Engine: \(transcriber.engineID), model: \(modelName), loaded in \(format(loadSeconds)) s")
+        print("Audio: \(format(audioSeconds)) s, fed at \(format(speed))×, language \(language ?? "auto"), \(records.count) sentences confirmed")
         if !latencies.isEmpty {
             let sorted = latencies.sorted()
             let mean = sorted.reduce(0, +) / Double(sorted.count)
-            print("确认延迟（句尾音频到达 → 确认）：平均 \(format(mean)) 秒，中位数 \(format(percentile(sorted, 0.5)))，P90 \(format(percentile(sorted, 0.9)))，最大 \(format(sorted.last!))")
+            print("Confirmation latency (end of sentence audio arrives → confirmed): mean \(format(mean)) s, median \(format(percentile(sorted, 0.5))), P90 \(format(percentile(sorted, 0.9))), max \(format(sorted.last!))")
         }
         if stats.calls > 0 {
-            print("推理：\(stats.calls) 次，每次平均 \(format(stats.computeSeconds / Double(stats.calls))) 秒，共处理窗口音频 \(format(stats.audioSeconds)) 秒")
-            print("引擎占用：\(format(stats.computeSeconds / runSeconds * 100, digits: 0))%（推理耗时 / 运行时长）")
-            print("实时率：\(format(stats.computeSeconds / audioSeconds))（推理耗时 / 音频时长，越小越好）")
+            print("Inference: \(stats.calls) calls, \(format(stats.computeSeconds / Double(stats.calls))) s each on average, \(format(stats.audioSeconds)) s of window audio in total")
+            print("Engine utilization: \(format(stats.computeSeconds / runSeconds * 100, digits: 0))% (inference time / run time)")
+            print("Real-time factor: \(format(stats.computeSeconds / audioSeconds)) (inference time / audio duration, lower is better)")
         }
 
         if let outPath = options.outPath {
@@ -211,9 +211,9 @@ enum SelfTest {
             }
             do {
                 try (lines.joined(separator: "\n") + "\n").write(toFile: outPath, atomically: true, encoding: .utf8)
-                print("已写入 \(outPath)")
+                print("Wrote \(outPath)")
             } catch {
-                print("写入 \(outPath) 失败：\(error.localizedDescription)")
+                print("Couldn’t write \(outPath): \(error.localizedDescription)")
             }
         }
     }
