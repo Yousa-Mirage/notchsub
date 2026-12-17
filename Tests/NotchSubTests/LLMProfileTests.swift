@@ -59,9 +59,13 @@ import Testing
         #expect(try store.apiKey(for: profile) == "sk-ant-1")
 
         // The API key does not go into the database.
-        let row = try await database.writer.read { try Row.fetchOne($0, sql: "SELECT * FROM llm_profiles") }
-        #expect(row?.description.contains("sk-ant") == false)
-        #expect(row?["headers"] as String? == #"{"X-Org":"team"}"#)
+        // Read inside the closure: `Row` isn't `Sendable`.
+        let (rowText, headers) = try await database.writer.read { db -> (String?, String?) in
+            let row = try Row.fetchOne(db, sql: "SELECT * FROM llm_profiles")
+            return (row?.description, row?["headers"])
+        }
+        #expect(rowText?.contains("sk-ant") == false)
+        #expect(headers == #"{"X-Org":"team"}"#)
 
         // A nil apiKey leaves the key unchanged; an empty string deletes the key.
         profile.name = "Claude 2"
