@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The "LLM Services" window: adds, edits, deletes and tests profiles. The list itself is `LLMProfileCatalog`.
+/// The "AI Services" window: adds, edits, deletes and tests profiles. The list itself is `LLMProfileCatalog`.
 @MainActor
 @Observable
 final class LLMServicesModel {

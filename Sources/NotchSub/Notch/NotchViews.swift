@@ -186,7 +186,7 @@ private struct HeaderBar: View {
             }
             guard store.isCapturing else { return String(localized: "Starting…") }
             if let reason = store.llmTranslation.pauseDescription { return reason }
-            if case .resumed = store.llmTranslation { return String(localized: "Live — LLM translation resumed") }
+            if case .resumed = store.llmTranslation { return String(localized: "Live — AI translation resumed") }
             return String(localized: "Live")
         }
     }
@@ -479,11 +479,11 @@ extension LLMTranslationStatus {
         case .off, .active, .resumed:
             return nil
         case .suspended:
-            return String(localized: "LLM translation stopped — using Apple Translation")
+            return String(localized: "AI translation stopped — using Apple Translation")
         case let .paused(profile, reason):
             let host = profile.hostDescription
             switch reason {
-            case .offline: return String(localized: "No network — LLM paused, using Apple Translation")
+            case .offline: return String(localized: "No network — AI translation paused, using Apple Translation")
             case .timedOut: return String(localized: "\(profile.name) isn’t responding — using Apple Translation")
             case .unreachable: return String(localized: "Can’t reach \(host) — using Apple Translation")
             case .serverError: return String(localized: "\(host) is having problems — using Apple Translation")

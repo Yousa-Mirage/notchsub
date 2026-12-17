@@ -12,7 +12,7 @@ struct GlossaryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Terms that appear in a sentence are sent to the LLM with their fixed translation. Apple Translation does not use the glossary.")
+            Text("Terms that appear in a sentence are sent to the AI service with their fixed translation. Apple Translation does not use the glossary.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)

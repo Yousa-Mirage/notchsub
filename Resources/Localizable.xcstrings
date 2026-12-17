@@ -389,7 +389,39 @@
         }
       }
     },
+    "AI service settings problem: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服务设置有误：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服務設定有誤：%@"
+          }
+        }
+      }
+    },
     "AI services" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服务"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服務"
+          }
+        }
+      }
+    },
+    "AI Services" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -433,6 +465,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 翻譯"
+          }
+        }
+      }
+    },
+    "AI translation stopped — using Apple Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 翻译已停止，已改用 Apple 翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 翻譯已停止，已改用 Apple 翻譯"
+          }
+        }
+      }
+    },
+    "AI translation stopped; Apple Translation is used until the AI service settings change: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 翻译已停止，在修改 AI 服务设置之前使用 Apple 翻译：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 翻譯已停止，在修改 AI 服務設定之前使用 Apple 翻譯：%@"
           }
         }
       }
@@ -997,18 +1061,18 @@
         }
       }
     },
-    "Can’t use LLM translation; using Apple Translation instead: %@" : {
+    "Can’t use AI translation; using Apple Translation instead: %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法使用 LLM 翻译，已改用 Apple 翻译：%@"
+            "value" : "无法使用 AI 翻译，已改用 Apple 翻译：%@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法使用 LLM 翻譯，已改用 Apple 翻譯：%@"
+            "value" : "無法使用 AI 翻譯，已改用 Apple 翻譯：%@"
           }
         }
       }
@@ -1477,18 +1541,18 @@
         }
       }
     },
-    "Couldn’t read the LLM response: %@" : {
+    "Couldn’t read the AI service’s response: %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法解析 LLM 的响应：%@"
+            "value" : "无法解析 AI 服务的响应：%@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法解析 LLM 的回應：%@"
+            "value" : "無法解析 AI 服務的回應：%@"
           }
         }
       }
@@ -2727,18 +2791,18 @@
         }
       }
     },
-    "Live — LLM translation resumed" : {
+    "Live — AI translation resumed" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "实时 · LLM 翻译已恢复"
+            "value" : "实时 · AI 翻译已恢复"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "即時 · LLM 翻譯已恢復"
+            "value" : "即時 · AI 翻譯已恢復"
           }
         }
       }
@@ -2755,70 +2819,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為 Mac 上的任何聲音提供即時字幕和翻譯。"
-          }
-        }
-      }
-    },
-    "LLM configuration problem: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 配置有误：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 設定有誤：%@"
-          }
-        }
-      }
-    },
-    "LLM Services" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 服务"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 服務"
-          }
-        }
-      }
-    },
-    "LLM translation stopped — using Apple Translation" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 翻译已停止，已改用 Apple 翻译"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 翻譯已停止，已改用 Apple 翻譯"
-          }
-        }
-      }
-    },
-    "LLM translation stopped; Apple Translation is used until the LLM service settings change: %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 翻译已停止，在修改 LLM 服务设置之前使用 Apple 翻译：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 翻譯已停止，在修改 LLM 服務設定之前使用 Apple 翻譯：%@"
           }
         }
       }
@@ -3390,18 +3390,18 @@
         }
       }
     },
-    "No network — LLM paused, using Apple Translation" : {
+    "No network — AI translation paused, using Apple Translation" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有网络，LLM 已暂停，改用 Apple 翻译"
+            "value" : "没有网络，AI 翻译已暂停，改用 Apple 翻译"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有網路，LLM 已暫停，改用 Apple 翻譯"
+            "value" : "沒有網路，AI 翻譯已暫停，改用 Apple 翻譯"
           }
         }
       }
@@ -5429,18 +5429,18 @@
         }
       }
     },
-    "Summaries need an LLM service. Add one in Settings → LLM Services." : {
+    "Summaries need an AI service. Add one in Settings → Meetings." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "摘要需要 LLM 服务。请在“设置 → LLM 服务”中添加。"
+            "value" : "摘要需要 AI 服务。请在“设置 → 会议”中添加。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "摘要需要 LLM 服務。請在「設定 → LLM 服務」中新增。"
+            "value" : "摘要需要 AI 服務。請在「設定 → 會議」中新增。"
           }
         }
       }
@@ -5579,18 +5579,18 @@
         }
       }
     },
-    "Terms that appear in a sentence are sent to the LLM with their fixed translation. Apple Translation does not use the glossary." : {
+    "Terms that appear in a sentence are sent to the AI service with their fixed translation. Apple Translation does not use the glossary." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "句子里出现的术语会连同固定译法一起发给 LLM。Apple 翻译不使用术语表。"
+            "value" : "句子里出现的术语会连同固定译法一起发给 AI 服务。Apple 翻译不使用术语表。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "句子中出現的術語會連同固定譯法一起傳給 LLM。Apple 翻譯不使用術語表。"
+            "value" : "句子中出現的術語會連同固定譯法一起傳給 AI 服務。Apple 翻譯不使用術語表。"
           }
         }
       }
@@ -5639,6 +5639,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字大小"
+          }
+        }
+      }
+    },
+    "The AI service didn’t answer in time" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服务没有及时响应"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服務沒有及時回應"
           }
         }
       }
@@ -5719,22 +5735,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "產生摘要時，完整的會議文字會傳送到 %@。"
-          }
-        }
-      }
-    },
-    "The LLM request timed out" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 请求超时"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LLM 請求逾時"
           }
         }
       }

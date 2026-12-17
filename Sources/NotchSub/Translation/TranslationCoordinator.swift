@@ -168,7 +168,7 @@ final class TranslationCoordinator {
         case let .suspended(message):
             store.llmTranslation = .suspended(profile)
             store.post(
-                String(localized: "LLM translation stopped; Apple Translation is used until the LLM service settings change: \(message)"),
+                String(localized: "AI translation stopped; Apple Translation is used until the AI service settings change: \(message)"),
                 from: .llmConfiguration
             )
         case .resumed:
@@ -218,7 +218,7 @@ final class TranslationCoordinator {
             if networkAvailable == false { router.networkChanged(available: false) }
         } catch {
             store.post(
-                String(localized: "Can’t use LLM translation; using Apple Translation instead: \(error.localizedDescription)"),
+                String(localized: "Can’t use AI translation; using Apple Translation instead: \(error.localizedDescription)"),
                 from: .llmConfiguration
             )
         }

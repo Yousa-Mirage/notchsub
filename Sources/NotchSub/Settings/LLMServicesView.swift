@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The "LLM Services" window: service list on the left, editing and connection testing on the right.
+/// The "AI Services" window (`LLMServicesModel`): service list on the left, editing and connection testing on the right.
 struct LLMServicesView: View {
     @Bindable var model: LLMServicesModel
     @State private var selection: UUID?

@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         llmServices?.onChange = { translation.reconfigure() }
         let llmServices = llmServices
         llmServicesWindow = HostedWindowController(
-            title: String(localized: "LLM Services"), size: NSSize(width: 820, height: 600), autosaveName: "LLMServices"
+            title: String(localized: "AI Services"), size: NSSize(width: 820, height: 600), autosaveName: "LLMServices"
         ) {
             llmServices.map { LLMServicesView(model: $0) }
         }
