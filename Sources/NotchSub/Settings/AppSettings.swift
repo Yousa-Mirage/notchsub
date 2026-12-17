@@ -20,6 +20,7 @@ enum SettingsKey {
     static let transcriptionEngine = "transcriptionEngine"
     static let summaryProfile = "summaryProfile"
     static let autoSummarize = "autoSummarize"
+    static let setupCompleted = "setupCompleted"
 }
 
 @MainActor
@@ -61,6 +62,8 @@ final class AppSettings {
     }
     /// Summarize each meeting in the background when listening stops. Off by default.
     var autoSummarize: Bool { didSet { defaults.set(autoSummarize, forKey: SettingsKey.autoSummarize) } }
+    /// The welcome window was finished (or the install predates it); until then it opens at launch.
+    var setupCompleted: Bool { didSet { defaults.set(setupCompleted, forKey: SettingsKey.setupCompleted) } }
 
     /// - Parameter defaults: where settings are stored; tests pass a scratch suite.
     init(defaults: UserDefaults = .standard) {
@@ -82,6 +85,7 @@ final class AppSettings {
             SettingsKey.showMySpeech: false,
             SettingsKey.summaryProfile: SummaryProfileChoice.automatic.storageValue,
             SettingsKey.autoSummarize: false,
+            SettingsKey.setupCompleted: false,
         ])
         sourceLanguage = defaults.string(forKey: SettingsKey.sourceLanguage)!
         targetLanguage = defaults.string(forKey: SettingsKey.targetLanguage)!
@@ -99,6 +103,18 @@ final class AppSettings {
         transcriptionEngine = defaults.string(forKey: SettingsKey.transcriptionEngine).flatMap(TranscriptionEngineKind.init) ?? .default
         summaryProfile = SummaryProfileChoice(storageValue: defaults.string(forKey: SettingsKey.summaryProfile))
         autoSummarize = defaults.bool(forKey: SettingsKey.autoSummarize)
+        setupCompleted = defaults.bool(forKey: SettingsKey.setupCompleted)
+    }
+
+    /// Where the app keeps its settings: normally the standard defaults. During development the
+    /// `NOTCHSUB_DEFAULTS_SUITE` environment variable names a separate defaults domain instead (like
+    /// `NOTCHSUB_DATA_DIR` for the meeting records), so a first launch can be tried without touching the real settings.
+    nonisolated static var launchDefaults: UserDefaults {
+        if let suite = ProcessInfo.processInfo.environment["NOTCHSUB_DEFAULTS_SUITE"], !suite.isEmpty,
+           let defaults = UserDefaults(suiteName: suite) {
+            return defaults
+        }
+        return .standard
     }
 
     var source: LanguageOption { LanguageOption(code: sourceLanguage) }

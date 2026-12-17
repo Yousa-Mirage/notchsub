@@ -43,6 +43,7 @@ import Testing
         #expect(settings.transcriptionEngine == .default)
         #expect(settings.summaryProfile == .automatic)
         #expect(!settings.autoSummarize)
+        #expect(!settings.setupCompleted)
     }
 
     @Test func choicesPersistUnderTheirStoredValues() {

@@ -184,6 +184,11 @@ final class MeetingRecorder: @unchecked Sendable {
 }
 
 extension AppDatabase {
+    /// Whether any meeting has been recorded.
+    func hasSessions() throws -> Bool {
+        try writer.read { db in try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM sessions)") ?? false }
+    }
+
     /// Sessions left unfinished by the last abnormal exit: the end time is set to the last sentence's time; sessions without sentences are deleted along with their audio archive.
     /// (An ADTS audio archive stays playable after an abnormal exit, so sessions with sentences keep their audio.)
     func closeUnfinishedSessions(audioDirectory: URL = AppPaths.sessions) throws {

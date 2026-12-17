@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var historyWindow: HostedWindowController!
     private var llmServicesWindow: HostedWindowController!
     private var glossaryWindow: HostedWindowController!
+    private var welcomeWindow: HostedWindowController!
+    private var welcome: WelcomeModel!
     private var llmServices: LLMServicesModel?
     private var statusItem: NSStatusItem!
     /// Start Subtitles / Pause / Resume.
@@ -68,6 +70,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        let welcome = WelcomeModel(
+            settings: settings, translator: services.translator, models: services.models, speechAssets: services.speechAssets
+        )
+        welcome.startSubtitles = { [weak self] in
+            self?.welcomeWindow.close()
+            self?.startSubtitles()
+        }
+        self.welcome = welcome
+        welcomeWindow = HostedWindowController(
+            title: String(localized: "Welcome to NotchSub"), styleMask: [.titled, .closable]
+        ) {
+            WelcomeView(model: welcome)
+        }
+
         notch = NotchWindowController(settings: settings) { [unowned self] state in
             NotchRootView(
                 state: state,
@@ -97,8 +113,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         phaseChanged(store.phase)
         phaseObserver = ChangeObserver({ store.phase }) { [weak self] phase in self?.phaseChanged(phase) }
         services.start()
+        showWelcomeIfNeeded()
         // Development: e.g. `open NotchSub.app --args --open` starts with the pane open.
         let launchActions: [String: () -> Void] = [
+            "--welcome": { [weak self] in self?.showWelcome(at: .languages) },
             "--open": { [notch] in notch?.expand() },
             "--history": { [historyWindow] in historyWindow?.show() },
             "--llm": { [llmServicesWindow] in llmServicesWindow?.show() },
@@ -107,7 +125,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for argument in CommandLine.arguments { launchActions[argument]?() }
     }
 
+    // MARK: - Welcome
+
+    /// The first launch opens the welcome window. Installs from before it existed (with meeting records or a
+    /// downloaded model) are marked as set up without showing it.
+    private func showWelcomeIfNeeded() {
+        let settings = services.settings
+        guard !settings.setupCompleted else { return }
+        if services.isExistingInstall {
+            settings.setupCompleted = true
+        } else {
+            showWelcome(at: .languages)
+        }
+    }
+
+    private func showWelcome(at step: WelcomeModel.Step) {
+        welcome.step = step
+        welcomeWindow.show()
+    }
+
     // MARK: - Meeting
+
+    /// Opens the pane and starts (or resumes) listening.
+    private func startSubtitles() {
+        notch.expand()
+        // Expanding starts listening only when idle (`onExpand`); also resume a paused meeting.
+        if services.store.phase != .listening { services.listening.startListening() }
+    }
 
     private func endMeeting() {
         services.listening.endMeeting()
@@ -157,6 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         displayMenu = DisplayMenu(settings: services.settings)
         menu.addItem(displayMenu.item)
         addItem(String(localized: "Meeting Records…"), #selector(openHistory)).isEnabled = services.database != nil
+        _ = addItem(String(localized: "Getting Started…"), #selector(openWelcome))
         _ = addItem(String(localized: "Settings…"), #selector(openSettings), key: ",")
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: String(localized: "Quit NotchSub"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -178,9 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func listenMenuSelected() {
         switch services.store.phase {
         case .idle:
-            // Expanding starts listening (`onExpand`); when the pane is already open, start here.
-            notch.expand()
-            if services.store.phase == .idle { services.listening.startListening() }
+            startSubtitles()
         case .listening:
             services.listening.pauseListening()
         case .paused:
@@ -204,6 +247,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow.show()
     }
 
+    @objc private func openWelcome() {
+        showWelcome(at: .languages)
+    }
+
     /// Performs the action of a notice in the notch.
     private func perform(_ action: NoticeAction) {
         switch action {
@@ -212,7 +259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .openMicrophoneSettings:
             NSWorkspace.shared.open(MicrophonePermission.settingsURL)
         case .setUpSpeechRecognition:
-            settingsWindow.show()
+            showWelcome(at: .speech)
         }
     }
 

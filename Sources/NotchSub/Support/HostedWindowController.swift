@@ -42,4 +42,8 @@ final class HostedWindowController {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
+
+    func close() {
+        window?.close()
+    }
 }

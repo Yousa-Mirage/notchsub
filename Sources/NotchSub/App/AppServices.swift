@@ -26,7 +26,7 @@ final class AppServices {
     let listening: ListeningController
 
     init(settings: AppSettings? = nil) {
-        let settings = settings ?? AppSettings()
+        let settings = settings ?? AppSettings(defaults: AppSettings.launchDefaults)
         self.settings = settings
         let store = SubtitleStore()
         self.store = store
@@ -81,6 +81,12 @@ final class AppServices {
         translation.start()
         Task { [translator] in await translator.loadTargetLanguages() }
         listening.bootstrap()
+    }
+
+    /// An install from before the welcome window existed: it has meeting records or a downloaded Whisper model.
+    var isExistingInstall: Bool {
+        let hasMeetings = (try? database?.hasSessions()) ?? false
+        return hasMeetings || models.installed.contains(where: \.isComplete)
     }
 
     /// Id of the session being recorded (it cannot be deleted from the meeting-records window).

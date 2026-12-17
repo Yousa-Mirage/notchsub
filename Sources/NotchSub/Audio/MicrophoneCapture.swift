@@ -20,6 +20,17 @@ enum MicrophonePermission: Equatable, Sendable {
         await AVAudioApplication.requestRecordPermission()
     }
 
+    /// Turns on "Transcribe my microphone" if access is granted, asking for it first if the user hasn't decided
+    /// yet. The setting only becomes `true` with access, so the pipeline never starts the microphone without it.
+    /// Returns the permission afterwards.
+    @MainActor
+    static func enableTranscription(_ settings: AppSettings) async -> MicrophonePermission {
+        if current == .undetermined { _ = await request() }
+        let permission = current
+        if permission == .granted { settings.transcribeMicrophone = true }
+        return permission
+    }
+
     /// System Settings → Privacy & Security → Microphone.
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
 }
